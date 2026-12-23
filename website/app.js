@@ -1,0 +1,952 @@
+/* Primordia v4.0 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
+(() => {
+  "use strict";
+
+  const DATA = window.PRIMORDIA_DATA;
+  const ENG = window.PrimordiaEngine;
+  const P2P = window.PrimordiaP2P;
+
+  const CHAR_MAP = Object.fromEntries(DATA.characters.map(c => [c.code, c]));
+  const GUARD_MAP = Object.fromEntries(DATA.guardians.map(g => [g.code, g]));
+  const ALL_CARDS = Object.fromEntries([
+    ...DATA.characters, ...DATA.guardians, ...DATA.resources,
+  ].map(c => [c.code, c]));
+
+  const LS_DECKS = "primordia_v4_decks";
+  const LS_COL = "primordia_v4_collection";
+
+  const state = {
+    tab: "home",
+    deckName: DATA.presets[0].name,
+    guardianCode: DATA.presets[0].guardianCode,
+    deck: [...DATA.presets[0].deck],
+    isSealed: false,
+    collection: loadJson(LS_COL, { counts: {}, packs: 0 }),
+    sealedPool: null,
+    sealedPick: [],
+    // Game state
+    mode: null, // "ai" | "local" | "p2p-host" | "p2p-guest"
+    rawState: null, // nur bei ai / local / p2p-host
+    view: null, // serializeForPlayer() Ansicht
+    viewerIdx: 0,
+    pendingTarget: null,
+    mulliganSelected: new Set(),
+    p2p: null,
+    guestInfo: null, // { name, guardianCode, deck, sealed }
+    lastConfig: null, // für Revanche
+    galFilter: "ALL",
+  };
+
+  function loadJson(k, fb) { try { return JSON.parse(localStorage.getItem(k) || "null") || fb; } catch { return fb; } }
+  function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+  // ── Navigation ──
+  function switchTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll(".tab, .bnav").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${tab}`));
+    if (tab === "play") renderLobbySummary();
+    if (tab === "deck") renderDeckbuilder();
+    if (tab === "booster") renderBoosterView();
+    if (tab === "gallery") renderGallery();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  document.querySelectorAll(".tab, .bnav").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  document.querySelector("[data-nav='home']")?.addEventListener("click", () => switchTab("home"));
+
+  // ── Zoom Modal ──
+  function openZoom(code) {
+    const c = ALL_CARDS[code];
+    if (!c) return;
+    const img = $("zoom-img");
+    img.onerror = () => { img.onerror = null; img.src = c.thumb; };
+    img.src = c.img;
+    img.alt = c.name;
+    let html = `<strong>${esc(c.name)}</strong> (${esc(c.code)}) · ${esc(c.faction)}<br>`;
+    if (c.ability) html += `<em>${esc(c.abilityName)}:</em> ${esc(c.ability)}<br>`;
+    if (c.immediate) html += `<em>Soforteffekt:</em> ${esc(c.immediate)}<br>`;
+    if (c.evoCondition) html += `<em>Evolution (${c.rarity === "Rare" ? "2 EK" : "1 EK"}):</em> ${esc(c.evoCondition)}<br>`;
+    if (c.evoAbility) html += `<em>Entwickelt — ${esc(c.evoAbilityName)}:</em> ${esc(c.evoAbility)}<br>`;
+    if (c.flavour) html += `<em>„${esc(c.flavour)}“</em><br>`;
+    if (c.rule) html += esc(c.rule).replace(/\n/g, "<br>");
+    $("zoom-meta").innerHTML = html;
+    $("zoom-modal").classList.remove("hidden");
+  }
+  $("zoom-close").addEventListener("click", () => $("zoom-modal").classList.add("hidden"));
+  $("zoom-modal").addEventListener("click", e => { if (e.target.id === "zoom-modal") $("zoom-modal").classList.add("hidden"); });
+
+  let toastTimer = null;
+  function toast(msg, isErr = false) {
+    const el = $("toast-area");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isErr ? "#ffb4b8" : "#ffe59e";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3500);
+  }
+
+  // ═══════════ HOME ═══════════
+  function initHome() {
+    const b = DATA.balance;
+    $("home-balance-strip").innerHTML =
+      `<strong>Geprüftes Balancing (${b.monoGames} Mono-Partien):</strong> ` +
+      `Pilze <strong>${b.pilzePct.toFixed(1).replace(".", ",")} %</strong> · ` +
+      `Pflanzen <strong>${b.pflanzenPct.toFixed(1).replace(".", ",")} %</strong> · ` +
+      `Bakterien <strong>${b.bakterienPct.toFixed(1).replace(".", ",")} %</strong> · ` +
+      `Sieg: <strong>${b.evoWinPct.toFixed(1).replace(".", ",")} % Evo / ${b.koWinPct.toFixed(1).replace(".", ",")} % K.O.</strong> · Ø <strong>${b.avgTurns.toFixed(1).replace(".", ",")} Züge</strong>`;
+    $("home-glossary").innerHTML = DATA.glossary.map(g =>
+      `<div class="card-panel" style="margin:0"><h4 style="font-size:15px">${esc(g.term)}</h4><div class="small" style="color:var(--cyan);font-weight:700;margin-bottom:4px">${esc(g.short)}</div><p class="small muted" style="margin:0">${esc(g.detail)}</p></div>`
+    ).join("");
+    if (DATA.meta.rulebookKb) {
+      $("home-pdf-link").textContent = `Regelheft PDF (${DATA.meta.rulebookKb} KB)`;
+    }
+    $("home-btn-ai").addEventListener("click", () => { switchTab("play"); });
+    $("home-btn-p2p").addEventListener("click", () => {
+      switchTab("play");
+      setP2PRole("host");
+      document.querySelector(".mode-card-p2p")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
+  // ═══════════ LOBBY & P2P ═══════════
+  function setP2PRole(role) {
+    $("p2p-tab-host").classList.toggle("active", role === "host");
+    $("p2p-tab-guest").classList.toggle("active", role === "guest");
+    $("p2p-host-box").classList.toggle("hidden", role !== "host");
+    $("p2p-guest-box").classList.toggle("hidden", role !== "guest");
+  }
+
+  function setP2PStatus(kind, text) {
+    const el = $("p2p-status");
+    const cp = $("conn-pill");
+    el.textContent = text;
+    cp.textContent = `● ${text}`;
+    const cls = (kind === "open" || kind === "connected") ? "pill-ok"
+      : (kind === "error") ? "pill-err"
+      : (kind === "warn" || kind === "waiting_answer" || kind === "waiting_host") ? "pill-warn"
+      : "pill-muted";
+    el.className = `pill ${cls}`;
+    cp.className = `pill ${cls}`;
+    $("btn-p2p-reset").classList.toggle("hidden", kind === "closed");
+  }
+
+  async function copyOrShare(text, shareTitle, isUrl = false, btn = null) {
+    if (shareTitle && navigator.share) {
+      try {
+        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v4.0 Einladung" } : { title: shareTitle, text });
+        return;
+      } catch {
+        // Fallback Zwischenablage
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = "Kopiert!";
+        setTimeout(() => { btn.textContent = old; }, 1600);
+      }
+    } catch {
+      prompt("Bitte kopieren:", text);
+    }
+  }
+
+  function ensureP2P() {
+    if (state.p2p) state.p2p.close();
+    state.p2p = new P2P.P2PSession({
+      onStatus: (kind, text) => {
+        setP2PStatus(kind, text);
+        if (kind === "open" && state.p2p.role === "guest") {
+          const info = currentDeckInfo();
+          state.p2p.send({ type: "hello", ...info });
+        }
+      },
+      onMessage: msg => handleP2PMessage(msg),
+    });
+    return state.p2p;
+  }
+
+  function handleP2PMessage(msg) {
+    if (!msg || typeof msg !== "object") return;
+    if (state.p2p.role === "host") {
+      if (msg.type === "hello") {
+        const v = ENG.validateDeck(msg.guardianCode, msg.deck, Boolean(msg.sealed));
+        if (!v.ok) {
+          state.p2p.send({ type: "error", message: `Ungültiges Gast-Deck: ${v.msg}` });
+          toast(`Gast-Deck ungültig: ${v.msg}`, true);
+          return;
+        }
+        state.guestInfo = {
+          name: String(msg.name || "Spieler 2").slice(0, 24),
+          guardianCode: msg.guardianCode,
+          deck: msg.deck,
+          sealed: Boolean(msg.sealed),
+        };
+        startP2PHostMatch();
+      } else if (msg.type === "action" && state.rawState) {
+        const res = ENG.applyAction(state.rawState, 1, msg.action);
+        if (!res.ok) {
+          state.p2p.send({ type: "error", message: res.error });
+          return;
+        }
+        broadcastP2PState();
+      } else if (msg.type === "rematch" && state.guestInfo) {
+        startP2PHostMatch();
+      }
+    } else if (state.p2p.role === "guest") {
+      if (msg.type === "state" && msg.state) {
+        state.mode = "p2p-guest";
+        state.viewerIdx = 1;
+        $("conn-pill").classList.remove("hidden");
+        enterGameView(msg.state);
+      } else if (msg.type === "error") {
+        toast(msg.message || "Aktion abgelehnt.", true);
+      }
+    }
+  }
+
+  function startP2PHostMatch() {
+    const me = currentDeckInfo();
+    const g = state.guestInfo;
+    state.mode = "p2p-host";
+    state.viewerIdx = 0;
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, g.guardianCode, g.deck, me.name, g.name);
+    $("conn-pill").classList.remove("hidden");
+    broadcastP2PState();
+  }
+
+  function broadcastP2PState() {
+    if (!state.rawState) return;
+    const v0 = ENG.serializeForPlayer(state.rawState, 0);
+    const v1 = ENG.serializeForPlayer(state.rawState, 1);
+    if (state.p2p && state.p2p.isOpen()) state.p2p.send({ type: "state", state: v1 });
+    enterGameView(v0);
+  }
+
+  function currentDeckInfo() {
+    return {
+      name: $("player-name").value.trim() || "Spieler 1",
+      guardianCode: state.guardianCode,
+      deck: [...state.deck],
+      sealed: state.isSealed,
+    };
+  }
+
+  function initLobby() {
+    const sel = $("local-p2-preset");
+    sel.innerHTML = DATA.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+    sel.value = DATA.presets[1].id;
+
+    $("lobby-glossary").innerHTML = DATA.glossary.map(g =>
+      `<div class="g-item"><strong>${esc(g.term)}</strong>: ${esc(g.short)}</div>`
+    ).join("");
+
+    $("btn-go-deck").addEventListener("click", () => switchTab("deck"));
+    $("btn-start-ai").addEventListener("click", startAiGame);
+    $("btn-start-local").addEventListener("click", startLocalGame);
+    $("p2p-tab-host").addEventListener("click", () => setP2PRole("host"));
+    $("p2p-tab-guest").addEventListener("click", () => setP2PRole("guest"));
+
+    let lastOfferUrl = "", lastOfferCode = "", lastAnswerCode = "";
+    $("btn-p2p-offer").addEventListener("click", async () => {
+      const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
+      if (!v.ok) { alert(v.msg); return; }
+      try {
+        const s = ensureP2P();
+        const { code, shareUrl } = await s.createOffer();
+        lastOfferCode = code;
+        lastOfferUrl = shareUrl;
+        $("p2p-offer-out").value = shareUrl;
+        $("p2p-host-step1").classList.remove("hidden");
+      } catch (e) {
+        setP2PStatus("error", e.message);
+      }
+    });
+    $("btn-share-offer").addEventListener("click", () => copyOrShare(lastOfferUrl, "Primordia Einladung", true, $("btn-share-offer")));
+    $("btn-copy-offer").addEventListener("click", () => copyOrShare(lastOfferCode, null, false, $("btn-copy-offer")));
+
+    $("btn-p2p-finish").addEventListener("click", async () => {
+      try {
+        await state.p2p.acceptAnswer($("p2p-answer-in").value);
+      } catch (e) {
+        setP2PStatus("error", e.message);
+      }
+    });
+
+    $("btn-p2p-accept").addEventListener("click", async () => {
+      const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
+      if (!v.ok) { alert(v.msg); return; }
+      try {
+        const s = ensureP2P();
+        const { answerCode } = await s.acceptOffer($("p2p-offer-in").value);
+        lastAnswerCode = answerCode;
+        $("p2p-answer-out").value = answerCode;
+        $("p2p-guest-step2").classList.remove("hidden");
+      } catch (e) {
+        setP2PStatus("error", e.message);
+      }
+    });
+    $("btn-share-answer").addEventListener("click", () => copyOrShare(lastAnswerCode, "Primordia Antwort-Code", false, $("btn-share-answer")));
+    $("btn-copy-answer").addEventListener("click", () => copyOrShare(lastAnswerCode, null, false, $("btn-copy-answer")));
+
+    $("btn-p2p-reset").addEventListener("click", () => {
+      if (state.p2p) { state.p2p.close(); state.p2p = null; }
+      $("p2p-host-step1").classList.add("hidden");
+      $("p2p-guest-step2").classList.add("hidden");
+      $("p2p-answer-in").value = "";
+      $("p2p-offer-in").value = "";
+      setP2PStatus("closed", "Getrennt");
+    });
+
+    // Auto-detect #offer=... Link
+    if (location.hash.startsWith("#offer=")) {
+      const code = decodeURIComponent(location.hash.slice(7).split("&")[0]);
+      switchTab("play");
+      setP2PRole("guest");
+      $("p2p-offer-in").value = code;
+      setP2PStatus("warn", "Einladung erkannt — tippe auf „Antwort-Code erzeugen“");
+    }
+    renderLobbySummary();
+  }
+
+  function renderLobbySummary() {
+    const g = GUARD_MAP[state.guardianCode];
+    const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
+    $("lobby-deck-title").textContent = `${state.deckName}${state.isSealed ? " [Sealed]" : ""}`;
+    $("lobby-deck-meta").textContent = `${g.name} (${g.faction}) · ${v.msg}`;
+  }
+
+  function startAiGame() {
+    const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
+    if (!v.ok) { alert(v.msg); return; }
+    let aiFac = $("ai-faction").value;
+    if (!["Pilze", "Pflanzen", "Bakterien"].includes(aiFac)) {
+      aiFac = ["Pilze", "Pflanzen", "Bakterien"][Math.floor(Math.random() * 3)];
+    }
+    const aiDeck = ENG.makePresetDeck(aiFac, false);
+    const me = currentDeckInfo();
+    state.mode = "ai";
+    state.lastConfig = { aiFac };
+    state.viewerIdx = 0;
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, aiDeck.guardianCode, aiDeck.deck, me.name, `KI (${aiFac})`);
+    ENG.runAiTurns(state.rawState, 1);
+    enterGameView(ENG.serializeForPlayer(state.rawState, 0));
+  }
+
+  function startLocalGame() {
+    const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
+    if (!v.ok) { alert(v.msg); return; }
+    const p2 = DATA.presets.find(p => p.id === $("local-p2-preset").value) || DATA.presets[1];
+    const me = currentDeckInfo();
+    const p2Name = $("local-p2-name").value.trim() || "Spieler 2";
+    state.mode = "local";
+    state.lastConfig = { p2 };
+    state.viewerIdx = 0;
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, p2.guardianCode, p2.deck, me.name, p2Name);
+    enterGameView(ENG.serializeForPlayer(state.rawState, 0));
+  }
+
+  // ═══════════ SPIELTISCH AKTIONEN ═══════════
+  function sendAction(action) {
+    if (!state.view) return;
+    if (state.mode === "ai") {
+      const res = ENG.applyAction(state.rawState, 0, action);
+      if (!res.ok) { toast(res.error || "Aktion nicht möglich.", true); return; }
+      ENG.runAiTurns(state.rawState, 1);
+      state.pendingTarget = null;
+      state.view = ENG.serializeForPlayer(state.rawState, 0);
+      renderGame();
+    } else if (state.mode === "local") {
+      const prevViewer = state.viewerIdx;
+      const res = ENG.applyAction(state.rawState, state.viewerIdx, action);
+      if (!res.ok) { toast(res.error || "Aktion nicht möglich.", true); return; }
+      state.pendingTarget = null;
+      const st = state.rawState;
+      const nextViewer = (st.phase === "mulligan" && st.players[0].mulliganDone && !st.players[1].mulliganDone)
+        ? 1 : (st.phase === "mulligan" ? 0 : st.activePlayer);
+      state.viewerIdx = nextViewer;
+      state.view = ENG.serializeForPlayer(st, nextViewer);
+      if (st.phase !== "over" && prevViewer !== nextViewer) {
+        $("handoff-text").textContent = `Gerät bitte an ${state.view.players[nextViewer].name} übergeben.`;
+        $("handoff-curtain").classList.remove("hidden");
+      }
+      renderGame();
+    } else if (state.mode === "p2p-host") {
+      const res = ENG.applyAction(state.rawState, 0, action);
+      if (!res.ok) { toast(res.error || "Aktion nicht möglich.", true); return; }
+      state.pendingTarget = null;
+      broadcastP2PState();
+    } else if (state.mode === "p2p-guest") {
+      if (!state.p2p || !state.p2p.isOpen()) {
+        toast("P2P-Verbindung unterbrochen.", true);
+        return;
+      }
+      state.pendingTarget = null;
+      state.p2p.send({ type: "action", action });
+    }
+  }
+
+  function enterGameView(view) {
+    state.view = view;
+    document.body.classList.add("in-game");
+    $("lobby-view").classList.add("hidden");
+    $("game-view").classList.remove("hidden");
+    $("win-modal").classList.add("hidden");
+    // Auf Mobilgeräten Protokoll standardmäßig einklappen
+    if (window.innerWidth <= 1024) $("log-panel").classList.add("hidden");
+    renderGame();
+  }
+
+  function leaveGame() {
+    document.body.classList.remove("in-game");
+    state.mode = null; state.rawState = null; state.view = null; state.pendingTarget = null;
+    $("game-view").classList.add("hidden");
+    $("win-modal").classList.add("hidden");
+    $("mulligan-modal").classList.add("hidden");
+    $("handoff-curtain").classList.add("hidden");
+    $("conn-pill").classList.add("hidden");
+    $("lobby-view").classList.remove("hidden");
+    renderLobbySummary();
+  }
+
+  $("btn-leave-game").addEventListener("click", leaveGame);
+  $("btn-win-lobby").addEventListener("click", leaveGame);
+  $("btn-rematch").addEventListener("click", () => {
+    if (state.mode === "ai") startAiGame();
+    else if (state.mode === "local") startLocalGame();
+    else if (state.mode === "p2p-host" && state.guestInfo) startP2PHostMatch();
+    else if (state.mode === "p2p-guest" && state.p2p?.isOpen()) state.p2p.send({ type: "rematch" });
+  });
+  $("btn-concede").addEventListener("click", () => { if (confirm("Partie wirklich aufgeben?")) sendAction({ type: "concede" }); });
+  $("btn-toggle-log").addEventListener("click", () => $("log-panel").classList.toggle("hidden"));
+  $("btn-close-log").addEventListener("click", () => $("log-panel").classList.add("hidden"));
+  $("btn-cancel-target").addEventListener("click", () => { state.pendingTarget = null; renderGame(); });
+  $("btn-handoff-ready").addEventListener("click", () => $("handoff-curtain").classList.add("hidden"));
+  $("btn-confirm-mulligan").addEventListener("click", () => {
+    sendAction({ type: "mulligan", replace: [...state.mulliganSelected] });
+    state.mulliganSelected.clear();
+    $("mulligan-modal").classList.add("hidden");
+  });
+
+  function beginTarget(prompt, validOwn, validOpp, makeAction) {
+    const g = state.view;
+    const self = g.players[g.viewerIdx];
+    const opp = g.players[1 - g.viewerIdx];
+    const hasOwn = validOwn && self.board.length > 0;
+    const hasOpp = validOpp && opp.board.length > 0;
+    if (!hasOwn && !hasOpp) { sendAction(makeAction(null)); return; }
+    state.pendingTarget = { prompt, validOwn, validOpp, makeAction };
+    renderGame();
+  }
+
+  function renderGame() {
+    const g = state.view;
+    if (!g) return;
+    const selfIdx = g.viewerIdx;
+    const self = g.players[selfIdx];
+    const opp = g.players[1 - selfIdx];
+    const isMyTurn = g.phase === "main" && g.activePlayer === selfIdx;
+
+    $("mode-pill").textContent = state.mode === "ai" ? "vs KI" : state.mode === "local" ? "Lokal 2P" : "WebRTC P2P";
+    $("turn-pill").textContent = `Zug ${g.turnNumber}`;
+    $("turn-banner").textContent = g.phase === "mulligan" ? "Start-Mulligan"
+      : g.phase === "over" ? "Partie beendet"
+      : isMyTurn ? `Du bist am Zug (${self.name})`
+      : `Zug von ${opp.name}…`;
+
+    const tb = $("target-banner");
+    if (state.pendingTarget) { tb.classList.remove("hidden"); $("target-prompt").textContent = state.pendingTarget.prompt; }
+    else tb.classList.add("hidden");
+
+    renderGuardian($("opp-guardian"), opp);
+    renderGuardian($("self-guardian"), self);
+    renderBoard($("opp-board"), opp, true, isMyTurn);
+    renderBoard($("self-board"), self, false, isMyTurn);
+    renderActionButtons(self, opp, isMyTurn);
+    renderHand(self, opp, isMyTurn);
+
+    const logEl = $("game-log");
+    logEl.innerHTML = g.log.map((ln, i) =>
+      `<div class="log-line${i === g.log.length - 1 ? " latest" : ""}">${esc(ln)}</div>`
+    ).join("");
+    logEl.scrollTop = logEl.scrollHeight;
+
+    const mm = $("mulligan-modal");
+    if (g.phase === "mulligan" && !self.mulliganDone) {
+      mm.classList.remove("hidden");
+      $("mulligan-cards").innerHTML = self.hand.map(c => {
+        const sel = state.mulliganSelected.has(c.uid);
+        return `<div class="mul-card${sel ? " selected" : ""}" data-uid="${c.uid}">
+          <img src="${ALL_CARDS[c.code].thumb}" alt="${esc(c.name)}">
+          ${sel ? '<span class="mul-badge">TAUSCHEN</span>' : ""}
+        </div>`;
+      }).join("");
+      mm.querySelectorAll(".mul-card").forEach(el => {
+        el.addEventListener("click", () => {
+          const uid = el.dataset.uid;
+          if (state.mulliganSelected.has(uid)) state.mulliganSelected.delete(uid);
+          else state.mulliganSelected.add(uid);
+          renderGame();
+        });
+      });
+    } else mm.classList.add("hidden");
+
+    const wm = $("win-modal");
+    if (g.phase === "over") {
+      wm.classList.remove("hidden");
+      $("win-title").textContent = g.winner === selfIdx ? "Gewonnen!" : `${opp.name} gewinnt!`;
+      $("win-reason").textContent = g.winReason || "";
+    } else wm.classList.add("hidden");
+  }
+
+  function renderGuardian(container, pl) {
+    const gc = GUARD_MAP[pl.guardianCode];
+    const badges = [
+      `<span class="stat-badge stat-hp">${pl.guardianHp}/${pl.guardianMaxHp} HP</span>`,
+      `<span class="stat-badge stat-ek">${pl.ek}/10 EK</span>`,
+      `<span class="stat-badge stat-res">${pl.resPool} ${pl.resType} (+${pl.resPerRound})</span>`,
+    ];
+    if (pl.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
+    if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf">${pl.guardianInfektion} Inf.</span>`);
+    if (pl.guardianPoisonImmune) badges.push(`<span class="stat-badge">Immun</span>`);
+    if (pl.guardianDmgReduce > 0) badges.push(`<span class="stat-badge">−${pl.guardianDmgReduce} Sch.</span>`);
+    container.innerHTML = `
+      <div class="g-info">
+        <img class="g-thumb" src="${gc.thumb}" alt="${esc(pl.guardianName)}" data-zoom="${pl.guardianCode}">
+        <div>
+          <strong>${esc(pl.name)}</strong>
+          <div class="small muted">${esc(pl.guardianName)} · D:${pl.deckCount} H:${pl.handCount} A:${pl.discardCount}</div>
+        </div>
+      </div>
+      <div class="g-stats">${badges.join("")}</div>`;
+    container.querySelector("[data-zoom]").addEventListener("click", () => openZoom(pl.guardianCode));
+  }
+
+  function renderBoard(container, pl, isOpp, isMyTurn) {
+    const pt = state.pendingTarget;
+    const isTargetSide = pt && ((isOpp && pt.validOpp) || (!isOpp && pt.validOwn));
+    const cardsHtml = pl.board.map(c => {
+      const meta = CHAR_MAP[c.code];
+      const marks = [`<span class="mk mk-hp">${c.hp}/${c.maxHp}</span>`];
+      if (c.tempHp > 0) marks.push(`<span class="mk mk-th">+${c.tempHp}</span>`);
+      if (c.spores > 0) marks.push(`<span class="mk mk-sp">${c.spores} Sp</span>`);
+      if (c.symbiose > 0) marks.push(`<span class="mk mk-sy">${c.symbiose} Sy</span>`);
+      if (c.infektion > 0) marks.push(`<span class="mk mk-in">${c.infektion} In</span>`);
+      if (c.paralyzed) marks.push(`<span class="mk mk-pa">Gel.</span>`);
+      let btns = "";
+      if (!isOpp && isMyTurn && !pt) {
+        if (!c.isPassive) {
+          const dis = c.paralyzed || c.activated || state.view.players[state.view.viewerIdx].resPool < c.effActCost;
+          btns += `<button class="btn btn-primary" data-act="${c.uid}" ${dis ? "disabled" : ""}>${c.freeReady ? "Gratis" : c.effActCost}</button>`;
+        }
+        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}">Evo ${c.rarity === "Rare" ? "+2" : "+1"}</button>`;
+      }
+      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}">
+        <div class="b-card-top">
+          <img src="${meta.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
+          <div class="b-card-meta">
+            <div class="b-card-name">${esc(c.name)}</div>
+            <div class="markers">${marks.join("")}</div>
+          </div>
+        </div>
+        <div class="b-card-actions">${btns}</div>
+      </div>`;
+    }).join("");
+    const empties = Array.from({ length: Math.max(0, 5 - pl.board.length) }, () => `<div class="slot-empty">Frei</div>`).join("");
+    container.innerHTML = cardsHtml + empties;
+
+    container.querySelectorAll("[data-zoom]").forEach(el => {
+      el.addEventListener("click", e => { if (isTargetSide) return; e.stopPropagation(); openZoom(el.dataset.zoom); });
+    });
+    if (isTargetSide) {
+      container.querySelectorAll(".b-card").forEach(el => el.addEventListener("click", () => sendAction(pt.makeAction(el.dataset.uid))));
+    }
+    container.querySelectorAll("[data-act]").forEach(el => el.addEventListener("click", e => {
+      e.stopPropagation();
+      const c = pl.board.find(x => x.uid === el.dataset.act);
+      if (!c) return;
+      const ownCodes = new Set(["PRM-C002", "PRM-C005", "PRM-C006", "PRM-C009", "PRM-C011", "PRM-C013", "PRM-C015", "PRM-C019", "PRM-C020", "PRM-C023", "PRM-C025", "PRM-C029"]);
+      const noTargetCodes = new Set(["PRM-C004", "PRM-C007", "PRM-C008", "PRM-C018", "PRM-C022", "PRM-C024"]);
+      if (noTargetCodes.has(c.code)) sendAction({ type: "activate", cardUid: c.uid });
+      else if (ownCodes.has(c.code)) beginTarget(`${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
+      else beginTarget(`${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
+    }));
+    container.querySelectorAll("[data-evo]").forEach(el => el.addEventListener("click", e => {
+      e.stopPropagation();
+      sendAction({ type: "evolve_char", cardUid: el.dataset.evo });
+    }));
+  }
+
+  function renderActionButtons(self, opp, isMyTurn) {
+    const box = $("action-buttons");
+    if (!isMyTurn) { box.innerHTML = `<span class="small">Warte auf Gegner… (Soforteffekt-Abwurf möglich!)</span>`; return; }
+    let html = "";
+    if (self.faction === "Pilze") {
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sp" ${self.resPool < 1 || !opp.board.length ? "disabled" : ""}>1 MP: Sporen</button>`;
+    } else if (self.faction === "Pflanzen") {
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sy" ${self.resPool < 2 || !self.board.length ? "disabled" : ""}>2 WP: Symb.</button>`;
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-dm" ${self.resPool < 2 || !opp.board.length ? "disabled" : ""}>2 WP: 1 Sch.</button>`;
+    } else {
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-in" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>3 ATP: Inf.</button>`;
+    }
+    if (!self.guardianUsed) {
+      if (self.faction === "Pilze") {
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-1" ${self.resPool < 1 || !opp.board.length ? "disabled" : ""}>Hüter: Sporen</button>`;
+        if (self.board.length >= 3) html += `<button class="btn btn-sm btn-primary" id="act-guard-draw" ${self.resPool < 1 ? "disabled" : ""}>Hüter: Ziehen</button>`;
+      } else if (self.faction === "Pflanzen" && self.guardianEvolved) {
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-heal" ${self.resPool < 2 ? "disabled" : ""}>Wurzelgeflecht</button>`;
+      } else if (self.faction === "Bakterien") {
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-inf" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>${self.guardianEvolved ? "Biofilm alle" : "Biofilm"}</button>`;
+      }
+    }
+    if (!self.guardianEvolved && self.ek >= DATA.meta.evoGuardianCost) {
+      html += `<button class="btn btn-sm btn-cyan" id="act-evo-g">Hüter entw. (5 EK)</button>`;
+    }
+    html += `<button class="btn btn-sm btn-danger" id="act-end">Zug beenden</button>`;
+    box.innerHTML = html;
+
+    const bind = (id, fn) => { const e = $(id); if (e) e.addEventListener("click", fn); };
+    bind("act-basic-sp", () => beginTarget("1 MP: Gegner für +1 Sporen", false, true, tid => ({ type: "basic_action", targetUid: tid })));
+    bind("act-basic-sy", () => beginTarget("2 WP: Eigenes Ziel für +1 Symbiose", true, false, tid => ({ type: "basic_action", mode: "symbiose", targetUid: tid })));
+    bind("act-basic-dm", () => beginTarget("2 WP: Gegner für 1 Schaden", false, true, tid => ({ type: "basic_action", mode: "damage", targetUid: tid })));
+    bind("act-basic-in", () => beginTarget("3 ATP: Gegner für +1 Infektion", false, true, tid => ({ type: "basic_action", targetUid: tid })));
+    bind("act-guard-1", () => beginTarget("Paulina: Gegner für +1 Sporen", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
+    bind("act-guard-draw", () => sendAction({ type: "guardian_ability", mode: "draw" }));
+    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel reinigen & heilen", true, false, tid => ({ type: "guardian_ability", targetUid: tid })));
+    bind("act-guard-inf", () => self.guardianEvolved
+      ? sendAction({ type: "guardian_ability", mode: "aoe" })
+      : beginTarget("Biofilm: Gegner für +1 Infektion", false, true, tid => ({ type: "guardian_ability", targetUid: tid })));
+    bind("act-evo-g", () => { if (confirm("Hüter entwickeln? 1 EK bleibt liegen, 4 zurück, Zug endet sofort.")) sendAction({ type: "evolve_guardian" }); });
+    bind("act-end", () => sendAction({ type: "end_turn" }));
+  }
+
+  function renderHand(self, opp, isMyTurn) {
+    $("hand-info").textContent = `${self.hand.length} / ${DATA.meta.handLimit}`;
+    const box = $("self-hand");
+    box.innerHTML = self.hand.map(c => {
+      const m = CHAR_MAP[c.code];
+      const canPlay = isMyTurn && self.resPool >= c.summonCost && self.board.length < DATA.meta.boardLimit;
+      const isSp = c.faction !== self.faction;
+      return `<div class="h-card">
+        <img src="${m.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
+        <div class="h-card-title"><span>${esc(c.name)}</span><span>${c.summonCost} ${self.resType}</span></div>
+        <div class="h-card-sub">${isSp ? "[Splash] " : ""}${esc(m.immediateShort)}</div>
+        <div class="h-card-btns">
+          <button class="btn btn-primary" data-play="${c.uid}" ${canPlay ? "" : "disabled"}>Rufen</button>
+          <button class="btn btn-cyan" data-disc="${c.uid}">Abwurf</button>
+        </div>
+      </div>`;
+    }).join("");
+    box.querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
+    box.querySelectorAll("[data-play]").forEach(el => el.addEventListener("click", () => sendAction({ type: "play", cardUid: el.dataset.play })));
+    box.querySelectorAll("[data-disc]").forEach(el => el.addEventListener("click", () => {
+      const c = self.hand.find(x => x.uid === el.dataset.disc);
+      if (!c) return;
+      const ownTgt = new Set(["PRM-C002", "PRM-C006", "PRM-C007", "PRM-C011", "PRM-C013", "PRM-C014", "PRM-C015", "PRM-C020", "PRM-C025", "PRM-C029"]);
+      const oppTgt = new Set(["PRM-C001", "PRM-C004", "PRM-C008", "PRM-C010", "PRM-C012", "PRM-C017", "PRM-C021", "PRM-C022", "PRM-C024", "PRM-C026", "PRM-C028"]);
+      if (ownTgt.has(c.code) && self.board.length > 0) beginTarget(`Abwurf ${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
+      else if (oppTgt.has(c.code) && opp.board.length > 0) beginTarget(`Abwurf ${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
+      else sendAction({ type: "discard", cardUid: c.uid });
+    }));
+  }
+
+  // ═══════════ DECKBUILDER ═══════════
+  function initDeckbuilder() {
+    $("preset-bar").innerHTML = DATA.presets.map(p =>
+      `<button class="btn btn-outline btn-xs" data-preset="${p.id}">${esc(p.name)}</button>`
+    ).join("");
+    $("preset-bar").querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+      const p = DATA.presets.find(x => x.id === b.dataset.preset);
+      state.deckName = p.name; state.guardianCode = p.guardianCode; state.deck = [...p.deck]; state.isSealed = false;
+      renderDeckbuilder();
+    }));
+    ["deck-search", "filter-faction", "filter-rarity"].forEach(id => $(id).addEventListener("input", renderDeckCatalog));
+    $("deck-name").addEventListener("input", e => { state.deckName = e.target.value; });
+    $("btn-use-deck").addEventListener("click", () => switchTab("play"));
+    $("mdb-play").addEventListener("click", () => switchTab("play"));
+    $("btn-clear-deck").addEventListener("click", () => { state.deck = []; state.isSealed = false; renderDeckbuilder(); });
+    $("btn-save-deck").addEventListener("click", () => {
+      const saved = loadJson(LS_DECKS, []);
+      saved.unshift({ name: state.deckName || "Deck", guardianCode: state.guardianCode, deck: [...state.deck], sealed: state.isSealed, ts: Date.now() });
+      saveJson(LS_DECKS, saved.slice(0, 12));
+      renderSavedDecks();
+    });
+    $("btn-export-deck").addEventListener("click", () => {
+      const code = JSON.stringify({ n: state.deckName, g: state.guardianCode, d: state.deck, s: state.isSealed });
+      prompt("Deck-Code kopieren:", code);
+    });
+    $("btn-import-deck").addEventListener("click", () => {
+      const raw = prompt("Deck-JSON-Code einfügen:");
+      if (!raw) return;
+      try {
+        const obj = JSON.parse(raw);
+        if (!GUARD_MAP[obj.g] || !Array.isArray(obj.d)) throw new Error();
+        state.deckName = String(obj.n || "Importiert"); state.guardianCode = obj.g;
+        state.deck = obj.d.filter(x => CHAR_MAP[x]); state.isSealed = Boolean(obj.s);
+        renderDeckbuilder();
+      } catch { alert("Ungültiger Deck-Code."); }
+    });
+  }
+
+  function renderDeckbuilder() {
+    $("deck-name").value = state.deckName;
+    $("sealed-tag").classList.toggle("hidden", !state.isSealed);
+    $("guardian-picker").innerHTML = DATA.guardians.map(g =>
+      `<div class="g-pick${g.code === state.guardianCode ? " selected" : ""}" data-g="${g.code}">
+        <img src="${g.thumb}" alt="${esc(g.name)}">
+        <div><strong>${esc(g.name)}</strong><div class="small muted">${esc(g.faction)} · ${g.hp} HP · +${g.resPerRound} ${g.resType}</div><div class="small">${esc(g.abilityName)}</div></div>
+      </div>`
+    ).join("");
+    $("guardian-picker").querySelectorAll("[data-g]").forEach(el => el.addEventListener("click", () => {
+      state.guardianCode = el.dataset.g; renderDeckbuilder();
+    }));
+    renderDeckCatalog(); renderDeckSidebar(); renderSavedDecks();
+  }
+
+  function renderDeckCatalog() {
+    const q = $("deck-search").value.trim().toLowerCase();
+    const fac = $("filter-faction").value;
+    const rar = $("filter-rarity").value;
+    const gf = GUARD_MAP[state.guardianCode].faction;
+    const cnt = {};
+    state.deck.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+    const list = DATA.characters.filter(c => {
+      if (fac !== "ALL" && c.faction !== fac) return false;
+      if (rar !== "ALL" && c.rarity !== rar) return false;
+      if (q && !(c.name + c.scientificName + c.ability + c.immediate + c.abilityName).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    $("catalog-grid").innerHTML = list.map(c => {
+      const sc = ENG.splashCost(c, gf);
+      const isSp = c.faction !== gf;
+      const n = cnt[c.code] || 0;
+      const dis = n >= DATA.meta.maxCopies || state.deck.length >= DATA.meta.deckSize;
+      return `<div class="cat-card${isSp ? " splash" : ""}">
+        <img src="${c.thumb}" alt="${esc(c.name)}" loading="lazy" data-zoom="${c.code}">
+        <div class="cat-top"><span>${esc(c.name)}</span><span>${n}/3</span></div>
+        <div class="cat-meta">${c.faction} · ${c.rarity} · ${sc} ${DATA.factionResource[gf]}${isSp ? " (Sp)" : ""}</div>
+        <div class="cat-foot">
+          <button class="btn btn-outline btn-xs" data-rem="${c.code}" ${n === 0 ? "disabled" : ""}>−</button>
+          <button class="btn btn-primary btn-xs" data-add="${c.code}" ${dis ? "disabled" : ""}>+ Deck</button>
+        </div>
+      </div>`;
+    }).join("");
+    $("catalog-grid").querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
+    $("catalog-grid").querySelectorAll("[data-add]").forEach(el => el.addEventListener("click", () => {
+      state.deck.push(el.dataset.add); renderDeckCatalog(); renderDeckSidebar();
+    }));
+    $("catalog-grid").querySelectorAll("[data-rem]").forEach(el => el.addEventListener("click", () => {
+      const i = state.deck.indexOf(el.dataset.rem);
+      if (i >= 0) state.deck.splice(i, 1);
+      renderDeckCatalog(); renderDeckSidebar();
+    }));
+  }
+
+  function renderDeckSidebar() {
+    const gf = GUARD_MAP[state.guardianCode].faction;
+    const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
+    const vp = $("deck-validation");
+    vp.textContent = v.msg; vp.className = `val-pill ${v.ok ? "val-ok" : "val-err"}`;
+    const cnt = {}; let rares = 0, splash = 0; const curve = [0, 0, 0, 0, 0];
+    state.deck.forEach(code => {
+      const c = CHAR_MAP[code]; cnt[code] = (cnt[code] || 0) + 1;
+      if (c.rarity === "Rare") rares++;
+      if (c.faction !== gf) splash++;
+      const t = Math.min(5, Math.max(1, Math.ceil(ENG.splashCost(c, gf) / DATA.takt[gf])));
+      curve[t - 1]++;
+    });
+    $("ds-count").textContent = `${state.deck.length}/24`;
+    $("ds-splash").textContent = state.isSealed ? `${splash}/∞` : `${splash}/6`;
+    $("ds-rare").textContent = rares;
+    $("mdb-info").innerHTML = `<strong>${state.deck.length}/24</strong> · ${splash} Splash · ${v.ok ? "Bereit ✓" : "Unvollständig"}`;
+    const maxC = Math.max(1, ...curve);
+    $("cost-curve").innerHTML = curve.map((val, i) =>
+      `<div class="curve-col"><div class="curve-bar" style="height:${Math.max(4, Math.round(val / maxC * 36))}px"></div><span class="curve-lbl">${i === 4 ? "5+" : i + 1}T (${val})</span></div>`
+    ).join("");
+    const rows = Object.entries(cnt).sort((a, b) => CHAR_MAP[a[0]].cost - CHAR_MAP[b[0]].cost);
+    $("deck-list").innerHTML = rows.map(([code, n]) => {
+      const c = CHAR_MAP[code]; const sp = c.faction !== gf;
+      return `<div class="deck-row${sp ? " splash" : ""}">
+        <span><strong>${n}×</strong> ${esc(c.name)} <span class="muted">(${ENG.splashCost(c, gf)})</span></span>
+        <span class="deck-row-btns">
+          <button class="btn btn-ghost btn-xs" data-drem="${code}">−</button>
+          <button class="btn btn-ghost btn-xs" data-dadd="${code}" ${n >= 3 || state.deck.length >= 24 ? "disabled" : ""}>+</button>
+        </span>
+      </div>`;
+    }).join("") || `<div class="small muted">Noch keine Karten gewählt.</div>`;
+    $("deck-list").querySelectorAll("[data-drem]").forEach(el => el.addEventListener("click", () => {
+      const i = state.deck.indexOf(el.dataset.drem); if (i >= 0) state.deck.splice(i, 1);
+      renderDeckCatalog(); renderDeckSidebar();
+    }));
+    $("deck-list").querySelectorAll("[data-dadd]").forEach(el => el.addEventListener("click", () => {
+      state.deck.push(el.dataset.dadd); renderDeckCatalog(); renderDeckSidebar();
+    }));
+  }
+
+  function renderSavedDecks() {
+    const saved = loadJson(LS_DECKS, []);
+    $("saved-deck-list").innerHTML = saved.map((d, i) =>
+      `<div class="saved-row"><span>${esc(d.name)} <span class="muted">(${d.deck.length})</span></span>
+        <span><button class="btn btn-ghost btn-xs" data-sload="${i}">Laden</button><button class="btn btn-ghost btn-xs" data-sdel="${i}">×</button></span></div>`
+    ).join("") || `<span class="small muted">Noch keine gespeichert.</span>`;
+    $("saved-deck-list").querySelectorAll("[data-sload]").forEach(el => el.addEventListener("click", () => {
+      const d = saved[+el.dataset.sload];
+      state.deckName = d.name; state.guardianCode = d.guardianCode; state.deck = [...d.deck]; state.isSealed = Boolean(d.sealed);
+      renderDeckbuilder();
+    }));
+    $("saved-deck-list").querySelectorAll("[data-sdel]").forEach(el => el.addEventListener("click", () => {
+      saved.splice(+el.dataset.sdel, 1); saveJson(LS_DECKS, saved); renderSavedDecks();
+    }));
+  }
+
+  // ═══════════ BOOSTER & SEALED ═══════════
+  function rollPack(packIndex = 0) {
+    const pickN = (pool, n, used) => {
+      const copy = pool.filter(x => !used.has(x));
+      for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
+      return copy.slice(0, n);
+    };
+    const used = new Set(); const pack = [];
+    pickN(DATA.pools.common, 4, used).forEach(c => { pack.push(c); used.add(c); });
+    pickN(DATA.pools.uncommon, 2, used).forEach(c => { pack.push(c); used.add(c); });
+    const slot7 = pickN((packIndex % 3) === 2 ? DATA.pools.guardian : DATA.pools.rare, 1, used)[0];
+    pack.push(slot7); used.add(slot7);
+    const facs = new Set(pack.filter(x => CHAR_MAP[x]).map(x => CHAR_MAP[x].faction));
+    if (facs.size < 2) {
+      const only = [...facs][0];
+      const alt = DATA.pools.common.find(x => !used.has(x) && CHAR_MAP[x].faction !== only);
+      if (alt) { used.delete(pack[0]); pack[0] = alt; used.add(alt); }
+    }
+    const fres = ["PRM-R001", "PRM-R002", "PRM-R003"].sort(() => Math.random() - 0.5);
+    pack.push(fres[0], fres[1], Math.random() < 0.75 ? "PRM-R004" : fres[2]);
+    return pack;
+  }
+
+  function addToCollection(codes) {
+    const newly = new Set();
+    codes.forEach(c => { if (!state.collection.counts[c]) newly.add(c); state.collection.counts[c] = (state.collection.counts[c] || 0) + 1; });
+    state.collection.packs = (state.collection.packs || 0) + 1;
+    saveJson(LS_COL, state.collection);
+    return newly;
+  }
+
+  function initBooster() {
+    $("btn-open-pack").addEventListener("click", () => {
+      const pack = rollPack(state.collection.packs || 0);
+      renderBoosterView(pack, addToCollection(pack));
+    });
+    $("btn-gen-sealed").addEventListener("click", () => {
+      const packs = [];
+      for (let i = 0; i < 6; i++) { const p = rollPack(i); addToCollection(p); packs.push(...p); }
+      state.sealedPool = packs.filter(c => CHAR_MAP[c]);
+      const guards = [...new Set(packs.filter(c => GUARD_MAP[c]))];
+      state.sealedPick = [];
+      const opts = guards.length ? guards : DATA.guardians.map(g => g.code);
+      $("sealed-guardian").innerHTML = opts.map(gc => `<option value="${gc}">${esc(GUARD_MAP[gc].name)} (${GUARD_MAP[gc].faction})</option>`).join("");
+      $("sealed-panel").classList.remove("hidden");
+      renderBoosterView(packs.slice(0, 10), new Set());
+      renderSealedPool();
+    });
+    $("btn-reset-col").addEventListener("click", () => {
+      if (!confirm("Lokale Sammlung zurücksetzen?")) return;
+      state.collection = { counts: {}, packs: 0 }; saveJson(LS_COL, state.collection); renderBoosterView([], new Set());
+    });
+    $("btn-sealed-auto").addEventListener("click", () => {
+      if (!state.sealedPool) return;
+      const gf = GUARD_MAP[$("sealed-guardian").value].faction;
+      state.sealedPick = state.sealedPool
+        .map((code, i) => ({ i, m: CHAR_MAP[code].faction === gf ? 0 : 1, c: CHAR_MAP[code].cost }))
+        .sort((a, b) => a.m - b.m || a.c - b.c).slice(0, 24).map(x => x.i);
+      renderSealedPool();
+    });
+    $("btn-sealed-play").addEventListener("click", () => {
+      if (!state.sealedPool || state.sealedPick.length !== 24) { alert("Bitte genau 24 Karten wählen (oder Auto-24er)."); return; }
+      state.deckName = "Sealed 6-Booster"; state.guardianCode = $("sealed-guardian").value;
+      state.deck = state.sealedPick.map(i => state.sealedPool[i]); state.isSealed = true;
+      switchTab("play");
+    });
+  }
+
+  function renderBoosterView(reveal = [], newly = new Set()) {
+    const owned = Object.keys(state.collection.counts).length;
+    $("col-progress").textContent = `${owned} / 37`;
+    $("packs-opened").textContent = `${state.collection.packs || 0} Booster geöffnet`;
+    $("col-bar").style.width = `${Math.round(owned / 37 * 100)}%`;
+    if (reveal.length) {
+      $("pack-reveal").innerHTML = reveal.map((code, i) => {
+        const c = ALL_CARDS[code];
+        const cls = GUARD_MAP[code] ? "guardian" : c.rarity === "Rare" ? "rare" : "";
+        return `<div class="rev-card ${cls}" style="animation-delay:${i * 35}ms" data-zoom="${code}">
+          <img src="${c.thumb}" alt="${esc(c.name)}">${newly.has(code) ? '<span class="rev-tag">NEU</span>' : ""}</div>`;
+      }).join("");
+      $("pack-reveal").querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
+    }
+  }
+
+  function renderSealedPool() {
+    if (!state.sealedPool) return;
+    $("sealed-status").textContent = `${state.sealedPick.length} / 24 gewählt (aus ${state.sealedPool.length} Charakterkarten)`;
+    const picked = new Set(state.sealedPick);
+    $("sealed-pool-grid").innerHTML = state.sealedPool.map((code, idx) => {
+      const c = CHAR_MAP[code]; const on = picked.has(idx);
+      return `<div class="cat-card${on ? " splash" : ""}" style="${on ? "background:#e3f2fa" : ""}">
+        <img src="${c.thumb}" alt="${esc(c.name)}" loading="lazy" data-zoom="${code}">
+        <div class="cat-top"><span>${esc(c.name)}</span><span>${c.cost}</span></div>
+        <div class="cat-meta">${c.faction} · ${c.rarity}</div>
+        <button class="btn btn-xs ${on ? "btn-cyan" : "btn-outline"}" data-spick="${idx}">${on ? "Gewählt ✓" : "Auswählen"}</button>
+      </div>`;
+    }).join("");
+    $("sealed-pool-grid").querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
+    $("sealed-pool-grid").querySelectorAll("[data-spick]").forEach(el => el.addEventListener("click", () => {
+      const idx = +el.dataset.spick; const pos = state.sealedPick.indexOf(idx);
+      if (pos >= 0) state.sealedPick.splice(pos, 1);
+      else if (state.sealedPick.length < 24) state.sealedPick.push(idx);
+      renderSealedPool();
+    }));
+  }
+
+  // ═══════════ KARTENGALERIE ═══════════
+  function initGallery() {
+    $("gal-pills").querySelectorAll(".pill-btn").forEach(b => b.addEventListener("click", () => {
+      $("gal-pills").querySelectorAll(".pill-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      state.galFilter = b.dataset.gf;
+      renderGallery();
+    }));
+    $("gal-search").addEventListener("input", renderGallery);
+  }
+
+  function renderGallery() {
+    const q = $("gal-search").value.trim().toLowerCase();
+    const f = state.galFilter;
+    const all = [
+      ...DATA.guardians.map(x => ({ ...x, kind: "Hüter", search: x.name + x.ability + x.evoAbility })),
+      ...DATA.characters.map(x => ({ ...x, kind: x.rarity, search: x.name + x.scientificName + x.ability + x.immediate + x.flavour })),
+      ...DATA.resources.map(x => ({ ...x, kind: "Ressource", search: x.name + x.subtitle + x.rule })),
+    ];
+    const list = all.filter(c => {
+      if (f === "Hüter" && c.kind !== "Hüter") return false;
+      else if (f === "Ressource" && c.kind !== "Ressource") return false;
+      else if (!["ALL", "Hüter", "Ressource"].includes(f) && (c.faction !== f || c.kind === "Ressource")) return false;
+      if (q && !c.search.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    $("gallery-grid").innerHTML = list.map(c =>
+      `<div class="cat-card" data-zoom="${c.code}">
+        <img src="${c.thumb}" alt="${esc(c.name)}" loading="lazy">
+        <div class="cat-top"><span>${esc(c.name)}</span></div>
+        <div class="cat-meta">${esc(c.faction)} · ${esc(c.kind)} · ${esc(c.code)}</div>
+      </div>`
+    ).join("");
+    $("gallery-grid").querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
+  }
+
+  // Boot
+  initHome();
+  initLobby();
+  initDeckbuilder();
+  initBooster();
+  initGallery();
+})();

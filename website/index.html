@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2f3b0c">
+  <meta name="description" content="Primordia v4.0 — Das Evolutions-Kartenspiel. Spiele direkt im Browser gegen KI, lokal oder per direkter WebRTC-P2P-Verbindung — ohne Server.">
+  <title>PRIMORDIA v4.0 — Das Evolutions-Kartenspiel</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar" id="topbar">
+    <div class="brand" data-nav="home">
+      <div class="brand-mark">P</div>
+      <div>
+        <h1>PRIMORDIA <span class="ver">v4.0</span></h1>
+        <p class="subtitle">Ohne Server · KI · Lokal · WebRTC-P2P</p>
+      </div>
+    </div>
+
+    <nav class="top-tabs" aria-label="Hauptnavigation">
+      <button class="tab active" data-tab="home">Übersicht</button>
+      <button class="tab" data-tab="play">Spielen</button>
+      <button class="tab" data-tab="deck">Deckbuilder</button>
+      <button class="tab" data-tab="booster">Booster</button>
+      <button class="tab" data-tab="gallery">Galerie</button>
+    </nav>
+
+    <div class="top-links">
+      <a href="downloads/primordia_rulebook.pdf" target="_blank" class="btn btn-gold btn-sm">Regelheft PDF</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ═══════════ TAB 1: ÜBERSICHT (LANDINGPAGE) ═══════════ -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="hero">
+        <div class="hero-copy">
+          <span class="hero-badge">EDITION v4.0 · DEUTSCH · AB 12 JAHREN</span>
+          <h2>Das Evolutions-Kartenspiel — direkt im Browser spielbar.</h2>
+          <p>Pilze, Pflanzen und Bakterien kämpfen mit persistenten Ressourcen um <strong>10 Evolutionskarten</strong> oder den <strong>K.O.</strong> des gegnerischen Hüters. Läuft zu 100 % in deinem Browser — ganz ohne eigenen Server, ideal für Handy, Tablet, PC &amp; GitHub Pages.</p>
+          <div class="hero-ctas">
+            <button class="btn btn-gold btn-lg" id="home-btn-ai">Gegen KI spielen</button>
+            <button class="btn btn-cyan btn-lg" id="home-btn-p2p">Mit Freund (P2P)</button>
+            <a class="btn btn-ghost-light btn-lg" href="downloads/primordia_rulebook.pdf" target="_blank" id="home-pdf-link">Regelheft PDF</a>
+          </div>
+          <div class="hero-chips">
+            <span>2 Spieler</span>
+            <span>30–45 Min.</span>
+            <span>Ab 12 Jahren</span>
+            <span>37 Karten</span>
+            <span>Booster &amp; Sealed</span>
+          </div>
+        </div>
+        <div class="hero-cards">
+          <img src="thumbnails/PRM-G001.webp" alt="Paulina Agarim">
+          <img src="thumbnails/PRM-C001.webp" alt="Fliegenpilz">
+          <img src="thumbnails/PRM-G003.webp" alt="Staphylus">
+        </div>
+      </div>
+
+      <div class="home-section">
+        <div class="section-head">
+          <div>
+            <h2>Die 3 Fraktionen &amp; Einheits-Takt</h2>
+            <p class="muted">Persistenter Ressourcenpool (kein Verfall am Zugende) · <code>1 Takt = 1 MP = 2 WP = 3 ATP</code> · Deck leer = −2 HP.</p>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="card-panel fac-card fac-top-pilze">
+            <h3>Pilze — Paulina Agarim</h3>
+            <p><strong>25 HP · +1 MP/Zug (entw. +2)</strong></p>
+            <p class="small muted">Aggressives Tempo mit <strong>Sporen</strong>: Bei 3 Sporen wird der gegnerische Charakter entfernt und sein Hüter verliert 3 HP (4 + 1 MP mit entwickelter Paulina).</p>
+          </div>
+          <div class="card-panel fac-card fac-top-pflanzen">
+            <h3>Pflanzen — Bettina Eichler</h3>
+            <p><strong>30 HP · +2 WP/Zug (entw. +4)</strong></p>
+            <p class="small muted">Resilienz &amp; Kontrolle durch <strong>Symbiose</strong>-Schilde, Heilung (entfernt Infektion ab 2 HP) und schnelle Rare-Evolutionen (2 EK).</p>
+          </div>
+          <div class="card-panel fac-card fac-top-bakterien">
+            <h3>Bakterien — Staphylus</h3>
+            <p><strong>20 HP · +3 ATP/Zug (entw. +6)</strong></p>
+            <p class="small muted">Verschleiß durch <strong>Infektion</strong> (tickt 1 Sch./Zug &amp; baut 1 ab; ab 2 Markern +1 Takt Aktivierungskosten), starke Körper und Schildbruch.</p>
+          </div>
+        </div>
+        <div class="balance-strip" id="home-balance-strip"></div>
+      </div>
+
+      <div class="home-section">
+        <h2>So funktioniert Online-Spielen ohne Server (WebRTC P2P)</h2>
+        <p class="muted">Beide Browser sprechen nach dem kurzen Code-Austausch <strong>direkt und verschlüsselt miteinander</strong> — ganz ohne Backend, Konto oder Datenbank.</p>
+        <div class="grid-3">
+          <div class="card-panel step-card">
+            <span class="step-num">1</span>
+            <h3>Host erstellt Einladung</h3>
+            <p class="small muted">Tippe auf <strong>„Einladung erstellen“</strong>. Dein Browser baut eine direkte WebRTC-Verbindung auf und erzeugt einen kompakten Link/Code (per WhatsApp, Signal oder Discord teilen).</p>
+          </div>
+          <div class="card-panel step-card">
+            <span class="step-num">2</span>
+            <h3>Gast schickt Antwort zurück</h3>
+            <p class="small muted">Dein Mitspieler öffnet den Link (oder fügt den Code ein), tippt auf <strong>„Antwort erzeugen“</strong> und sendet dir den Antwort-Code zurück.</p>
+          </div>
+          <div class="card-panel step-card">
+            <span class="step-num">3</span>
+            <h3>Direkt losspielen</h3>
+            <p class="small muted">Sobald du die Antwort bestätigst, öffnet sich ein verschlüsselter <strong>P2P-Datenkanal</strong> direkt zwischen euch. Der Host berechnet die Regeln — geheime Hände bleiben privat!</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-section">
+        <h2>Booster, Displays &amp; Sealed-Deck</h2>
+        <div class="grid-3">
+          <div class="card-panel">
+            <h3>Booster Pack (€1,99)</h3>
+            <p class="small muted">10 Karten: 4 Common, 2 Uncommon, 1 Rare (2/3) oder Hüter (1/3), 3 Ressourcen/EK. 0 Duplikate &amp; mind. 2 Fraktionen je Pack.</p>
+          </div>
+          <div class="card-panel">
+            <h3>24er-Display (€39,99)</h3>
+            <p class="small muted">240 Karten. <strong>20 Booster</strong> garantieren das Komplettset (37/37), <strong>40 Booster</strong> das volle Playset (alle 30 Charaktere mind. 3×).</p>
+          </div>
+          <div class="card-panel">
+            <h3>Sealed (6 Booster)</h3>
+            <p class="small muted">Jeder öffnet 6 Booster (42 Charaktere) und baut ein 24er-Deck ohne 6-Karten-Splash-Limit — direkt im Booster-Tab ausprobierbar!</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-section">
+        <h2>Schlüsselwort-Glossar (6 Begriffe)</h2>
+        <div class="grid-3" id="home-glossary"></div>
+      </div>
+    </section>
+
+    <!-- ═══════════ TAB 2: SPIELTISCH ═══════════ -->
+    <section id="tab-play" class="tab-panel">
+      <div id="lobby-view" class="lobby-grid">
+        <div class="card-panel">
+          <h2>Spielen &amp; Testen</h2>
+          <p class="small muted">Läuft zu 100 % lokal in deinem Browser — alle 30 Fähigkeiten, 30 Abwurfeffekte, 30 Evolutionen, 3 Hüter &amp; 2-HP-Deckerschöpfung inklusive.</p>
+          <div class="deck-summary-box">
+            <div>
+              <span class="label">Aktives Deck</span>
+              <strong id="lobby-deck-title">—</strong>
+              <div id="lobby-deck-meta" class="small muted">—</div>
+            </div>
+            <button class="btn btn-outline btn-sm" id="btn-go-deck">Bearbeiten</button>
+          </div>
+          <label class="field">
+            <span>Dein Spielername</span>
+            <input type="text" id="player-name" value="Spieler 1" maxlength="24">
+          </label>
+
+          <div class="mode-cards">
+            <div class="mode-card">
+              <span class="mode-badge mode-ai">KI</span>
+              <h3>Gegen Computer</h3>
+              <p class="small muted">Sofort losspielen gegen unsere taktische KI — auch offline!</p>
+              <label class="field-inline">
+                <span>KI-Fraktion</span>
+                <select id="ai-faction">
+                  <option value="Pflanzen">Pflanzen (Resilienz)</option>
+                  <option value="Pilze">Pilze (Tempo)</option>
+                  <option value="Bakterien">Bakterien (Verschleiß)</option>
+                  <option value="random">Zufällig</option>
+                </select>
+              </label>
+              <button class="btn btn-primary" id="btn-start-ai">Gegen KI starten</button>
+            </div>
+
+            <div class="mode-card">
+              <span class="mode-badge mode-local">2P</span>
+              <h3>Lokal (Pass &amp; Play)</h3>
+              <p class="small muted">Zu zweit an einem Handy/PC mit Sichtschutz-Vorhang.</p>
+              <label class="field-inline">
+                <span>Spieler 2</span>
+                <input type="text" id="local-p2-name" value="Spieler 2" maxlength="24">
+              </label>
+              <label class="field-inline">
+                <span>Deck S2</span>
+                <select id="local-p2-preset"></select>
+              </label>
+              <button class="btn btn-olive" id="btn-start-local">Lokal starten</button>
+            </div>
+
+            <div class="mode-card mode-card-p2p">
+              <span class="mode-badge mode-online">P2P</span>
+              <h3>Online Direkt (WebRTC)</h3>
+              <p class="small muted">Direkte Verbindung zwischen zwei Geräten — ohne Server!</p>
+              <div class="p2p-role-tabs">
+                <button class="p2p-role active" data-role="host" id="p2p-tab-host">Host (einladen)</button>
+                <button class="p2p-role" data-role="guest" id="p2p-tab-guest">Gast (beitreten)</button>
+              </div>
+
+              <!-- Host Wizard -->
+              <div id="p2p-host-box" class="p2p-box">
+                <button class="btn btn-cyan" id="btn-p2p-offer">1. Einladung erstellen</button>
+                <div id="p2p-host-step1" class="hidden">
+                  <span class="label">Teile diesen Link oder Code mit deinem Mitspieler:</span>
+                  <textarea id="p2p-offer-out" rows="2" readonly></textarea>
+                  <div class="btn-row">
+                    <button class="btn btn-outline btn-xs" id="btn-share-offer">Teilen</button>
+                    <button class="btn btn-outline btn-xs" id="btn-copy-offer">Code kopieren</button>
+                  </div>
+                  <label class="field" style="margin-top:8px">
+                    <span>2. Antwort-Code vom Gast einfügen:</span>
+                    <textarea id="p2p-answer-in" rows="2" placeholder="PRM2-..."></textarea>
+                  </label>
+                  <button class="btn btn-primary" id="btn-p2p-finish">3. Verbindung starten</button>
+                </div>
+              </div>
+
+              <!-- Guest Wizard -->
+              <div id="p2p-guest-box" class="p2p-box hidden">
+                <label class="field">
+                  <span>1. Einladungs-Code oder Link einfügen:</span>
+                  <textarea id="p2p-offer-in" rows="2" placeholder="PRM1-... oder Einladungs-Link"></textarea>
+                </label>
+                <button class="btn btn-cyan" id="btn-p2p-accept">2. Antwort-Code erzeugen</button>
+                <div id="p2p-guest-step2" class="hidden">
+                  <span class="label">Diesen Antwort-Code an den Host zurücksenden:</span>
+                  <textarea id="p2p-answer-out" rows="2" readonly></textarea>
+                  <div class="btn-row">
+                    <button class="btn btn-outline btn-xs" id="btn-share-answer">Teilen</button>
+                    <button class="btn btn-outline btn-xs" id="btn-copy-answer">Code kopieren</button>
+                  </div>
+                  <div class="small muted" style="margin-top:6px">Warte, bis der Host bestätigt…</div>
+                </div>
+              </div>
+
+              <div class="p2p-status-row">
+                <span id="p2p-status" class="pill pill-muted">Getrennt</span>
+                <button class="btn btn-ghost btn-xs hidden" id="btn-p2p-reset">Zurücksetzen</button>
+              </div>
+              <div class="small muted" style="font-size:11px">Tipp: Im Mobilfunk oder strengem Firmen-WLAN kann NAT blocken — dann am besten beide ins WLAN.</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card-panel lobby-side">
+          <h3>Schnellregeln v4.0</h3>
+          <ul class="rule-list">
+            <li><strong>Sieg:</strong> 10 Evolutionskarten (EK) <em>oder</em> gegn. Hüter auf 0 HP.</li>
+            <li><strong>Ressourcen:</strong> Persistent (kein Verfall!). <code>1 Takt = 1 MP = 2 WP = 3 ATP</code>.</li>
+            <li><strong>Hüter entwickeln:</strong> 5 EK ausgeben → 1 bleibt liegen, 4 zurück, Burst + 2× Einkommen, Zug endet sofort.</li>
+            <li><strong>Rare-Evolution:</strong> Rare-Charaktere bringen <strong>2 EK</strong>!</li>
+            <li><strong>Deck leer:</strong> Ablage neu mischen = <strong>−2 HP</strong> (Erschöpfung).</li>
+            <li><strong>Soforteffekte:</strong> Jederzeit auch im Gegnerzug abwerfbar (Cyan-Reiter).</li>
+          </ul>
+          <hr>
+          <h4>Glossar</h4>
+          <div id="lobby-glossary" class="glossary-mini"></div>
+        </aside>
+      </div>
+
+      <!-- ── AKTIVER SPIELTISCH ── -->
+      <div id="game-view" class="hidden">
+        <div class="game-bar">
+          <div class="game-bar-left">
+            <span id="mode-pill" class="pill pill-olive">—</span>
+            <span id="turn-pill" class="pill pill-muted">Zug 1</span>
+            <span id="conn-pill" class="pill pill-muted hidden">● P2P</span>
+          </div>
+          <div class="game-bar-mid" id="turn-banner">—</div>
+          <div class="game-bar-right">
+            <button class="btn btn-ghost btn-sm" id="btn-toggle-log">Protokoll</button>
+            <button class="btn btn-outline btn-sm" id="btn-concede">Aufgeben</button>
+            <button class="btn btn-ghost btn-sm" id="btn-leave-game">Lobby</button>
+          </div>
+        </div>
+
+        <div id="target-banner" class="target-banner hidden">
+          <span id="target-prompt">Wähle ein Ziel…</span>
+          <button class="btn btn-sm btn-ghost-light" id="btn-cancel-target">Abbrechen</button>
+        </div>
+
+        <div class="table-layout">
+          <div class="board-main">
+            <div class="side-zone opp-zone">
+              <div class="guardian-strip" id="opp-guardian"></div>
+              <div class="board-slots" id="opp-board"></div>
+            </div>
+
+            <div class="action-strip" id="action-strip">
+              <div class="action-buttons" id="action-buttons"></div>
+              <div class="toast-area" id="toast-area"></div>
+            </div>
+
+            <div class="side-zone self-zone">
+              <div class="guardian-strip" id="self-guardian"></div>
+              <div class="board-slots" id="self-board"></div>
+            </div>
+
+            <div class="hand-zone">
+              <div class="hand-header">
+                <strong>Deine Hand</strong>
+                <span id="hand-info" class="small muted">0 / 7</span>
+              </div>
+              <div class="hand-cards" id="self-hand"></div>
+            </div>
+          </div>
+
+          <aside class="log-panel" id="log-panel">
+            <div class="log-head">
+              <strong>Spielprotokoll</strong>
+              <button class="btn btn-ghost btn-xs log-close-mobile" id="btn-close-log">Schließen</button>
+            </div>
+            <div id="game-log" class="log-body"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ TAB 3: DECKBUILDER ═══════════ -->
+    <section id="tab-deck" class="tab-panel">
+      <div class="deck-layout">
+        <div class="deck-catalog">
+          <div class="card-panel">
+            <div class="section-head">
+              <div>
+                <h2>1. Hüter wählen</h2>
+                <p class="small muted">Bestimmt Fraktion, Start-HP, Einkommen &amp; entwickelte Fähigkeit.</p>
+              </div>
+              <div class="preset-bar" id="preset-bar"></div>
+            </div>
+            <div class="guardian-picker" id="guardian-picker"></div>
+          </div>
+
+          <div class="card-panel">
+            <div class="filter-bar">
+              <input type="search" id="deck-search" placeholder="Karte, Wirkstoff oder Effekt suchen…">
+              <select id="filter-faction">
+                <option value="ALL">Alle Fraktionen</option>
+                <option value="Pilze">Pilze (MP)</option>
+                <option value="Pflanzen">Pflanzen (WP)</option>
+                <option value="Bakterien">Bakterien (ATP)</option>
+              </select>
+              <select id="filter-rarity">
+                <option value="ALL">Alle Seltenheiten</option>
+                <option value="Common">Common</option>
+                <option value="Uncommon">Uncommon</option>
+                <option value="Rare">Rare (2 EK)</option>
+              </select>
+            </div>
+            <div class="catalog-grid" id="catalog-grid"></div>
+          </div>
+        </div>
+
+        <aside class="card-panel deck-sidebar">
+          <div class="deck-head">
+            <input type="text" id="deck-name" value="Mein Deck" maxlength="32">
+            <span id="sealed-tag" class="pill pill-cyan hidden">Sealed</span>
+          </div>
+          <div id="deck-validation" class="val-pill val-ok">24 / 24 gültig</div>
+          <div class="deck-stats">
+            <div><span class="label">Karten</span><strong id="ds-count">0/24</strong></div>
+            <div><span class="label">Splash</span><strong id="ds-splash">0/6</strong></div>
+            <div><span class="label">Rares</span><strong id="ds-rare">0</strong></div>
+          </div>
+          <div class="curve-box">
+            <span class="label">Kostenkurve (Takt-Schritte)</span>
+            <div id="cost-curve" class="curve-bars"></div>
+          </div>
+          <div id="deck-list" class="deck-list"></div>
+          <div class="deck-actions">
+            <button class="btn btn-primary" id="btn-use-deck">Am Spieltisch nutzen</button>
+            <div class="btn-row">
+              <button class="btn btn-outline btn-sm" id="btn-save-deck">Speichern</button>
+              <button class="btn btn-outline btn-sm" id="btn-clear-deck">Leeren</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" id="btn-export-deck">Code export.</button>
+              <button class="btn btn-ghost btn-sm" id="btn-import-deck">Importieren</button>
+            </div>
+            <div class="saved-decks">
+              <span class="label">Gespeicherte Decks</span>
+              <div id="saved-deck-list"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <div class="mobile-deck-bar" id="mobile-deck-bar">
+        <span id="mdb-info"><strong>0/24</strong> · 0 Splash</span>
+        <button class="btn btn-primary btn-sm" id="mdb-play">Spielen</button>
+      </div>
+    </section>
+
+    <!-- ═══════════ TAB 4: BOOSTER & SEALED ═══════════ -->
+    <section id="tab-booster" class="tab-panel">
+      <div class="card-panel booster-hero">
+        <div>
+          <h2>Booster- &amp; Sealed-Studio</h2>
+          <p class="small muted">Echte Collation: 4 Common · 2 Uncommon · 1 Rare (2/3) oder Hüter (1/3) · 3 Ressourcen/EK · 0 Duplikate &amp; mind. 2 Fraktionen.</p>
+        </div>
+        <div class="booster-btns">
+          <button class="btn btn-primary" id="btn-open-pack">1 Booster öffnen</button>
+          <button class="btn btn-cyan" id="btn-gen-sealed">6-Booster-Sealed</button>
+          <button class="btn btn-ghost btn-sm" id="btn-reset-col">Reset</button>
+        </div>
+      </div>
+
+      <div class="card-panel">
+        <div class="section-head">
+          <h3>Sammlung: <span id="col-progress">0 / 37</span></h3>
+          <span class="small muted" id="packs-opened">0 Booster geöffnet</span>
+        </div>
+        <div class="progress-bar"><div id="col-bar" class="progress-fill"></div></div>
+        <div id="pack-reveal" class="pack-reveal"></div>
+      </div>
+
+      <div id="sealed-panel" class="card-panel hidden">
+        <div class="section-head">
+          <div>
+            <h3>Sealed-Deck bauen (kein Splash-Limit)</h3>
+            <p class="small muted">Wähle einen Hüter und genau 24 gezogene Charakterkarten.</p>
+          </div>
+          <div class="sealed-controls">
+            <select id="sealed-guardian"></select>
+            <button class="btn btn-outline btn-sm" id="btn-sealed-auto">Auto-24er</button>
+            <button class="btn btn-primary btn-sm" id="btn-sealed-play">Spielen</button>
+          </div>
+        </div>
+        <div class="sealed-status" id="sealed-status">0 / 24 gewählt</div>
+        <div id="sealed-pool-grid" class="catalog-grid"></div>
+      </div>
+    </section>
+
+    <!-- ═══════════ TAB 5: KARTENGALERIE ═══════════ -->
+    <section id="tab-gallery" class="tab-panel">
+      <div class="card-panel">
+        <div class="section-head">
+          <div>
+            <h2>Kartengalerie (37 Karten)</h2>
+            <p class="small muted">Tippe auf eine Karte für die Großansicht mit allen Regeltexten.</p>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <div class="gal-pills" id="gal-pills">
+            <button class="pill-btn active" data-gf="ALL">Alle (37)</button>
+            <button class="pill-btn" data-gf="Hüter">Hüter (3)</button>
+            <button class="pill-btn" data-gf="Pilze">Pilze</button>
+            <button class="pill-btn" data-gf="Pflanzen">Pflanzen</button>
+            <button class="pill-btn" data-gf="Bakterien">Bakterien</button>
+            <button class="pill-btn" data-gf="Ressource">Ressourcen/EK</button>
+          </div>
+          <input type="search" id="gal-search" placeholder="Karte oder Effekt suchen…">
+        </div>
+        <div class="catalog-grid" id="gallery-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Primordia v4.0 — Das Evolutions-Kartenspiel · 2 Spieler · 30–45 Min. · Ab 12 Jahren · Läuft 100 % im Browser (WebRTC-P2P, ohne Server).
+  </footer>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile Navigation">
+    <button class="bnav active" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
+      <span>Start</span>
+    </button>
+    <button class="bnav" data-tab="play">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      <span>Spielen</span>
+    </button>
+    <button class="bnav" data-tab="deck">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12v14H4zm4-3h12v14h-2V5H8z"/></svg>
+      <span>Decks</span>
+    </button>
+    <button class="bnav" data-tab="booster">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15 9l7 1-5 5 1 7-6-3.5L6 22l1-7-5-5 7-1z"/></svg>
+      <span>Booster</span>
+    </button>
+    <button class="bnav" data-tab="gallery">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>
+      <span>Karten</span>
+    </button>
+  </nav>
+
+  <!-- ═══════════ OVERLAYS ═══════════ -->
+  <div id="mulligan-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <h2>Mulligan — Starthand prüfen</h2>
+      <p class="small muted">Tippe auf Karten zum Zurückmischen (1× pro Spiel). Du ziehst genauso viele neue.</p>
+      <div id="mulligan-cards" class="mulligan-grid"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-lg" id="btn-confirm-mulligan">Starthand bestätigen</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="handoff-curtain" class="modal hidden">
+    <div class="modal-card">
+      <h2>Sichtschutz (Pass &amp; Play)</h2>
+      <p id="handoff-text" class="lead">Gerät übergeben…</p>
+      <button class="btn btn-primary btn-lg" id="btn-handoff-ready">Ich bin bereit</button>
+    </div>
+  </div>
+
+  <div id="win-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="win-badge">PARTIE BEENDET</div>
+      <h2 id="win-title">Sieg!</h2>
+      <p id="win-reason" class="muted"></p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btn-rematch">Revanche</button>
+        <button class="btn btn-outline" id="btn-win-lobby">Zur Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="zoom-modal" class="modal hidden">
+    <div class="zoom-card">
+      <button class="zoom-close" id="zoom-close" aria-label="Schließen">×</button>
+      <img id="zoom-img" src="" alt="">
+      <div id="zoom-meta" class="zoom-meta"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="engine.js"></script>
+  <script src="p2p.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

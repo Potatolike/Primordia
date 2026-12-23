@@ -1,0 +1,12 @@
+{
+  "name": "Primordia — Das Evolutions-Kartenspiel",
+  "short_name": "Primordia",
+  "description": "Strategisches Kartenspiel (2 Spieler, ab 12). Spiele direkt im Browser gegen KI, lokal oder per WebRTC-P2P.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f2e8",
+  "theme_color": "#2f3b0c",
+  "lang": "de"
+}
