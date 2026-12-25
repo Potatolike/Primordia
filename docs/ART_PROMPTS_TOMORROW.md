@@ -1,11 +1,11 @@
-# Primordia v5.0 — Verbleibende Art-Prompts (12 Illustrationen)
+# Primordia v5.0 — Art-Prompts (30 / 30 KOMPLETT!)
 
-**Bereits fertig: 18 / 30 originale Haeckel × Studio-Ghibli-Aquarelle!**
+**ALLE 30 / 30 originalen Haeckel × Studio-Ghibli-Aquarelle sind fertig!**
 - **Pilze (10/10 — KOMPLETT!):** `fliegenpilz.png`, `penicillium_notatum.png`, `claviceps_purpurea.png`, `saccharomyces_cerevisiae.png`, `aspergillus_terreus.png`, `lentinula_edodes.png`, `ganoderma_lucidum.png`, `cordyceps_sinensis.png`, `tolypocladium_inflatum.png`, `psilocybe_cubensis.png`.
-- **Pflanzen (8/10 fertig):** `Sambucus_nigra.png`, `salix_alba.png`, `cinchona_officinalis.png`, `camellia_sinensis.png`, `rauvolfia_serpentina.png`, `echinacea_purpurea.png`, `silybum_marianum.png`, `digitalis_purpurea.png`.
-- **Bakterien (0/10 neu — `staphylococcus_aureus.png` ist noch älterer Interim-Entwurf).**
+- **Pflanzen (10/10 — KOMPLETT!):** `Sambucus_nigra.png`, `salix_alba.png`, `cinchona_officinalis.png`, `camellia_sinensis.png`, `rauvolfia_serpentina.png`, `echinacea_purpurea.png`, `silybum_marianum.png`, `digitalis_purpurea.png`, `papaver_somniferum.png`, `lycopodium_clavatum.png`.
+- **Bakterien (10/10 — KOMPLETT!):** `staphylococcus_aureus.png`, `escherichia_coli.png`, `lactobacillus_rhamnosus.png`, `akkermansia_muciniphila.png`, `streptomyces_griseus.png`, `helicobacter_pylori.png`, `salmonella_enterica.png`, `clostridium_botulinum.png`, `treponema_pallidum.png`, `mycobacterium_tuberculosis.png`.
 
-Alle übrigen 11 Karten nutzen aktuell stilvolle Dextrous-Botanik-Platzhalter. Sobald `gemini-nano-banana-3` wieder Kapazität hat (`HTTP 503` trat ab Batch 4 auf), einfach nachgenerieren und `.\.venv\Scripts\python.exe build_all.py` starten!
+Diese Datei dient jetzt als Referenz/Archiv der Prompts für zukünftige Erweiterungs-Sets oder Neuauflagen.
 
 ---
 

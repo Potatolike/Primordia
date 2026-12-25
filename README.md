@@ -6,7 +6,7 @@ Wissenschaftlich inspiriertes Strategie-Kartenspiel im **Dextrous-Botanik-Design
 Die komplette Online-App läuft **zu 100 % in JavaScript direkt im Browser** — **kein Python-Server nötig**, **handyoptimiert** und sofort bereit für **GitHub Pages** (inkl. KI, Lokal Pass & Play und direkter **WebRTC-P2P-Verbindung**)!
 
 > **Status Balancing (v5.0, 900 Mono-Partien):** Pilze **51,3 %** · Pflanzen **48,8 %** · Bakterien **49,8 %** · Sieg: **56,7 % Evolution** / **43,3 % K.O.** · Ø **16,2 Züge** (**0,0 % Draws!**).  
-> **Status Artworks:** **18/30** neue Haeckel×Ghibli-Illustrationen fertig (**alle 10 Pilze + 8 Pflanzen**!), **1** älterer Entwurf (`staphylococcus_aureus.png`), **11** stilvolle Platzhalter. Verbleibende Prompts: [`docs/ART_PROMPTS_TOMORROW.md`](docs/ART_PROMPTS_TOMORROW.md).
+> **Status Artworks:** **30/30** originale Haeckel×Ghibli-Illustrationen **KOMPLETT** (**10 Pilze + 10 Pflanzen + 10 Bakterien**, 0 Platzhalter!). Alle Prompts dokumentiert in [`docs/ART_PROMPTS_TOMORROW.md`](docs/ART_PROMPTS_TOMORROW.md).
 
 ---
 

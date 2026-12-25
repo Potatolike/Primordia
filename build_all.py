@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 
 STEPS = [
-    ("Platzhalter für fehlende Artworks (18+1 erhalten, 11 Platzhalter)", [PY, "scripts/generate_placeholders.py"]),
+    ("Artwork-Check (30/30 original Haeckel×Ghibli vorhanden)", [PY, "scripts/generate_placeholders.py"]),
     ("Karten (37 PNG + Bleed + 37×2 WebP)", [PY, "scripts/render_cards.py"]),
     ("Heimdruckbögen A4 (5 Seiten)", [PY, "scripts/render_print_sheets.py"]),
     ("Tokens A4, Spielmatte A3 & Playtest-Bogen", [PY, "scripts/render_tokens_playmat.py"]),
