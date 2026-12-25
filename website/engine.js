@@ -1,5 +1,5 @@
-/* Primordia v4.0 — Reine JavaScript-Spiel-Engine & Taktische KI (100 % Browser-lokal)
- * 1:1 Portierung der Primordia v4.0 Regeln inkl. aller 30 Fähigkeiten, 30 Abwurfeffekte,
+/* Primordia v5.0 — Reine JavaScript-Spiel-Engine & Taktische KI (100 % Browser-lokal)
+ * 1:1 Portierung der Primordia v5.0 Regeln inkl. aller 30 Fähigkeiten, 30 Abwurfeffekte,
  * 30 Evolutionsbedingungen, 3 Hüter, 6 Schlüsselwörter, 2-HP-Deckerschöpfung & Geheimhand-Serialisierung.
  */
 (() => {
@@ -161,7 +161,7 @@
         resPerRound: g.resPerRound,
         evoResBonus: g.evoResBonus,
         evoBurst: g.evoBurst,
-        resPool: 0,
+        resPool: TAKT[g.faction] * (META.startingTakt || 0),
         guardianEvolved: false,
         guardianUsed: false,
         ek: 0,
@@ -438,7 +438,8 @@
     for (const c of p.board.slice()) {
       if (c.code === "PRM-C027") {
         dmgGuardian(st, p, opp, 1);
-        addLog(st, `Helicobacter pylori: −1 HP an ${opp.guardianName}.`);
+        p.resPool += 1;
+        addLog(st, `Helicobacter pylori: −1 HP an ${opp.guardianName}, +1 ATP.`);
       }
     }
     if (st.phase === "over") return;
@@ -477,7 +478,7 @@
     switch (c.code) {
       case "PRM-C001": return opp.board.some(o => o.spores >= 2) || p.oppSporePoppedTurn;
       case "PRM-C002": return p.markersRemovedTurn >= 1 || p.hpHealedTurn >= 2;
-      case "PRM-C003": return p.hpHealedTurn >= 1 && p.board.length >= 2;
+      case "PRM-C003": return p.dmgDealtTurn >= 2 || (p.hpHealedTurn >= 1 && p.board.length >= 2);
       case "PRM-C004": return opp.board.filter(o => o.spores >= 1).length >= 2;
       case "PRM-C005": return p.abilitiesUsedTurn >= 2;
       case "PRM-C006": return p.board.length >= 3;
@@ -488,16 +489,16 @@
       case "PRM-C011": return p.board.reduce((s, x) => s + x.symbiose, 0) >= 3;
       case "PRM-C012": return p.oppKilledTurn;
       case "PRM-C013": return p.markersRemovedTurn >= 1 || p.board.filter(x => x.symbiose >= 1).length >= 2;
-      case "PRM-C014": return p.board.length >= 3 && p.board.reduce((s, x) => s + x.symbiose, 0) >= 2;
-      case "PRM-C015": return (p.guardianHp >= 20 || p.hpHealedTurn >= 3) && p.board.length >= 2;
+      case "PRM-C014": return p.board.length >= 3 || (p.board.reduce((s, x) => s + x.symbiose, 0) >= 2 && opp.board.some(o => o.paralyzed));
+      case "PRM-C015": return (p.guardianHp >= 18 || p.hpHealedTurn >= 3) && p.board.length >= 2;
       case "PRM-C016": return opp.board.some(o => o.paralyzed) || (c.turnsSurvivedOpp >= 1 && p.oppDmgLastTurn === 0);
       case "PRM-C017": return p.dmgDealtTurn >= 3;
       case "PRM-C018": return false;
       case "PRM-C019": return p.resSpentTurn >= 6;
-      case "PRM-C020": return c.turnsSurvivedOpp >= 2;
-      case "PRM-C021": return opp.board.some(o => o.infektion >= 2);
+      case "PRM-C020": return c.turnsSurvivedOpp >= 1 || p.board.reduce((s, x) => s + x.symbiose, 0) >= 3;
+      case "PRM-C021": return opp.board.some(o => o.infektion >= 2) || p.oppKilledTurn;
       case "PRM-C022": return opp.board.reduce((s, o) => s + o.infektion, 0) + opp.guardianInfektion >= 3;
-      case "PRM-C023": return p.hpHealedTurn >= 3 || p.resSpentTurn >= 9;
+      case "PRM-C023": return p.hpHealedTurn >= 2 || p.resSpentTurn >= 6;
       case "PRM-C024": return opp.board.filter(o => o.paralyzed).length >= 2 || (opp.board.length > 0 && opp.board.every(o => o.paralyzed));
       case "PRM-C025": return p.board.filter(x => x.faction === "Bakterien").length >= 2;
       case "PRM-C026": return c.dealtDmgWithInf;
@@ -603,17 +604,20 @@
     switch (code) {
       case "PRM-C001":
         if (!oppT) return { ok: false, error: "Kein gegnerisches Ziel." };
-        spendAct(p, c, cost); addMarker(st, p, opp, oppT, "spores", 2); break;
+        spendAct(p, c, cost);
+        dmgChar(st, p, opp, oppT, 1);
+        if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "spores", 2);
+        break;
       case "PRM-C002":
         spendAct(p, c, cost);
-        if (ownT && (ownT.spores + ownT.infektion + (ownT.paralyzed ? 1 : 0)) > 0) cleanseC(p, ownT);
-        else if (p.guardianInfektion > 0) { p.guardianInfektion = 0; p.markersRemovedTurn += 1; }
+        if (ownT && (ownT.spores + ownT.infektion + (ownT.paralyzed ? 1 : 0)) > 0) { cleanseC(p, ownT); healC(p, ownT, 1); }
+        else if (p.guardianInfektion > 0) { p.guardianInfektion = 0; p.markersRemovedTurn += 1; healG(p, 1); }
         else if (ownT && ownT.hp < ownT.maxHp) healC(p, ownT, 2);
         else healG(p, 2);
         break;
       case "PRM-C003":
         spendAct(p, c, cost); healG(p, 2);
-        if (oppT) dmgChar(st, p, opp, oppT, 1);
+        if (oppT) dmgChar(st, p, opp, oppT, 2);
         break;
       case "PRM-C009":
         spendAct(p, c, cost); p.resPool += 1;
@@ -623,36 +627,45 @@
         const others = p.board.filter(x => x !== c);
         const other = findCard(others, tid) || others.find(x => !x.isPassive) || null;
         if (!other) return { ok: false, error: "Kein anderer eigener Charakter." };
-        spendAct(p, c, cost); other.activatedThisTurn = false; other.freeActivationReady = true;
+        spendAct(p, c, cost);
+        healC(p, other, 1, 1);
+        other.activatedThisTurn = false; other.freeActivationReady = true;
         break;
       }
       case "PRM-C006":
         spendAct(p, c, cost);
         healG(p, (p.faction === "Pilze" && p.guardianEvolved) ? 4 : 3);
         if (ownT) healC(p, ownT, 1, 1);
+        if (oppT) addMarker(st, p, opp, oppT, "spores", 1);
         break;
       case "PRM-C007":
-        spendAct(p, c, cost); c.hp = Math.min(8, c.hp + 2); c.symbiose = Math.min(3, c.symbiose + 1);
+        spendAct(p, c, cost); c.hp = Math.min(7, c.hp + 1); c.symbiose = Math.min(3, c.symbiose + 1);
+        if ((c.hp + c.tempHp) >= 5) drawCards(st, p, 1);
         break;
       case "PRM-C004":
         spendAct(p, c, cost);
         for (const t of opp.board.slice(0, 2)) {
-          if (t.symbiose > 0) t.symbiose -= 1;
-          addMarker(st, p, opp, t, "spores", 1);
+          t.symbiose = 0;
+          dmgChar(st, p, opp, t, 1);
+          if (opp.board.includes(t)) addMarker(st, p, opp, t, "spores", 1);
         }
         break;
       case "PRM-C008":
         spendAct(p, c, cost);
         for (const t of opp.board.slice()) {
+          const extra = t.spores >= 2 ? 1 : 0;
           dmgChar(st, p, opp, t, 1);
-          if (opp.board.includes(t)) addMarker(st, p, opp, t, "spores", 1);
+          if (opp.board.includes(t)) addMarker(st, p, opp, t, "spores", 1 + extra);
         }
         break;
-      case "PRM-C010":
+      case "PRM-C010": {
         if (!oppT) return { ok: false, error: "Kein gegnerisches Ziel." };
+        const combo = oppT.paralyzed || oppT.spores > 0;
         spendAct(p, c, cost); addMarker(st, p, opp, oppT, "paralyzed", 1);
         if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "spores", 1);
+        if (combo) { drawCards(st, p, 1); dmgGuardian(st, p, opp, 1); }
         break;
+      }
       case "PRM-C011": {
         spendAct(p, c, cost);
         const cands = p.board.filter(x => x.symbiose < 3);
@@ -661,6 +674,9 @@
           cands.unshift(ownT);
         }
         for (const x of cands.slice(0, 2)) x.symbiose += 1;
+        if (p.board.reduce((s, x) => s + x.symbiose, 0) >= 3 && opp.board.length > 0) {
+          dmgChar(st, p, opp, opp.board[0], 1);
+        }
         break;
       }
       case "PRM-C013": {
@@ -671,11 +687,13 @@
           if (rem >= 2) break;
           const r = cleanseC(p, x, 2 - rem); healC(p, x, r); rem += r;
         }
+        if (rem === 0) p.resPool += 1;
         break;
       }
       case "PRM-C015":
         spendAct(p, c, cost); healG(p, 3);
         if (ownT) cleanseC(p, ownT, 1);
+        if (oppT) dmgChar(st, p, opp, oppT, 1);
         break;
       case "PRM-C019":
         spendAct(p, c, cost); p.resPool += 2;
@@ -684,16 +702,20 @@
       case "PRM-C016":
         spendAct(p, c, cost); p.guardianDmgReduce = Math.max(p.guardianDmgReduce, 2);
         if (oppT) addMarker(st, p, opp, oppT, "paralyzed", 1);
+        if (p.oppDmgLastTurn === 0) drawCards(st, p, 1);
         break;
       case "PRM-C017":
         if (!oppT) return { ok: false, error: "Kein gegnerisches Ziel." };
         spendAct(p, c, cost); dmgChar(st, p, opp, oppT, 2); p.dmgBoostAll += 1;
         break;
-      case "PRM-C020":
+      case "PRM-C020": {
         spendAct(p, c, cost); p.guardianPoisonImmune = true;
         for (const x of p.board) x.poisonImmuneUntil = st.turnNumber + 1;
         if (ownT && ownT.symbiose < 3) ownT.symbiose += 1;
+        const bDmg = Math.floor(p.board.reduce((s, x) => s + x.symbiose, 0) / 2);
+        if (bDmg > 0 && oppT) dmgChar(st, p, opp, oppT, bDmg);
         break;
+      }
       case "PRM-C012":
         if (!oppT) return { ok: false, error: "Kein gegnerisches Ziel." };
         spendAct(p, c, cost); dmgChar(st, p, opp, oppT, 4, false, true);
@@ -701,6 +723,7 @@
       case "PRM-C014":
         spendAct(p, c, cost); p.guardianIgnoreEffects = true;
         if (oppT) addMarker(st, p, opp, oppT, "paralyzed", 1);
+        drawCards(st, p, 1);
         break;
       case "PRM-C018": {
         spendAct(p, c, cost);
@@ -708,34 +731,37 @@
         removeFromList(p.board, c);
         p.discard.push(c);
         for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 3);
-        dmgGuardian(st, p, opp, 2);
+        dmgGuardian(st, p, opp, 3);
         if (hits >= 2) p.ek += META.rareEvoEk;
         addLog(st, `Sporenexplosion! ${hits} Gegner getroffen.`);
         return { ok: true, error: null };
       }
       case "PRM-C021":
         if (!oppT) return { ok: false, error: "Kein gegnerisches Ziel." };
-        spendAct(p, c, cost); addMarker(st, p, opp, oppT, "infektion", 1);
-        if (opp.board.includes(oppT)) dmgChar(st, p, opp, oppT, 1);
+        spendAct(p, c, cost); dmgChar(st, p, opp, oppT, 1);
+        if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "infektion", 1);
         break;
       case "PRM-C023":
-        spendAct(p, c, cost); healG(p, 3);
-        if (ownT) cleanseC(p, ownT, 1);
+        spendAct(p, c, cost); healG(p, 2);
+        if (p.hand.length < META.handLimit) drawCards(st, p, 1);
+        else p.resPool += 2;
         break;
       case "PRM-C025":
         spendAct(p, c, cost); p.resPool += 3;
         if (ownT) cleanseC(p, ownT, 1);
         break;
       case "PRM-C029":
-        if (!ownT) return { ok: false, error: "Kein eigenes Ziel." };
+        if (!ownT && !oppT) return { ok: false, error: "Kein Ziel." };
         spendAct(p, c, cost);
-        if (ownT.symbiose < 3) ownT.symbiose += 1;
-        healC(p, ownT, 2);
+        if (ownT) { if (ownT.symbiose < 3) ownT.symbiose += 1; healC(p, ownT, 2); }
+        if (oppT) dmgChar(st, p, opp, oppT, 1);
         break;
       case "PRM-C022":
         spendAct(p, c, cost);
         for (const t of opp.board.slice(0, 2)) {
-          t.symbiose = 0; addMarker(st, p, opp, t, "infektion", 1);
+          t.symbiose = 0;
+          dmgChar(st, p, opp, t, 1);
+          if (opp.board.includes(t)) addMarker(st, p, opp, t, "infektion", 1);
         }
         break;
       case "PRM-C028":
@@ -743,13 +769,16 @@
         spendAct(p, c, cost); dmgChar(st, p, opp, oppT, 3);
         if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "infektion", 1);
         break;
-      case "PRM-C024":
+      case "PRM-C024": {
         spendAct(p, c, cost);
-        for (const t of opp.board.slice(0, 2)) {
+        const ts = opp.board.slice(0, 2);
+        for (const t of ts) {
           addMarker(st, p, opp, t, "paralyzed", 1);
           if (opp.board.includes(t)) dmgChar(st, p, opp, t, 1);
         }
+        if (ts.length >= 2) drawCards(st, p, 1);
         break;
+      }
       case "PRM-C026":
         spendAct(p, c, cost);
         if (oppT) {
@@ -757,14 +786,16 @@
           const i1 = opp.board.includes(oppT) ? addMarker(st, p, opp, oppT, "infektion", 1, true, true) : 1;
           if (d1 > 0 && i1 > 0) c.dealtDmgWithInf = true;
         } else {
-          dmgGuardian(st, p, opp, 2, true);
+          dmgGuardian(st, p, opp, 3, true);
           addGInf(st, opp, 1, true);
           c.dealtDmgWithInf = true;
         }
         break;
       case "PRM-C030":
-        spendAct(p, c, cost); addGInf(st, opp, 1);
-        if (oppT) dmgChar(st, p, opp, oppT, 1);
+        spendAct(p, c, cost);
+        if (opp.guardianInfektion >= 2) dmgGuardian(st, p, opp, 2);
+        else addGInf(st, opp, 1);
+        for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 1);
         break;
       default:
         return { ok: false, error: "Passive Fähigkeit." };

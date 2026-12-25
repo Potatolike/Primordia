@@ -92,7 +92,7 @@ def make_back() -> Image.Image:
     d.rounded_rectangle([76, 646, BW - 76, 916], radius=20, fill=OLIVE_DARK, outline=GOLD, width=3)
     d.text((BW // 2, 692), "SPIELMODI & GARANTIEN", font=resolve_serif_font("bold", 30), fill=GOLD, anchor="mm")
     ly = 738
-    for ln in ["• Keine doppelten Karten im selben Booster.", "• Mindestens 2 Fraktionen pro Booster.", "• 20 Booster = Komplettset (37/37).", "• 40 Booster = Playset (alle 30 Char. mind. 3×).", "• Sealed-Deck: 6 Booster pro Spieler → 24er Deck!"]:
+    for ln in ["• Keine doppelten Karten im selben Booster.", "• Mindestens 2 Fraktionen pro Booster.", "• 20 Booster = Komplettset (37/37).", "• 40 Booster = Playset (alle 30 Char. mind. 3×).", "• Sealed-Deck: 6 Booster pro Spieler = 24er Deck!"]:
         d.text((116, ly), ln, font=resolve_font("regular", 23), fill=WHITE); ly += 34
 
     d.rounded_rectangle([76, 956, BW - 76, 1086], radius=16, fill=WHITE, outline=(193, 2, 12), width=3)

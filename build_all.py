@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — Master-Build & Prüfpipeline.
+Primordia v5.0 — Master-Build & Prüfpipeline.
 Führt Platzhalter-Check, alle Generatoren, Exporte, den Web-App-Build (GitHub-Pages-fertig)
 und den automatisierten Web-App-E2E-Test aus.
 """
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 
 STEPS = [
-    ("Platzhalter für fehlende Artworks (9+1 erhalten, 20 erstellt)", [PY, "scripts/generate_placeholders.py"]),
+    ("Platzhalter für fehlende Artworks (18+1 erhalten, 11 Platzhalter)", [PY, "scripts/generate_placeholders.py"]),
     ("Karten (37 PNG + Bleed + 37×2 WebP)", [PY, "scripts/render_cards.py"]),
     ("Heimdruckbögen A4 (5 Seiten)", [PY, "scripts/render_print_sheets.py"]),
     ("Tokens A4, Spielmatte A3 & Playtest-Bogen", [PY, "scripts/render_tokens_playmat.py"]),
@@ -81,7 +81,7 @@ def audit_outputs() -> None:
 def main() -> None:
     t0 = time.time()
     print("=" * 64)
-    print("  PRIMORDIA v4.0 — VOLLSTÄNDIGE BUILD-PIPELINE")
+    print("  PRIMORDIA v5.0 — VOLLSTÄNDIGE BUILD-PIPELINE")
     print("=" * 64)
     for idx, (label, cmd) in enumerate(STEPS, 1):
         print(f"\n[{idx}/{len(STEPS)}] {label}")

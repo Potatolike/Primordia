@@ -75,7 +75,7 @@ def make_tokens_a4() -> Image.Image:
 
     # Fußzeile mit Kurzlegende
     d.line([(96, H - 148), (W - 96, H - 148)], fill=OLIVE, width=3)
-    d.text((W // 2, H - 104), "Sporen: 3 = Entfernen + 3 Sch.  ·  Symbiose: blockt 1 Sch./Marker  ·  Infektion: 1 Sch./Zug (-1); ab 2: +1 Takt", font=resolve_font("bold", 24), fill=INK, anchor="mm")
+    d.text((W // 2, H - 104), "Sporen: 3 = Entfernen + 4 Sch.  ·  Symbiose: blockt 1 Sch./Marker  ·  Infektion: 1 Sch./Zug (-1); ab 2: +1 Takt", font=resolve_font("bold", 24), fill=INK, anchor="mm")
     d.text((W // 2, H - 58), "Lähmung: nächste aktive Fähigk. aussetzen  ·  Immun: keine neuen Sporen/Infektion", font=resolve_font("regular", 23), fill=MUTED, anchor="mm")
     return img
 
@@ -144,7 +144,7 @@ def make_playmat_a3() -> Image.Image:
 
     # ── Kompakte Fuß-Referenz ──
     d.rounded_rectangle([160, 3090, W - 160, 3360], radius=22, fill=PARCHMENT_DARK, outline=LINE_LIGHT, width=3)
-    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken (kein Verfall)   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evolution)   »   4. Ende (Verdrängung max. 2, Hand 7)", font=resolve_font("bold", 30), fill=INK, anchor="lm")
+    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken (Start: 1 Takt!)   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evolution)   »   4. Ende (Verdrängung max. 3, Hand 7)", font=resolve_font("bold", 28), fill=INK, anchor="lm")
     d.text((220, 3234), "BASISAKTION:   Pilze 1 MP = 1 Sporen   |   Pflanzen 2 WP = 1 Symbiose ODER 1 Schaden   |   Bakterien 3 ATP = 1 Infektion", font=resolve_font("bold", 28), fill=OLIVE, anchor="lm")
     d.text((220, 3304), "* Startspieler zieht in Zug 1 keine Karte  ·  Verdrängung erst ab Runde 2  ·  Hüter entwickeln (5 EK: 1 bleibt liegen, 4 zurück) beendet den Zug sofort", font=resolve_font("regular", 25), fill=MUTED, anchor="lm")
     return img

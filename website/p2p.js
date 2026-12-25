@@ -1,4 +1,4 @@
-/* Primordia v4.0 — Serverloses WebRTC Direct-P2P Modul
+/* Primordia v5.0 — Serverloses WebRTC Direct-P2P Modul
  * Verbindet zwei Browser direkt über einen verschlüsselten RTCDataChannel (ohne eigenen Server!).
  * Nutzt öffentliche STUN-Server + kompakte base64url/deflate-Signaling-Codes (per Link/WhatsApp/Discord teilbar).
  */

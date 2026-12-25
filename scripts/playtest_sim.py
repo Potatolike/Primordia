@@ -181,6 +181,7 @@ def create_player(label: str, faction: str, splash: bool = False, rng: random.Ra
         guardian=g,
         guardian_hp=g["hp"],
         guardian_max_hp=g["hp"],
+        res_pool=TAKT_VALUE[faction] * GAME_META.get("starting_takt", 0),
         deck=build_deck(faction, splash=splash, rng=rng),
         res_deck=build_res_deck(),
     )
@@ -565,7 +566,7 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
     if code == "PRM-C002":  # Schimmel
         return p.markers_removed_this_turn >= 1 or p.hp_healed_this_turn >= 2
     if code == "PRM-C003":  # Mutterkorn
-        return p.hp_healed_this_turn >= 1 and len(p.board) >= 2
+        return p.dmg_dealt_this_turn >= 2 or (p.hp_healed_this_turn >= 1 and len(p.board) >= 2)
     if code == "PRM-C004":  # Tolypocladium inflatum
         return sum(1 for o in opp.board if o.spores >= 1) >= 2
     if code == "PRM-C005":  # Aspergillus terreus
@@ -587,9 +588,9 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
     if code == "PRM-C013":  # Weide
         return p.markers_removed_this_turn >= 1 or sum(1 for x in p.board if x.symbiose >= 1) >= 2
     if code == "PRM-C014":  # Schlafmohn
-        return len(p.board) >= 3 and sum(x.symbiose for x in p.board) >= 2
+        return len(p.board) >= 3 or (sum(x.symbiose for x in p.board) >= 2 and any(o.paralyzed for o in opp.board))
     if code == "PRM-C015":  # Chinarinde
-        return (p.guardian_hp >= 20 or p.hp_healed_this_turn >= 3) and len(p.board) >= 2
+        return (p.guardian_hp >= 18 or p.hp_healed_this_turn >= 3) and len(p.board) >= 2
     if code == "PRM-C016":  # Rauwolfia
         return any(o.paralyzed for o in opp.board) or (c.turns_survived_opp >= 1 and p.opp_dmg_taken_last_turn == 0)
     if code == "PRM-C017":  # Purpur-Sonnenhut
@@ -599,13 +600,13 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
     if code == "PRM-C019":  # Tee
         return p.res_spent_this_turn >= 6
     if code == "PRM-C020":  # Mariendistel
-        return c.turns_survived_opp >= 2
+        return c.turns_survived_opp >= 1 or sum(x.symbiose for x in p.board) >= 3
     if code == "PRM-C021":  # Staphylococcus aureus
-        return any(o.infektion >= 2 for o in opp.board)
+        return any(o.infektion >= 2 for o in opp.board) or p.opp_killed_this_turn
     if code == "PRM-C022":  # Streptomyces griseus
         return sum(o.infektion for o in opp.board) + opp.guardian_infektion >= 3
     if code == "PRM-C023":  # Escherichia coli
-        return p.hp_healed_this_turn >= 3 or p.res_spent_this_turn >= 9
+        return p.hp_healed_this_turn >= 2 or p.res_spent_this_turn >= 6
     if code == "PRM-C024":  # Clostridium botulinum
         return sum(1 for o in opp.board if o.paralyzed) >= 2 or (len(opp.board) >= 1 and all(o.paralyzed for o in opp.board))
     if code == "PRM-C025":  # Lactobacillus rhamnosus
@@ -634,22 +635,26 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
     code = c.code
     did = False
 
-    if code == "PRM-C001":  # Fliegenpilz: 2 Sporen
+    if code == "PRM-C001":  # Fliegenpilz: 2 Sporen + 1 Schaden
         t = best_opp_spore_target(opp)
         if t:
             did = True
             _spend(p, c, cost)
-            apply_marker_to_char(p, opp, t, "spores", 2, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C002":  # Schimmel: alle neg Marker weg ODER heile 2 HP
+            apply_damage_to_char(p, opp, t, 1, stats=stats)
+            if t in opp.board:
+                apply_marker_to_char(p, opp, t, "spores", 2, global_turn=global_turn, stats=stats)
+    elif code == "PRM-C002":  # Schimmel (0 MP): alle neg Marker weg + 1 HP ODER heile 2 HP Hüter
         t = most_neg_marked_own_char(p)
         if t:
             did = True
             _spend(p, c, cost)
             remove_neg_markers_from_char(p, t)
+            heal_char(p, t, 1)
         elif p.guardian_infektion > 0:
             did = True
             _spend(p, c, cost)
             remove_neg_markers_from_guardian(p)
+            heal_guardian(p, 1)
         elif p.guardian_hp < p.guardian_max_hp:
             did = True
             _spend(p, c, cost)
@@ -660,14 +665,14 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                 did = True
                 _spend(p, c, cost)
                 heal_char(p, dm, 2)
-    elif code == "PRM-C003":  # Mutterkorn: Heile 2 HP Hüter + 1 Schaden gegn. Charakter
-        t = best_opp_damage_target(opp, 1)
+    elif code == "PRM-C003":  # Mutterkorn: 2 Schaden gegn. Charakter + Heile 2 HP Hüter
+        t = best_opp_damage_target(opp, 2)
         if t or p.guardian_hp < p.guardian_max_hp:
             did = True
             _spend(p, c, cost)
             heal_guardian(p, 2)
             if t:
-                apply_damage_to_char(p, opp, t, 1, stats=stats)
+                apply_damage_to_char(p, opp, t, 2, stats=stats)
     elif code == "PRM-C009":  # Backhefe (0 MP): +1 MP & 1 neg Marker weg
         did = True
         _spend(p, c, cost)
@@ -677,55 +682,67 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             remove_neg_markers_from_char(p, t, 1)
         elif p.guardian_infektion > 0:
             remove_neg_markers_from_guardian(p, 1)
-    elif code == "PRM-C005":  # Aspergillus terreus: anderer Charakter gratis + erneut
+    elif code == "PRM-C005":  # Aspergillus terreus: anderer Charakter +1 HP & gratis erneut
         others = [x for x in p.board if x is not c and not x.is_passive and not x.paralyzed and x.act_cost > 0]
         if others:
             best = max(others, key=lambda x: (x.act_cost, x.rarity == "Rare", x.activated_this_turn))
             did = True
             _spend(p, c, cost)
+            heal_char(p, best, 1, allow_overheal_to=best.max_hp + 1)
             best.activated_this_turn = False
             best.free_activation_ready = True
-    elif code == "PRM-C006":  # Shiitake: Heile 3 (4 falls Paulina entwickelt) + 1 HP Charakter
-        if p.guardian_hp < p.guardian_max_hp or most_damaged_own_char(p) is not None:
+    elif code == "PRM-C006":  # Shiitake: Heile 3 (4 entw.) + 1 HP Char + 1 Sporen auf Gegner
+        if p.guardian_hp < p.guardian_max_hp or most_damaged_own_char(p) is not None or opp.board:
             did = True
             _spend(p, c, cost)
             heal_amt = 4 if (p.faction == "Pilze" and p.guardian_evolved) else 3
             heal_guardian(p, heal_amt)
             dm = most_damaged_own_char(p) or c
             heal_char(p, dm, 1, allow_overheal_to=dm.max_hp + 1)
-    elif code == "PRM-C007":  # Reishi: +2 HP (max 8) + 1 Symbiose
-        if c.hp < 8 or c.symbiose < 3:
+            sp = best_opp_spore_target(opp)
+            if sp:
+                apply_marker_to_char(p, opp, sp, "spores", 1, global_turn=global_turn, stats=stats)
+    elif code == "PRM-C007":  # Reishi (0 MP): +1 HP (max 7) + 1 Symbiose; bei 5+ HP ziehe 1 Karte
+        if c.hp < 7 or c.symbiose < 3:
             did = True
             _spend(p, c, cost)
-            c.hp = min(8, c.hp + 2)
+            c.hp = min(7, c.hp + 1)
             c.symbiose = min(3, c.symbiose + 1)
-    elif code == "PRM-C004":  # Tolypocladium: 1 Sporen + -1 Symbiose auf bis zu 2 Gegner
+            if total_char_hp(c) >= 5:
+                draw_cards(p, 1)
+    elif code == "PRM-C004":  # Tolypocladium: alle Symbiose weg + 1 Sporen + 1 Sch. auf bis zu 2 Gegner
         if opp.board:
             did = True
             _spend(p, c, cost)
             targets = sorted(opp.board, key=lambda x: (x.spores * 5 + x.symbiose * 4, x.cost), reverse=True)[:2]
             for t in list(targets):
                 if t in opp.board:
-                    if t.symbiose > 0:
-                        t.symbiose -= 1
-                    apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C008":  # Cordyceps: 1 Sporen + 1 Schaden auf JEDEN gegn. Charakter
+                    t.symbiose = 0
+                    apply_damage_to_char(p, opp, t, 1, stats=stats)
+                    if t in opp.board:
+                        apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
+    elif code == "PRM-C008":  # Cordyceps: 1 Sporen + 1 Sch. auf JEDEN Gegner (+1 extra Sporen bei 2+ Sporen)
         if opp.board:
             did = True
             _spend(p, c, cost)
             for t in list(opp.board):
+                extra = 1 if t.spores >= 2 else 0
                 apply_damage_to_char(p, opp, t, 1, stats=stats)
                 if t in opp.board:
-                    apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C010":  # Zauberpilz: Lähmung + 1 Sporen
+                    apply_marker_to_char(p, opp, t, "spores", 1 + extra, global_turn=global_turn, stats=stats)
+    elif code == "PRM-C010":  # Zauberpilz: Lähmung + 1 Sporen; Kombo: 1 Karte + 1 Sch. am Hüter
         t = best_opp_paralyze_target(opp) or best_opp_spore_target(opp)
         if t:
             did = True
+            combo = t.paralyzed or t.spores > 0
             _spend(p, c, cost)
             apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
             if t in opp.board:
                 apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C011":  # Holunder: 2 eigene Charaktere je +1 Symbiose
+            if combo:
+                draw_cards(p, 1)
+                apply_damage_to_guardian(p, opp, 1, stats=stats)
+    elif code == "PRM-C011":  # Holunder: 2 eigene je +1 Symbiose; bei 3+ Symbiose gesamt +1 Sch. am Gegner
         cands = [x for x in p.board if x.symbiose < 3]
         if cands:
             did = True
@@ -733,25 +750,30 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             cands.sort(key=lambda x: (x.spores * 3 - x.symbiose * 2, x.cost), reverse=True)
             for t in cands[:2]:
                 t.symbiose = min(3, t.symbiose + 1)
-    elif code == "PRM-C013":  # Weide: 2 neg Marker weg + 1 HP je Marker
-        has_neg = most_neg_marked_own_char(p) is not None or p.guardian_infektion > 0
-        if has_neg:
-            did = True
-            _spend(p, c, cost)
-            rem = 0
-            for x in p.board:
-                if rem >= 2:
-                    break
-                r = remove_neg_markers_from_char(p, x, 2 - rem)
-                if r > 0:
-                    heal_char(p, x, r)
-                    rem += r
-            if rem < 2 and p.guardian_infektion > 0:
-                r = remove_neg_markers_from_guardian(p, 2 - rem)
-                if r > 0:
-                    heal_guardian(p, r)
-    elif code == "PRM-C015":  # Chinarinde: Heile 3 HP Hüter + 1 neg Marker weg
-        if p.guardian_hp < p.guardian_max_hp or most_neg_marked_own_char(p) or p.guardian_infektion > 0:
+            if sum(x.symbiose for x in p.board) >= 3 and opp.board:
+                dt = best_opp_damage_target(opp, 1)
+                if dt:
+                    apply_damage_to_char(p, opp, dt, 1, stats=stats)
+    elif code == "PRM-C013":  # Weide (0 WP): 2 neg Marker weg + 1 HP/Marker; sonst +1 WP
+        did = True
+        _spend(p, c, cost)
+        rem = 0
+        for x in p.board:
+            if rem >= 2:
+                break
+            r = remove_neg_markers_from_char(p, x, 2 - rem)
+            if r > 0:
+                heal_char(p, x, r)
+                rem += r
+        if rem < 2 and p.guardian_infektion > 0:
+            r = remove_neg_markers_from_guardian(p, 2 - rem)
+            if r > 0:
+                heal_guardian(p, r)
+                rem += r
+        if rem == 0:
+            p.res_pool += 1
+    elif code == "PRM-C015":  # Chinarinde: Heile 3 HP + 1 neg Marker + 1 Sch. am Gegner
+        if p.guardian_hp < p.guardian_max_hp or most_neg_marked_own_char(p) or p.guardian_infektion > 0 or opp.board:
             did = True
             _spend(p, c, cost)
             heal_guardian(p, 3)
@@ -760,20 +782,25 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                 remove_neg_markers_from_char(p, t, 1)
             elif p.guardian_infektion > 0:
                 remove_neg_markers_from_guardian(p, 1)
+            dt = best_opp_damage_target(opp, 1)
+            if dt:
+                apply_damage_to_char(p, opp, dt, 1, stats=stats)
     elif code == "PRM-C019":  # Tee (0 WP): +2 WP & +1 temp HP
         did = True
         _spend(p, c, cost)
         p.res_pool += 2
         t = max(p.board, key=lambda x: (x.spores > 0, -total_char_hp(x)))
         t.temp_hp += 1
-    elif code == "PRM-C016":  # Rauwolfia: Hüter -2 Schaden bis nächster Zug + 1 Lähmung
-        if opp.board or p.guardian_hp < p.guardian_max_hp - 4:
+    elif code == "PRM-C016":  # Rauwolfia: Hüter -2 Schaden + 1 Lähmung; bei 0 Sch. letzten Zug +1 Karte
+        if opp.board or p.guardian_hp < p.guardian_max_hp - 2:
             did = True
             _spend(p, c, cost)
             p.guardian_dmg_reduce = max(p.guardian_dmg_reduce, 2)
             t = best_opp_paralyze_target(opp)
             if t:
                 apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
+            if p.opp_dmg_taken_last_turn == 0:
+                draw_cards(p, 1)
     elif code == "PRM-C017":  # Purpur-Sonnenhut: 2 Schaden + +1 auf alle weiteren diesen Zug
         t = best_opp_damage_target(opp, 2)
         if t:
@@ -781,23 +808,27 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             _spend(p, c, cost)
             apply_damage_to_char(p, opp, t, 2, stats=stats)
             p.dmg_boost_all_this_turn += 1
-    elif code == "PRM-C020":  # Mariendistel: Gift-Immunität für alle + 1 Symbiose
-        if opp.faction in ("Pilze", "Bakterien") or any(x.symbiose < 3 for x in p.board):
-            did = True
-            _spend(p, c, cost)
-            p.guardian_poison_immune = True
-            for x in p.board:
-                x.poison_immune_until_turn = global_turn + 1
-            st = best_symbiose_target(p)
-            if st:
-                st.symbiose = min(3, st.symbiose + 1)
+    elif code == "PRM-C020":  # Mariendistel: Gift-Immunität + 1 Symbiose + 1 Sch. je 2 eigene Symbiose
+        did = True
+        _spend(p, c, cost)
+        p.guardian_poison_immune = True
+        for x in p.board:
+            x.poison_immune_until_turn = global_turn + 1
+        st = best_symbiose_target(p)
+        if st:
+            st.symbiose = min(3, st.symbiose + 1)
+        bonus_dmg = sum(x.symbiose for x in p.board) // 2
+        if bonus_dmg > 0 and opp.board:
+            dt = best_opp_damage_target(opp, bonus_dmg)
+            if dt:
+                apply_damage_to_char(p, opp, dt, bonus_dmg, stats=stats)
     elif code == "PRM-C012":  # Fingerhut: 4 Schaden + Übertrag auf Hüter
         t = best_opp_damage_target(opp, 4)
         if t:
             did = True
             _spend(p, c, cost)
             apply_damage_to_char(p, opp, t, 4, overflow_to_guardian=True, stats=stats)
-    elif code == "PRM-C014":  # Schlafmohn: Hüter ignoriert Effekte & Verdrängung + 1 Lähmung
+    elif code == "PRM-C014":  # Schlafmohn: Hüter ignoriert Effekte + 1 Lähmung + 1 Karte
         if opp.board:
             did = True
             _spend(p, c, cost)
@@ -805,8 +836,9 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             t = best_opp_paralyze_target(opp)
             if t:
                 apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C018":  # Gemeiner Bärlapp: opfere → 3 Sch. an ALLE Gegner + 2 an Hüter
-        if len(opp.board) >= 2 or opp.guardian_hp <= 5:
+            draw_cards(p, 1)
+    elif code == "PRM-C018":  # Gemeiner Bärlapp: opfere → 3 Sch. an ALLE Gegner + 3 an Hüter
+        if len(opp.board) >= 2 or opp.guardian_hp <= 6:
             did = True
             _spend(p, c, cost)
             hits = len(opp.board)
@@ -814,7 +846,7 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             p.discard.append(c)
             for t in list(opp.board):
                 apply_damage_to_char(p, opp, t, 3, stats=stats)
-            apply_damage_to_guardian(p, opp, 2, stats=stats)
+            apply_damage_to_guardian(p, opp, 3, stats=stats)
             if hits >= 2 and p.ek_collected < GAME_META["evo_to_win"]:
                 p.ek_collected += GAME_META["rare_evo_ek"]
                 p.evo_triggered_log[c.code] += 1
@@ -825,19 +857,17 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
         if t:
             did = True
             _spend(p, c, cost)
-            apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
+            apply_damage_to_char(p, opp, t, 1, stats=stats)
             if t in opp.board:
-                apply_damage_to_char(p, opp, t, 1, stats=stats)
-    elif code == "PRM-C023":  # E. coli: Heile 3 HP Hüter + 1 neg Marker weg
-        if p.guardian_hp < p.guardian_max_hp or most_neg_marked_own_char(p) or p.guardian_infektion > 0:
-            did = True
-            _spend(p, c, cost)
-            heal_guardian(p, 3)
-            t = most_neg_marked_own_char(p)
-            if t:
-                remove_neg_markers_from_char(p, t, 1)
-            elif p.guardian_infektion > 0:
-                remove_neg_markers_from_guardian(p, 1)
+                apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
+    elif code == "PRM-C023":  # E. coli (0 ATP): Heile 2 HP Hüter + Ziehe 1 Karte (bei 7 Hand: +2 ATP)
+        did = True
+        _spend(p, c, cost)
+        heal_guardian(p, 2)
+        if len(p.hand) < GAME_META["hand_limit"]:
+            draw_cards(p, 1)
+        else:
+            p.res_pool += 2
     elif code == "PRM-C025":  # Lactobacillus rhamnosus (0 ATP): +3 ATP & 1 neg Marker weg
         did = True
         _spend(p, c, cost)
@@ -847,24 +877,29 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             remove_neg_markers_from_char(p, bact_neg[0], 1)
         elif most_neg_marked_own_char(p):
             remove_neg_markers_from_char(p, most_neg_marked_own_char(p), 1)
-    elif code == "PRM-C029":  # Akkermansia muciniphila: 1 Symbiose + heile 2 HP
+    elif code == "PRM-C029":  # Akkermansia muciniphila: 1 Symbiose + heile 2 HP + 1 Sch. am Gegner
         st = best_symbiose_target(p)
         dm = most_damaged_own_char(p)
-        if st or dm:
+        if st or dm or opp.board:
             did = True
             _spend(p, c, cost)
-            tgt = st or dm
+            tgt = st or dm or c
             if tgt.symbiose < 3:
                 tgt.symbiose += 1
             heal_char(p, tgt, 2)
-    elif code == "PRM-C022":  # Streptomyces griseus: Symbiose weg + 1 Infektion auf bis zu 2 Gegner
+            dt = best_opp_damage_target(opp, 1)
+            if dt:
+                apply_damage_to_char(p, opp, dt, 1, stats=stats)
+    elif code == "PRM-C022":  # Streptomyces griseus: Symbiose weg + 1 Infektion + 1 Sch. auf bis zu 2 Gegner
         if opp.board:
             did = True
             _spend(p, c, cost)
             targets = sorted(opp.board, key=lambda x: (x.symbiose * 5, x.cost), reverse=True)[:2]
             for t in list(targets):
                 t.symbiose = 0
-                apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
+                apply_damage_to_char(p, opp, t, 1, stats=stats)
+                if t in opp.board:
+                    apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
     elif code == "PRM-C028":  # Salmonella enterica: 3 Sch + 1 Infektion
         t = best_opp_damage_target(opp, 3)
         if t:
@@ -873,7 +908,7 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             apply_damage_to_char(p, opp, t, 3, stats=stats)
             if t in opp.board:
                 apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C024":  # Clostridium botulinum: bis zu 2 Gegner Lähmung + 1 Schaden
+    elif code == "PRM-C024":  # Clostridium botulinum: bis zu 2 Gegner Lähmung + 1 Sch.; bei 2 Zielen +1 Karte
         if opp.board:
             did = True
             _spend(p, c, cost)
@@ -882,6 +917,8 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                 apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
                 if t in opp.board:
                     apply_damage_to_char(p, opp, t, 1, stats=stats)
+            if len(targets) >= 2:
+                draw_cards(p, 1)
     elif code == "PRM-C026":  # Treponema pallidum: ignoriert Symbiose & Gift-Immun!
         did = True
         _spend(p, c, cost)
@@ -895,16 +932,18 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             elif dealt > 0:
                 c.dealt_dmg_with_inf = True
         else:
-            dealt = apply_damage_to_guardian(p, opp, 2, ignore_symbiose=True, ignore_effects=True, stats=stats)
+            dealt = apply_damage_to_guardian(p, opp, 3, ignore_symbiose=True, ignore_effects=True, stats=stats)
             inf = apply_marker_to_guardian(p, opp, "infektion", 1, ignore_immunity=True, global_turn=global_turn)
             if dealt > 0 and inf > 0:
                 c.dealt_dmg_with_inf = True
-    elif code == "PRM-C030":  # Mycobacterium tuberculosis: 1 Infektion auf Hüter (max 2) + 1 Schaden an Charakter
+    elif code == "PRM-C030":  # Mycobacterium tuberculosis: 1 Infektion auf Hüter + 1 Sch. alle Gegner (+2 bei 2 Inf.)
         did = True
         _spend(p, c, cost)
-        apply_marker_to_guardian(p, opp, "infektion", 1, global_turn=global_turn)
-        if opp.board:
-            t = best_opp_damage_target(opp, 1)
+        if opp.guardian_infektion >= 2:
+            apply_damage_to_guardian(p, opp, 2, stats=stats)
+        else:
+            apply_marker_to_guardian(p, opp, "infektion", 1, global_turn=global_turn)
+        for t in list(opp.board):
             apply_damage_to_char(p, opp, t, 1, stats=stats)
 
     return did
@@ -1185,10 +1224,11 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
     # Hüter-Start-Trigger
     run_guardian_start_of_turn(p, opp, global_turn, stats)
 
-    # Passive Charakter-Fähigkeiten (Helicobacter pylori: 1 HP/Zug)
+    # Passive Charakter-Fähigkeiten (Helicobacter pylori: 1 HP/Zug + 1 ATP)
     for c in list(p.board):
         if c.code == "PRM-C027":
             apply_damage_to_guardian(p, opp, 1, stats=stats)
+            p.res_pool += 1
     if opp.guardian_hp <= 0:
         return
 

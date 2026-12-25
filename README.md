@@ -1,12 +1,12 @@
-# PRIMORDIA v4.0 — Das Evolutions-Kartenspiel
+# PRIMORDIA v5.0 — Das Evolutions-Kartenspiel
 
-**2 Spieler · 30–45 Minuten · Ab 12 Jahren · Grundset: 37 Karten (30 Charaktere, 3 Hüter, 4 Ressourcen/EK)**
+**2 Spieler · 20–30 Minuten · Ab 12 Jahren · Grundset: 37 Karten (je Fraktion 6 Grundlage + 4 Kombo)**
 
 Wissenschaftlich inspiriertes Strategie-Kartenspiel im **Dextrous-Botanik-Design** (Pergament `#F6F2E8`, Oliv `#596918`, Cyan `#218EC8`, Karmin `#C1020C`, Cambria + Noto Sans).  
 Die komplette Online-App läuft **zu 100 % in JavaScript direkt im Browser** — **kein Python-Server nötig**, **handyoptimiert** und sofort bereit für **GitHub Pages** (inkl. KI, Lokal Pass & Play und direkter **WebRTC-P2P-Verbindung**)!
 
-> **Status Balancing (900 Mono-Partien):** Pilze **50,0 %** · Pflanzen **50,2 %** · Bakterien **49,8 %** · Sieg: **49,0 % Evolution** / **48,9 % K.O.** · Ø **24,4 Züge**.  
-> **Status Artworks:** **9/30** neue Haeckel×Ghibli-Illustrationen fertig, **1** älterer Entwurf (`staphylococcus_aureus.png`), **20** stilvolle Dextrous-Botanik-Platzhalter. Morgen-Prompts: [`docs/ART_PROMPTS_TOMORROW.md`](docs/ART_PROMPTS_TOMORROW.md).
+> **Status Balancing (v5.0, 900 Mono-Partien):** Pilze **51,3 %** · Pflanzen **48,8 %** · Bakterien **49,8 %** · Sieg: **56,7 % Evolution** / **43,3 % K.O.** · Ø **16,2 Züge** (**0,0 % Draws!**).  
+> **Status Artworks:** **18/30** neue Haeckel×Ghibli-Illustrationen fertig (**alle 10 Pilze + 8 Pflanzen**!), **1** älterer Entwurf (`staphylococcus_aureus.png`), **11** stilvolle Platzhalter. Verbleibende Prompts: [`docs/ART_PROMPTS_TOMORROW.md`](docs/ART_PROMPTS_TOMORROW.md).
 
 ---
 
@@ -60,7 +60,7 @@ Primordia/
 - [`docs/GITHUB_PAGES_AND_P2P.md`](docs/GITHUB_PAGES_AND_P2P.md) — **So funktioniert WebRTC-P2P & GitHub-Pages-Veröffentlichung**
 - [`docs/MASTER_SCHEMA.md`](docs/MASTER_SCHEMA.md) — Gesamtübersicht & Architektur
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Dextrous-Botanik-Stilguide (Farben, Schriften, Kartenrahmen)
-- [`docs/RULES.md`](docs/RULES.md) — Vollständige Spielregeln v4.0
+- [`docs/RULES.md`](docs/RULES.md) — Vollständige Spielregeln v5.0
 - [`docs/BALANCE_REPORT.md`](docs/BALANCE_REPORT.md) — 900 Mono- & 297 Splash-Simulationen
 - [`docs/PRODUCTION_LAUNCH_GUIDE.md`](docs/PRODUCTION_LAUNCH_GUIDE.md) — BOM, Druck-Stufen, Anfragevorlagen (DE/EN), Kalkulation, Rechtliches (EU/DE) & 12-Wochen-Plan
-- [`docs/ART_PROMPTS_TOMORROW.md`](docs/ART_PROMPTS_TOMORROW.md) — Fertige Prompts für die 21 morgigen Illustrationen
+- [`docs/ART_PROMPTS_TOMORROW.md`](docs/ART_PROMPTS_TOMORROW.md) — Fertige Prompts für die 12 verbleibenden Illustrationen

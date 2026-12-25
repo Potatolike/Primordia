@@ -1,10 +1,11 @@
-# Primordia v4.0 — Art-Prompts für morgen (21 Illustrationen)
+# Primordia v5.0 — Verbleibende Art-Prompts (12 Illustrationen)
 
-Sobald das 5-Stunden-Kontingent des Bildgenerators wieder frei ist, können alle **20 Platzhalter** plus der ältere Interim-Entwurf `staphylococcus_aureus.png` in exakt demselben **Ernst Haeckel × Studio Ghibli**-Aquarellstil nachgeneriert werden.
+**Bereits fertig: 18 / 30 originale Haeckel × Studio-Ghibli-Aquarelle!**
+- **Pilze (10/10 — KOMPLETT!):** `fliegenpilz.png`, `penicillium_notatum.png`, `claviceps_purpurea.png`, `saccharomyces_cerevisiae.png`, `aspergillus_terreus.png`, `lentinula_edodes.png`, `ganoderma_lucidum.png`, `cordyceps_sinensis.png`, `tolypocladium_inflatum.png`, `psilocybe_cubensis.png`.
+- **Pflanzen (8/10 fertig):** `Sambucus_nigra.png`, `salix_alba.png`, `cinchona_officinalis.png`, `camellia_sinensis.png`, `rauvolfia_serpentina.png`, `echinacea_purpurea.png`, `silybum_marianum.png`, `digitalis_purpurea.png`.
+- **Bakterien (0/10 neu — `staphylococcus_aureus.png` ist noch älterer Interim-Entwurf).**
 
-Danach einfach `python build_all.py` ausführen — alle Karten, Bögen, Regelheft, POD-TIFFs, Website-Thumbnails und der Simulator aktualisieren sich automatisch!
-
-> **Bereits fertig (9/30):** `fliegenpilz.png`, `penicillium_notatum.png`, `claviceps_purpurea.png`, `saccharomyces_cerevisiae.png`, `aspergillus_terreus.png`, `lentinula_edodes.png`, `ganoderma_lucidum.png`, `cordyceps_sinensis.png`, `Sambucus_nigra.png`.
+Alle übrigen 11 Karten nutzen aktuell stilvolle Dextrous-Botanik-Platzhalter. Sobald `gemini-nano-banana-3` wieder Kapazität hat (`HTTP 503` trat ab Batch 4 auf), einfach nachgenerieren und `.\.venv\Scripts\python.exe build_all.py` starten!
 
 ---
 
@@ -18,24 +19,11 @@ Style: Botanical and scientific watercolor illustration in the combined style of
 
 ---
 
-## Alle 21 verbleibenden Motive (`art/characters/<Dateiname>`)
+## Die 12 verbleibenden Motive (`art/characters/<Dateiname>`)
 
-### Pilze (2)
+### Pflanzen (2)
 | Code | Karte | Zieldatei | Subject-Prompt |
 |---|---|---|---|
-| `PRM-C004` | Tolypocladium inflatum | `tolypocladium_inflatum.png` | Delicate alpine soil fungus *Tolypocladium inflatum* (source of cyclosporine) showing graceful translucent pearl-white and pale-amber filamentous hyphae branching into tiny swollen phialides releasing glowing cyan-gold micro-spores over mossy alpine humus, Haeckel micro-botanical watercolor. |
-| `PRM-C010` | Zauberpilz | `psilocybe_cubensis.png` | Mystical golden-capped *Psilocybe cubensis* mushroom cluster with caramel-amber umbonate caps, slender ivory stems with delicate bluish-indigo bruising and lacy ring veils, subtle ethereal iridescent cyan-violet spore mist drifting softly in sunlit meadow moss. |
-
-### Pflanzen (9)
-| Code | Karte | Zieldatei | Subject-Prompt |
-|---|---|---|---|
-| `PRM-C013` | Weide | `salix_alba.png` | Graceful weeping white willow (*Salix alba*) boughs with silvery-green lance-shaped leaves, golden spring catkins, and textured willow bark curling subtly near a tranquil sunlit misty stream, delicate glowing dew motes. |
-| `PRM-C015` | Chinarinde | `cinchona_officinalis.png` | Andean fever-bark tree (*Cinchona officinalis*) botanical specimen with richly textured reddish-brown curled bark curls at the base, glossy veined emerald leaves, and clusters of fragrant rose-pink tubular blossoms dusted with warm golden light. |
-| `PRM-C019` | Tee | `camellia_sinensis.png` | Elegant tea plant (*Camellia sinensis*) botanical composition with glossy deep-jade serrated young leaves, tender silvery buds, and delicate white five-petaled camellia blossoms with glowing golden-amber stamen crowns. |
-| `PRM-C016` | Rauwolfia | `rauvolfia_serpentina.png` | Indian snakeroot (*Rauvolfia serpentina*) showing its iconic twisting serpentine pale-ochre root below, whorled lush emerald leaves, and clustered vivid coral-crimson and white star-shaped tubular flowers. |
-| `PRM-C017` | Purpur-Sonnenhut | `echinacea_purpurea.png` | Radiant purple coneflower (*Echinacea purpurea*) with spiky burnished copper-orange domed seed cones and graceful drooping magenta-violet petals surrounded by sunlit wildflower foliage and drifting golden motes. |
-| `PRM-C020` | Mariendistel | `silybum_marianum.png` | Sculptural milk thistle (*Silybum marianum*) featuring marbled emerald-and-milk-white veined spiny leaves and proud regal amethyst-purple tufted flower heads glowing softly in warm herbal sunlight. |
-| `PRM-C012` | Fingerhut | `digitalis_purpurea.png` | Towering foxglove (*Digitalis purpurea*) spire of pendulous spotted magenta-crimson bell blossoms lined with creamy speckled throats, dramatic forest-glade sunlight and subtle shimmering botanical aura. |
 | `PRM-C014` | Schlafmohn | `papaver_somniferum.png` | Opium poppy (*Papaver somniferum*) with papery ruffled crimson-and-violet petals around a dark velvet center, sculptural glaucous blue-green crowned seed capsules glistening with tiny pearl-white latex droplets, dreamy golden mist. |
 | `PRM-C018` | Gemeiner Bärlapp | `lycopodium_clavatum.png` | Ancient clubmoss (*Lycopodium clavatum*) creeping velvet-green mossy stems sending up twin forked upright golden strobili (spore cones) erupting in a shimmering luminous cloud of warm amber-gold spores (subtle fiery botanical sparkle). |
 

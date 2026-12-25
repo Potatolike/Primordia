@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
+Primordia v5.0 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
 Prüft:
   1. Alle Pflichtdateien & 37×2 WebP-Bilder + Regelheft-PDF existieren.
   2. Lokaler statischer HTTP-Server liefert überall HTTP 200 (0 fehlende Assets).
@@ -105,7 +105,7 @@ def check_js_delimiters(path: Path) -> None:
 
 
 def main() -> None:
-    print("=== Primordia v4.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
+    print("=== Primordia v5.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
 
     core_files = [
         "index.html", "style.css", "data.js", "engine.js", "p2p.js", "app.js",
@@ -167,7 +167,19 @@ def main() -> None:
         srv.shutdown()
         srv.server_close()
 
-    # 5. Gesamtgröße prüfen
+    # 5. Accessibility & Card-Inspector-Checks
+    html_txt = (WEB / "index.html").read_text(encoding="utf-8")
+    css_txt = (WEB / "style.css").read_text(encoding="utf-8")
+    app_txt = (WEB / "app.js").read_text(encoding="utf-8")
+    for tok in ('aria-modal="true"', 'id="btn-toggle-font"', 'id="btn-open-help"', 'id="help-modal"', 'id="opp-last-turn"'):
+        assert tok in html_txt, f"A11y-Element fehlt in index.html: {tok}"
+    for tok in (":focus-visible", "body.large-text", "prefers-reduced-motion", ".card-zoom-btn"):
+        assert tok in css_txt, f"A11y-Regel fehlt in style.css: {tok}"
+    for tok in ('addEventListener("contextmenu"', 'addEventListener("pointerdown"', "resolveCardContext"):
+        assert tok in app_txt, f"Card-Inspector fehlt in app.js: {tok}"
+    print("  OK Accessibility & Card-Inspector (Rechtsklick, Langdruck, Aa, Hilfe, ARIA)")
+
+    # 6. Gesamtgröße prüfen
     total_mb = sum(p.stat().st_size for p in WEB.rglob("*") if p.is_file()) / (1024 * 1024)
     print(f"  OK Gesamtgröße website/: {total_mb:.2f} MB (Ziel < 15 MB)")
     assert total_mb < 15.0, f"website/ zu groß: {total_mb:.2f} MB"

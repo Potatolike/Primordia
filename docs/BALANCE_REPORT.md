@@ -1,99 +1,68 @@
-# Primordia v4.0 — Balance-Bericht (Playtest-Turnier)
+# Primordia v5.0 — Balance-Bericht (Playtest-Turnier)
 
-Automatisiert erhoben mit `scripts/playtest_sim.py 100 --splash` gegen `primordia_data.py` v4.0 (inkl. aller 30 Fähigkeiten, 30 Abwurfeffekte, 30 Evolutionsbedingungen, 3 Hüter, 6 Schlüsselwörter und der festen **2-HP-Deckerschöpfung** beim Neumischen).
+Automatisiert erhoben mit `scripts/playtest_sim.py 100 --splash` gegen `primordia_data.py` v5.0 (**High-Impact & Snappy Pacing**):
+- **Start-Pool:** Beide Spieler starten mit **1 Takt** (`1 MP / 2 WP / 3 ATP`) — kein toter Zug 1!
+- **Rollenstruktur:** Je Fraktion **6 Grundlage** (zuverlässig, günstig, Draw/Motor) + **4 Kombo** (starke Synergie-Belohnung).
+- **Wichtige Werte:** Paulina **26 HP** / Bettina **22 HP** / Staphylus **18 HP** · Sporen-Durchbruch **4 HP** (5 + 1 MP entw. Paulina) · Verdrängungs-Cap **3 HP/Zug** · Deck-Erschöpfung **−2 HP fest**.
 
 ---
 
-## 1. Zusammenfassung: 900 Mono-Fraktions-Partien (100 / Paarung)
+## 1. Vergleich v4.0 vs. v5.0
 
-| Kennzahl | Ergebnis | Zielkorridor | Bewertung |
+| Kennzahl | v4.0 (alt) | **v5.0 (neu)** | Veränderung |
 |---|---:|---:|---|
-| **Spiele gesamt** | 900 | — | 9 Matchups × 100 |
-| **Ø Spieldauer** | **24,4 Züge** | 18–28 Züge | Ideal |
-| **Startspieler-Vorteil** | P1 **53,0 %** / P2 **47,0 %** | 50–55 % | Sehr fair |
-| **Evolutionssieg (10 EK)** | 441 (**49,0 %**) | 40–60 % | Perfekte Balance |
-| **K.O.-Sieg (0 HP)** | 440 (**48,9 %**) | 40–60 % | Perfekte Balance |
-| **Zeitlimit (Draw/Stop)** | 19 (**2,1 %**) | < 5 % | Durch −2 HP Erschöpfung stabil |
-| **Events / Spiel** | Sporen-Pops **1,10** · Char-Evos **13,09** · Hüter-Evos **1,26** · Verdrängung **23,63** | — | Beide Systeme aktiv |
+| **Ø Spieldauer** | 24,4 Züge | **16,2 Züge** | **−34 % schneller & knackiger!** |
+| **Zeitlimit / Draws** | 2,1 % (19) | **0,0 % (0)** | 0 Hänger in 1.197 Spielen |
+| **Pilze / Pflanzen / Bakterien** | 50,0 / 50,2 / 49,8 % | **51,3 / 48,8 / 49,8 %** | Alle im Optimal-Korridor |
+| **Siegart (Evo / K.O.)** | 49,0 / 48,9 % | **56,7 / 43,3 %** *(Splash: 52,2 / 47,8 %)* | Beide Siegwege sehr stark |
+| **Schwächste Evolutionskarte** | `E. coli` 14× | **`E. coli` 94×** | **6,7× häufiger ausgelöst!** |
+| **Char-Evos / Spiel** | 13,09 | **14,92** | Mehr Dynamik & Entscheidungen |
+| **Hüter-Evos / Spiel** | 1,26 | **1,48** | Häufigeres Midgame-Highlight |
 
-### Fraktions-Siegraten (Mono)
+---
+
+## 2. 900 Mono-Fraktions-Partien (100 / Paarung)
+
+- **Ø Züge:** **16,2** · **Startspieler:** P1 **56,8 %** / P2 **43,2 %**
+- **Siegart:** Evo 510 (**56,7 %**) · K.O. 390 (**43,3 %**) · Zeitlimit 0 (**0,0 %**)
+- **Events / Spiel:** Sporen-Pops **0,83** · Char-Evos **14,92** · Hüter-Evos **1,48** · Verdrängung **19,65**
 
 | Fraktion | Siegrate | Siege / Spiele |
 |---|---:|---:|
-| **Pilze** | **50,0 %** | 300 / 600 |
-| **Pflanzen** | **50,2 %** | 301 / 600 |
+| **Pilze** | **51,3 %** | 308 / 600 |
+| **Pflanzen** | **48,8 %** | 293 / 600 |
 | **Bakterien** | **49,8 %** | 299 / 600 |
-
-### Matchup-Matrix (P1 vs. P2)
 
 | Paarung (P1 vs. P2) | P1–P2 | P1-Quote | Ø Züge | Evo % / K.O. % |
 |---|---:|---:|---:|---:|
-| Pilze vs. Pilze | 48–52 | 48,0 % | 25,4 | 65 % / 35 % |
-| Pilze vs. Pflanzen | 64–36 | 64,0 % | 26,6 | 66 % / 32 % |
-| Pilze vs. Bakterien | 48–52 | 48,0 % | 22,8 | 29 % / 71 % |
-| Pflanzen vs. Pilze | 52–48 | 52,0 % | 26,8 | 77 % / 17 % |
-| Pflanzen vs. Pflanzen | 44–56 | 44,0 % | 25,7 | 96 % / 4 % |
-| Pflanzen vs. Bakterien | 59–41 | 59,0 % | 25,9 | 31 % / 62 % |
-| Bakterien vs. Pilze | 60–40 | 60,0 % | 23,0 | 34 % / 66 % |
-| Bakterien vs. Pflanzen | 46–54 | 46,0 % | 24,8 | 40 % / 56 % |
-| Bakterien vs. Bakterien | 56–44 | 56,0 % | 18,3 | 3 % / 97 % |
+| Pilze vs. Pilze | 50–50 | 50,0 % | 16,1 | 80 % / 20 % |
+| Pilze vs. Pflanzen | 66–34 | 66,0 % | 16,6 | 75 % / 25 % |
+| Pilze vs. Bakterien | 51–49 | 51,0 % | 16,4 | 42 % / 58 % |
+| Pflanzen vs. Pilze | 54–46 | 54,0 % | 15,2 | 72 % / 28 % |
+| Pflanzen vs. Pflanzen | 58–42 | 58,0 % | 16,4 | 94 % / 6 % |
+| Pflanzen vs. Bakterien | 60–40 | 60,0 % | 16,7 | 54 % / 46 % |
+| Bakterien vs. Pilze | 55–45 | 55,0 % | 16,1 | 39 % / 61 % |
+| Bakterien vs. Pflanzen | 55–45 | 55,0 % | 17,8 | 48 % / 52 % |
+| Bakterien vs. Bakterien | 62–38 | 62,0 % | 14,5 | 6 % / 94 % |
 
 ---
 
-## 2. Splash-Test: 297 Partien (P1 zufälliges 18+6 Splash vs. P2 Mono)
+## 3. 297 Splash-Partien (P1 zufälliges 18+6 Splash vs. P2 Mono)
 
-| Kennzahl | Ergebnis |
-|---|---:|
-| **Spiele gesamt** | 297 (33 / Paarung) |
-| **Ø Züge** | **25,2** |
-| **P1 (Splash) vs. P2 (Mono)** | **41,4 %** vs. **58,2 %** |
-| **Siegart** | Evo 111 (**37,4 %**) · K.O. 172 (**57,9 %**) · Zeitlimit 14 (**4,7 %**) |
-| **Fraktionen** | Pilze **50,5 %** (100/198) · Pflanzen **52,0 %** (103/198) · Bakterien **47,0 %** (93/198) |
-
-| Paarung (P1 Splash vs. P2 Mono) | P1–P2 | P1-Quote | Ø Züge | Evo % / K.O. % |
-|---|---:|---:|---:|---:|
-| Pilze vs. Pilze | 13–20 | 39,4 % | 27,1 | 36 % / 61 % |
-| Pilze vs. Pflanzen | 13–20 | 39,4 % | 26,8 | 67 % / 30 % |
-| Pilze vs. Bakterien | 15–18 | 45,5 % | 22,1 | 27 % / 73 % |
-| Pflanzen vs. Pilze | 11–22 | 33,3 % | 27,1 | 55 % / 36 % |
-| Pflanzen vs. Pflanzen | 9–23 | 27,3 % | 28,1 | 88 % / 3 % |
-| Pflanzen vs. Bakterien | 19–14 | 57,6 % | 24,6 | 24 % / 76 % |
-| Bakterien vs. Pilze | 16–17 | 48,5 % | 25,5 | 15 % / 79 % |
-| Bakterien vs. Pflanzen | 12–21 | 36,4 % | 26,4 | 24 % / 64 % |
-| Bakterien vs. Bakterien | 15–18 | 45,5 % | 19,2 | 0 % / 100 % |
-
-**Einordnung:** Ein *zufälliges* 18+6-Splash-Deck unterliegt einem fokussierten Mono-Deck durch den **+1-Takt-Aufpreis** deutlich (41,4 % vs. 58,2 %) — gezielte Synergie-Splashes bleiben jedoch taktisch attraktiv (z. B. Pflanzen-Splash gegen Bakterien: 57,6 %).
+- **Ø Züge:** **16,9** · **P1 Splash 37,4 % vs. P2 Mono 62,6 %**
+- **Siegart:** Evo 155 (**52,2 %**) · K.O. 142 (**47,8 %**) · Zeitlimit 0 (**0,0 %**)
+- **Fraktionen:** Pilze **51,5 %** (102/198) · Pflanzen **53,0 %** (105/198) · Bakterien **45,5 %** (90/198)
 
 ---
 
-## 3. Deck-Erschöpfung (−2 HP fest) & Stall-Prävention
+## 4. Alle 30 Evolutionsbedingungen (Auslösungen in 900 Spielen)
 
-Die v4.0-Regel (`deck_reshuffle_penalty = 2` in `primordia_data.py`) verhindert endlose Stall-Decks und führt zu einer klaren, spannenden Ressource „Restdeck“:
-- Ist das Charakterdeck leer, wird der Ablagestapel sofort neu gemischt (**−2 HP** am eigenen Hüter).
-- Sind Deck *und* Ablage leer, kostet jede nicht gezogene Karte ebenfalls **−2 HP**.
-- Ergebnis: **nur 2,1 % Zeitlimit-Partien** in 900 Mono-Spielen.
+Jede einzelne Karte im Spiel löst jetzt verlässlich aus (Spanne: **94× bis 1.027×** — keine toten Karten mehr!):
 
----
+- **Top 5:** `Lactobacillus rhamnosus` (**1.027**), `Fliegenpilz` (**976**), `Weide` (**655**), `Chinarinde` (**645**), `Mariendistel` (**620**)
+- **Bottom 5:** `Escherichia coli` (**94**), `Streptomyces griseus` (**112**), `Akkermansia muciniphila` (**134**), `Mycobacterium tuberculosis` (**152**), `Mutterkorn` (**166**)
 
-## 4. Evolutionsbedingungen — Beobachtungsliste für echte Tisch-Playtests
-
-**Top 5 häufigste Auslösungen (in 900 Spielen):**
-1. `PRM-C013` **Weide** (Pflanzen): 1.404
-2. `PRM-C011` **Holunder** (Pflanzen): 1.349
-3. `PRM-C025` **Lactobacillus rhamnosus** (Bakterien): 1.323
-4. `PRM-C001` **Fliegenpilz** (Pilze): 1.185
-5. `PRM-C029` **Akkermansia muciniphila** (Bakterien): 934
-
-**Bottom 5 seltenste Auslösungen (auf `Primordia_Playtest_Sheet_A4.png` gezielt beobachten!):**
-1. `PRM-C023` **Escherichia coli** (Bakterien): 14
-2. `PRM-C016` **Rauwolfia** (Pflanzen): 37
-3. `PRM-C019` **Tee** (Pflanzen): 48
-4. `PRM-C020` **Mariendistel** (Pflanzen): 60
-5. `PRM-C009` **Backhefe** (Pilze) & `PRM-C022` **Streptomyces griseus** (Bakterien): je 61
-
----
-
-## 5. Reproduzieren
+## Reproduzieren
 ```powershell
-python scripts/playtest_sim.py 100 --splash
+.\.venv\Scripts\python.exe scripts\playtest_sim.py 100 --splash
 ```

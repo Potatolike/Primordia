@@ -120,7 +120,7 @@ def main() -> None:
         ("Booster", "10 Karten · €1,99", "4 Common + 2 Uncommon + 1 Rare(2/3)/Hüter(1/3) + 3 Ress./EK; 0 Duplikate; ≥2 Fraktionen"),
         ("Displays", "24er €39,99 / 40er €59,99", "240 Karten / 400 Karten (Playset-Garantie: alle 30 Char. 3+)"),
         ("Sealed", "6 Booster/Spieler", "42 Charaktere -> 24er Deck ohne 6-Karten-Splash-Limit"),
-        ("Design", "Dextrous-Botanik v4.0", "Rahmen: Charakter Schwarz / Hüter Weiß / Ress. Oliv (#596918); Cambria + Noto Sans; Haeckel×Ghibli Art"),
+        ("Design", "Dextrous-Botanik v5.0", "Rahmen: Charakter Schwarz / Hüter Weiß / Ress. Oliv (#596918); 6 Grundlage + 4 Kombo je Fraktion"),
     ], 2):
         ws5.append([a, b, d]); style_row(ws5, i, 3, FILL_NOTE if i % 2 else FILL_GRAY)
     set_w(ws5, [16, 28, 86])

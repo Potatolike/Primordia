@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#2f3b0c">
-  <meta name="description" content="Primordia v4.0 — Das Evolutions-Kartenspiel. Spiele direkt im Browser gegen KI, lokal oder per direkter WebRTC-P2P-Verbindung — ohne Server.">
-  <title>PRIMORDIA v4.0 — Das Evolutions-Kartenspiel</title>
+  <meta name="description" content="Primordia v5.0 — Das Evolutions-Kartenspiel. Spiele direkt im Browser gegen KI, lokal oder per direkter WebRTC-P2P-Verbindung — ohne Server.">
+  <title>PRIMORDIA v5.0 — Das Evolutions-Kartenspiel</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,17 +14,17 @@
     <div class="brand" data-nav="home">
       <div class="brand-mark">P</div>
       <div>
-        <h1>PRIMORDIA <span class="ver">v4.0</span></h1>
+        <h1>PRIMORDIA <span class="ver">v5.0</span></h1>
         <p class="subtitle">Ohne Server · KI · Lokal · WebRTC-P2P</p>
       </div>
     </div>
 
-    <nav class="top-tabs" aria-label="Hauptnavigation">
-      <button class="tab active" data-tab="home">Übersicht</button>
-      <button class="tab" data-tab="play">Spielen</button>
-      <button class="tab" data-tab="deck">Deckbuilder</button>
-      <button class="tab" data-tab="booster">Booster</button>
-      <button class="tab" data-tab="gallery">Galerie</button>
+    <nav class="top-tabs" role="tablist" aria-label="Hauptnavigation">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="home">Übersicht</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="play">Spielen</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="deck">Deckbuilder</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="booster">Booster</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="gallery">Galerie</button>
     </nav>
 
     <div class="top-links">
@@ -34,10 +34,10 @@
 
   <main class="container">
     <!-- ═══════════ TAB 1: ÜBERSICHT (LANDINGPAGE) ═══════════ -->
-    <section id="tab-home" class="tab-panel active">
+    <section id="tab-home" class="tab-panel active" role="tabpanel">
       <div class="hero">
         <div class="hero-copy">
-          <span class="hero-badge">EDITION v4.0 · DEUTSCH · AB 12 JAHREN</span>
+          <span class="hero-badge">EDITION v5.0 · DEUTSCH · AB 12 JAHREN</span>
           <h2>Das Evolutions-Kartenspiel — direkt im Browser spielbar.</h2>
           <p>Pilze, Pflanzen und Bakterien kämpfen mit persistenten Ressourcen um <strong>10 Evolutionskarten</strong> oder den <strong>K.O.</strong> des gegnerischen Hüters. Läuft zu 100 % in deinem Browser — ganz ohne eigenen Server, ideal für Handy, Tablet, PC &amp; GitHub Pages.</p>
           <div class="hero-ctas">
@@ -47,16 +47,16 @@
           </div>
           <div class="hero-chips">
             <span>2 Spieler</span>
-            <span>30–45 Min.</span>
+            <span>20–30 Min.</span>
             <span>Ab 12 Jahren</span>
             <span>37 Karten</span>
-            <span>Booster &amp; Sealed</span>
+            <span>6 Grundlage + 4 Kombo</span>
           </div>
         </div>
         <div class="hero-cards">
-          <img src="thumbnails/PRM-G001.webp" alt="Paulina Agarim">
-          <img src="thumbnails/PRM-C001.webp" alt="Fliegenpilz">
-          <img src="thumbnails/PRM-G003.webp" alt="Staphylus">
+          <img src="thumbnails/PRM-G001.webp" alt="Paulina Agarim" data-card-code="PRM-G001" tabindex="0">
+          <img src="thumbnails/PRM-C001.webp" alt="Fliegenpilz" data-card-code="PRM-C001" tabindex="0">
+          <img src="thumbnails/PRM-G003.webp" alt="Staphylus" data-card-code="PRM-G003" tabindex="0">
         </div>
       </div>
 
@@ -70,17 +70,17 @@
         <div class="grid-3">
           <div class="card-panel fac-card fac-top-pilze">
             <h3>Pilze — Paulina Agarim</h3>
-            <p><strong>25 HP · +1 MP/Zug (entw. +2)</strong></p>
-            <p class="small muted">Aggressives Tempo mit <strong>Sporen</strong>: Bei 3 Sporen wird der gegnerische Charakter entfernt und sein Hüter verliert 3 HP (4 + 1 MP mit entwickelter Paulina).</p>
+            <p><strong>26 HP · +1 MP/Zug (entw. +2) · Start 1 MP</strong></p>
+            <p class="small muted">Aggressives Tempo mit <strong>Sporen</strong>: Bei 3 Sporen wird der gegnerische Charakter entfernt und sein Hüter verliert <strong>4 HP</strong> (5 + 1 MP mit entwickelter Paulina).</p>
           </div>
           <div class="card-panel fac-card fac-top-pflanzen">
             <h3>Pflanzen — Bettina Eichler</h3>
-            <p><strong>30 HP · +2 WP/Zug (entw. +4)</strong></p>
+            <p><strong>22 HP · +2 WP/Zug (entw. +4) · Start 2 WP</strong></p>
             <p class="small muted">Resilienz &amp; Kontrolle durch <strong>Symbiose</strong>-Schilde, Heilung (entfernt Infektion ab 2 HP) und schnelle Rare-Evolutionen (2 EK).</p>
           </div>
           <div class="card-panel fac-card fac-top-bakterien">
             <h3>Bakterien — Staphylus</h3>
-            <p><strong>20 HP · +3 ATP/Zug (entw. +6)</strong></p>
+            <p><strong>18 HP · +3 ATP/Zug (entw. +6) · Start 3 ATP</strong></p>
             <p class="small muted">Verschleiß durch <strong>Infektion</strong> (tickt 1 Sch./Zug &amp; baut 1 ab; ab 2 Markern +1 Takt Aktivierungskosten), starke Körper und Schildbruch.</p>
           </div>
         </div>
@@ -134,7 +134,7 @@
     </section>
 
     <!-- ═══════════ TAB 2: SPIELTISCH ═══════════ -->
-    <section id="tab-play" class="tab-panel">
+    <section id="tab-play" class="tab-panel" role="tabpanel">
       <div id="lobby-view" class="lobby-grid">
         <div class="card-panel">
           <h2>Spielen &amp; Testen</h2>
@@ -239,14 +239,15 @@
         </div>
 
         <aside class="card-panel lobby-side">
-          <h3>Schnellregeln v4.0</h3>
+          <h3>Schnellregeln v5.0</h3>
           <ul class="rule-list">
+            <li><strong>Start-Pool:</strong> Beide starten mit <strong>1 Takt</strong> (1 MP / 2 WP / 3 ATP) — sofort Zug-1-Aktion!</li>
             <li><strong>Sieg:</strong> 10 Evolutionskarten (EK) <em>oder</em> gegn. Hüter auf 0 HP.</li>
-            <li><strong>Ressourcen:</strong> Persistent (kein Verfall!). <code>1 Takt = 1 MP = 2 WP = 3 ATP</code>.</li>
+            <li><strong>Kartenrollen:</strong> Je Fraktion <strong>6 Grundlage</strong> + <strong>4 Kombo</strong>.</li>
             <li><strong>Hüter entwickeln:</strong> 5 EK ausgeben → 1 bleibt liegen, 4 zurück, Burst + 2× Einkommen, Zug endet sofort.</li>
             <li><strong>Rare-Evolution:</strong> Rare-Charaktere bringen <strong>2 EK</strong>!</li>
             <li><strong>Deck leer:</strong> Ablage neu mischen = <strong>−2 HP</strong> (Erschöpfung).</li>
-            <li><strong>Soforteffekte:</strong> Jederzeit auch im Gegnerzug abwerfbar (Cyan-Reiter).</li>
+            <li><strong>Verdrängung:</strong> Ab Runde 2: 1 Sch./Überschuss (<strong>max. 3 HP/Zug</strong>).</li>
           </ul>
           <hr>
           <h4>Glossar</h4>
@@ -262,29 +263,36 @@
             <span id="turn-pill" class="pill pill-muted">Zug 1</span>
             <span id="conn-pill" class="pill pill-muted hidden">● P2P</span>
           </div>
-          <div class="game-bar-mid" id="turn-banner">—</div>
+          <div class="game-bar-mid" id="turn-banner" role="status" aria-live="polite">—</div>
           <div class="game-bar-right">
+            <button class="btn btn-ghost btn-sm" id="btn-toggle-font" aria-pressed="false" title="Größere Schrift ein-/ausschalten">Aa</button>
+            <button class="btn btn-ghost btn-sm" id="btn-open-help" title="Schnellhilfe, Steuerung &amp; Glossar">? Hilfe</button>
             <button class="btn btn-ghost btn-sm" id="btn-toggle-log">Protokoll</button>
             <button class="btn btn-outline btn-sm" id="btn-concede">Aufgeben</button>
             <button class="btn btn-ghost btn-sm" id="btn-leave-game">Lobby</button>
           </div>
         </div>
 
-        <div id="target-banner" class="target-banner hidden">
-          <span id="target-prompt">Wähle ein Ziel…</span>
+        <div id="target-banner" class="target-banner hidden" role="status" aria-live="polite">
+          <div>
+            <span id="target-prompt">Wähle ein Ziel…</span>
+            <span class="target-hint"> · Rechtsklick/Halten = Karte prüfen · Esc = Abbrechen</span>
+          </div>
           <button class="btn btn-sm btn-ghost-light" id="btn-cancel-target">Abbrechen</button>
         </div>
 
-        <div class="table-layout">
+        <div class="table-layout" id="table-layout">
           <div class="board-main">
             <div class="side-zone opp-zone">
               <div class="guardian-strip" id="opp-guardian"></div>
               <div class="board-slots" id="opp-board"></div>
             </div>
 
+            <div id="opp-last-turn" class="last-turn-bar hidden" role="status" aria-live="polite" title="Klicken für vollständiges Protokoll"></div>
+
             <div class="action-strip" id="action-strip">
               <div class="action-buttons" id="action-buttons"></div>
-              <div class="toast-area" id="toast-area"></div>
+              <div class="toast-area" id="toast-area" role="status" aria-live="polite"></div>
             </div>
 
             <div class="side-zone self-zone">
@@ -294,7 +302,10 @@
 
             <div class="hand-zone">
               <div class="hand-header">
-                <strong>Deine Hand</strong>
+                <div>
+                  <strong>Deine Hand</strong>
+                  <span class="hand-hint">Rechtsklick oder gedrückt halten = vergrößern</span>
+                </div>
                 <span id="hand-info" class="small muted">0 / 7</span>
               </div>
               <div class="hand-cards" id="self-hand"></div>
@@ -313,7 +324,7 @@
     </section>
 
     <!-- ═══════════ TAB 3: DECKBUILDER ═══════════ -->
-    <section id="tab-deck" class="tab-panel">
+    <section id="tab-deck" class="tab-panel" role="tabpanel">
       <div class="deck-layout">
         <div class="deck-catalog">
           <div class="card-panel">
@@ -341,6 +352,11 @@
                 <option value="Common">Common</option>
                 <option value="Uncommon">Uncommon</option>
                 <option value="Rare">Rare (2 EK)</option>
+              </select>
+              <select id="filter-role">
+                <option value="ALL">Alle Rollen (6+4)</option>
+                <option value="Grundlage">Grundlage (6/Fr.)</option>
+                <option value="Kombo">Kombo (4/Fr.)</option>
               </select>
             </div>
             <div class="catalog-grid" id="catalog-grid"></div>
@@ -387,7 +403,7 @@
     </section>
 
     <!-- ═══════════ TAB 4: BOOSTER & SEALED ═══════════ -->
-    <section id="tab-booster" class="tab-panel">
+    <section id="tab-booster" class="tab-panel" role="tabpanel">
       <div class="card-panel booster-hero">
         <div>
           <h2>Booster- &amp; Sealed-Studio</h2>
@@ -427,7 +443,7 @@
     </section>
 
     <!-- ═══════════ TAB 5: KARTENGALERIE ═══════════ -->
-    <section id="tab-gallery" class="tab-panel">
+    <section id="tab-gallery" class="tab-panel" role="tabpanel">
       <div class="card-panel">
         <div class="section-head">
           <div>
@@ -452,38 +468,38 @@
   </main>
 
   <footer class="site-footer">
-    Primordia v4.0 — Das Evolutions-Kartenspiel · 2 Spieler · 30–45 Min. · Ab 12 Jahren · Läuft 100 % im Browser (WebRTC-P2P, ohne Server).
+    Primordia v5.0 — Das Evolutions-Kartenspiel · 2 Spieler · 20–30 Min. · Ab 12 Jahren · Läuft 100 % im Browser (WebRTC-P2P, ohne Server).
   </footer>
 
   <!-- Mobile Bottom Navigation -->
-  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile Navigation">
-    <button class="bnav active" data-tab="home">
+  <nav class="bottom-nav" id="bottom-nav" role="tablist" aria-label="Mobile Navigation">
+    <button class="bnav active" role="tab" aria-selected="true" data-tab="home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
       <span>Start</span>
     </button>
-    <button class="bnav" data-tab="play">
+    <button class="bnav" role="tab" aria-selected="false" data-tab="play">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
       <span>Spielen</span>
     </button>
-    <button class="bnav" data-tab="deck">
+    <button class="bnav" role="tab" aria-selected="false" data-tab="deck">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12v14H4zm4-3h12v14h-2V5H8z"/></svg>
       <span>Decks</span>
     </button>
-    <button class="bnav" data-tab="booster">
+    <button class="bnav" role="tab" aria-selected="false" data-tab="booster">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15 9l7 1-5 5 1 7-6-3.5L6 22l1-7-5-5 7-1z"/></svg>
       <span>Booster</span>
     </button>
-    <button class="bnav" data-tab="gallery">
+    <button class="bnav" role="tab" aria-selected="false" data-tab="gallery">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>
       <span>Karten</span>
     </button>
   </nav>
 
   <!-- ═══════════ OVERLAYS ═══════════ -->
-  <div id="mulligan-modal" class="modal hidden">
+  <div id="mulligan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mulligan-title">
     <div class="modal-card modal-wide">
-      <h2>Mulligan — Starthand prüfen</h2>
-      <p class="small muted">Tippe auf Karten zum Zurückmischen (1× pro Spiel). Du ziehst genauso viele neue.</p>
+      <h2 id="mulligan-title">Mulligan — Starthand prüfen</h2>
+      <p class="small muted">Tippe auf Karten zum Zurückmischen (1× pro Spiel). Rechtsklick, gedrückt halten oder „?“ zum Lesen.</p>
       <div id="mulligan-cards" class="mulligan-grid"></div>
       <div class="modal-actions">
         <button class="btn btn-primary btn-lg" id="btn-confirm-mulligan">Starthand bestätigen</button>
@@ -491,15 +507,15 @@
     </div>
   </div>
 
-  <div id="handoff-curtain" class="modal hidden">
+  <div id="handoff-curtain" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="handoff-title">
     <div class="modal-card">
-      <h2>Sichtschutz (Pass &amp; Play)</h2>
+      <h2 id="handoff-title">Sichtschutz (Pass &amp; Play)</h2>
       <p id="handoff-text" class="lead">Gerät übergeben…</p>
       <button class="btn btn-primary btn-lg" id="btn-handoff-ready">Ich bin bereit</button>
     </div>
   </div>
 
-  <div id="win-modal" class="modal hidden">
+  <div id="win-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
     <div class="modal-card">
       <div class="win-badge">PARTIE BEENDET</div>
       <h2 id="win-title">Sieg!</h2>
@@ -511,11 +527,46 @@
     </div>
   </div>
 
-  <div id="zoom-modal" class="modal hidden">
+  <div id="zoom-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="zoom-title">
     <div class="zoom-card">
-      <button class="zoom-close" id="zoom-close" aria-label="Schließen">×</button>
-      <img id="zoom-img" src="" alt="">
-      <div id="zoom-meta" class="zoom-meta"></div>
+      <button class="zoom-close" id="zoom-close" aria-label="Großansicht schließen">×</button>
+      <div class="zoom-img-wrap">
+        <img id="zoom-img" src="" alt="">
+      </div>
+      <div class="zoom-info">
+        <h3 id="zoom-title" class="zoom-title"></h3>
+        <div id="zoom-live" class="zoom-live hidden"></div>
+        <div id="zoom-meta" class="zoom-meta"></div>
+        <div class="zoom-foot">Esc oder Klick außerhalb zum Schließen · Rechtsklick oder gedrückt halten auf jeder Karte</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card modal-wide help-card">
+      <button class="zoom-close" id="help-close" aria-label="Hilfe schließen">×</button>
+      <h2 id="help-title">Schnellhilfe &amp; Steuerung (v5.0)</h2>
+      <div class="help-controls-box">
+        <div><strong>Karte vergrößern:</strong> Rechtsklick, gedrückt halten (~0,4 s), Bild-Klick, <code>?</code>-Button oder Taste <code>i</code> (auf fokussierter Karte)</div>
+        <div><strong>Abbrechen / Schließen:</strong> <code>Esc</code> schließt Fenster oder bricht Zielauswahl ab</div>
+        <div><strong>Schriftgröße:</strong> Button <code>Aa</code> oben rechts schaltet größere Schrift ein/aus</div>
+      </div>
+      <div class="help-grid">
+        <div>
+          <h4>Zugphasen</h4>
+          <ul class="rule-list" style="text-align:left">
+            <li><strong>Start-Pool:</strong> Beide starten mit 1 Takt (1 MP / 2 WP / 3 ATP).</li>
+            <li><strong>1. Start:</strong> Infektion tickt (−1 Marker), Passive, 1 Karte ziehen (P1 überspringt Zug 1).</li>
+            <li><strong>2. Ressourcen:</strong> 1/2/3 aufdecken (entw. 2/4/6). Kein Verfall am Zugende!</li>
+            <li><strong>3. Aktionen:</strong> Rufen (max. 5), Fähigkeiten, Basisaktion, Abwurf (auch im Gegnerzug), Evolution (Rare = 2 EK), Hüter entw. (5 EK, Zug endet).</li>
+            <li><strong>4. Ende:</strong> Verdrängung ab Rd. 2 (max. 3 HP/Zug), Handlimit 7. Deck leer = −2 HP.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Schlüsselwörter</h4>
+          <div id="help-glossary" class="glossary-mini" style="text-align:left"></div>
+        </div>
+      </div>
     </div>
   </div>
 

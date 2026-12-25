@@ -1,4 +1,4 @@
-/* Primordia v4.0 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
+/* Primordia v5.0 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
 (() => {
   "use strict";
 
@@ -14,6 +14,9 @@
 
   const LS_DECKS = "primordia_v4_decks";
   const LS_COL = "primordia_v4_collection";
+  const LS_LARGE_TEXT = "primordia_a11y_large_text";
+  let lastFocusedEl = null;
+  let suppressClickUntil = 0;
 
   const state = {
     tab: "home",
@@ -45,7 +48,11 @@
   // ── Navigation ──
   function switchTab(tab) {
     state.tab = tab;
-    document.querySelectorAll(".tab, .bnav").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    document.querySelectorAll(".tab, .bnav").forEach(b => {
+      const active = b.dataset.tab === tab;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${tab}`));
     if (tab === "play") renderLobbySummary();
     if (tab === "deck") renderDeckbuilder();
@@ -56,26 +63,229 @@
   document.querySelectorAll(".tab, .bnav").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   document.querySelector("[data-nav='home']")?.addEventListener("click", () => switchTab("home"));
 
-  // ── Zoom Modal ──
-  function openZoom(code) {
+  // ── Zoom Modal & Universal Card Inspector (Rechtsklick, Halten, ?, Taste i) ──
+  function resolveCardContext(target) {
+    const el = target?.closest?.("[data-card-code]");
+    if (!el) return null;
+    const code = el.dataset.cardCode;
+    if (!ALL_CARDS[code]) return null;
+    const ctx = { code, el, uid: el.dataset.cardUid || null, side: el.dataset.cardSide || null, liveCard: null, livePlayer: null, isGuardian: false };
+    if (state.view && ctx.side) {
+      const pIdx = ctx.side === "self" ? state.view.viewerIdx : 1 - state.view.viewerIdx;
+      const pl = state.view.players[pIdx];
+      if (pl) {
+        ctx.livePlayer = pl;
+        if (ctx.uid) ctx.liveCard = pl.board.find(x => x.uid === ctx.uid) || null;
+        else if (GUARD_MAP[code]) ctx.isGuardian = true;
+      }
+    }
+    return ctx;
+  }
+
+  function syncModalBodyLock() {
+    const anyOpen = ["zoom-modal", "help-modal", "mulligan-modal", "handoff-curtain", "win-modal"]
+      .some(id => !$(id)?.classList.contains("hidden"));
+    document.body.classList.toggle("modal-open", anyOpen);
+  }
+
+  function openZoom(code, liveCtx = null) {
     const c = ALL_CARDS[code];
     if (!c) return;
+    if ($("zoom-modal").classList.contains("hidden")) lastFocusedEl = document.activeElement;
     const img = $("zoom-img");
     img.onerror = () => { img.onerror = null; img.src = c.thumb; };
     img.src = c.img;
     img.alt = c.name;
-    let html = `<strong>${esc(c.name)}</strong> (${esc(c.code)}) · ${esc(c.faction)}<br>`;
-    if (c.ability) html += `<em>${esc(c.abilityName)}:</em> ${esc(c.ability)}<br>`;
-    if (c.immediate) html += `<em>Soforteffekt:</em> ${esc(c.immediate)}<br>`;
-    if (c.evoCondition) html += `<em>Evolution (${c.rarity === "Rare" ? "2 EK" : "1 EK"}):</em> ${esc(c.evoCondition)}<br>`;
-    if (c.evoAbility) html += `<em>Entwickelt — ${esc(c.evoAbilityName)}:</em> ${esc(c.evoAbility)}<br>`;
-    if (c.flavour) html += `<em>„${esc(c.flavour)}“</em><br>`;
-    if (c.rule) html += esc(c.rule).replace(/\n/g, "<br>");
+    $("zoom-title").textContent = c.name;
+
+    // Live-Status im aktiven Spiel
+    const liveEl = $("zoom-live");
+    if (liveCtx?.liveCard && liveCtx?.livePlayer) {
+      const lc = liveCtx.liveCard;
+      const lp = liveCtx.livePlayer;
+      const badges = [
+        `<span class="stat-badge stat-hp">♥ ${lc.hp}/${lc.maxHp} HP</span>`,
+      ];
+      if (lc.tempHp > 0) badges.push(`<span class="stat-badge">+${lc.tempHp} Temp-HP</span>`);
+      if (lc.spores > 0) badges.push(`<span class="stat-badge" style="border-color:#7f4e22;color:#7f4e22">● ${lc.spores}/3 Sporen</span>`);
+      if (lc.symbiose > 0) badges.push(`<span class="stat-badge" style="border-color:var(--pflanzen);color:var(--pflanzen)">◆ ${lc.symbiose}/3 Symbiose</span>`);
+      if (lc.infektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lc.infektion} Infektion</span>`);
+      if (lc.paralyzed) badges.push(`<span class="stat-badge" style="border-color:#6b3d8f;color:#6b3d8f">✕ Gelähmt</span>`);
+      if (lc.evoReady) badges.push(`<span class="stat-badge stat-ek">★ EVOLUTION BEREIT (+${lc.rarity === "Rare" ? 2 : 1} EK)</span>`);
+      let note = "";
+      if (lc.isPassive) note = "Passive Fähigkeit — kein Aktivieren nötig.";
+      else if (lc.paralyzed) note = "Aktive Fähigkeit in diesem Zug durch Lähmung blockiert.";
+      else if (lc.activated) note = "Aktive Fähigkeit in diesem Zug bereits eingesetzt.";
+      else note = `Aktivierung aktuell: ${lc.freeReady ? "Gratis (0)" : `${lc.effActCost} ${lp.resType}`}`;
+      liveEl.innerHTML = `<div class="zoom-live-title">Aktueller Spielstatus (${esc(lp.name)})</div><div class="zoom-live-badges">${badges.join("")}</div><div class="zoom-live-note">${esc(note)}</div>`;
+      liveEl.classList.remove("hidden");
+    } else if (liveCtx?.isGuardian && liveCtx?.livePlayer) {
+      const lp = liveCtx.livePlayer;
+      const badges = [
+        `<span class="stat-badge stat-hp">♥ ${lp.guardianHp}/${lp.guardianMaxHp} HP</span>`,
+        `<span class="stat-badge stat-ek">★ ${lp.ek}/10 EK</span>`,
+        `<span class="stat-badge stat-res">${lp.resPool} ${lp.resType} (+${lp.resPerRound}/Zug)</span>`,
+      ];
+      if (lp.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTWICKELT</span>`);
+      if (lp.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lp.guardianInfektion} Infektion</span>`);
+      if (lp.guardianPoisonImmune) badges.push(`<span class="stat-badge">Gift-Immun</span>`);
+      if (lp.guardianDmgReduce > 0) badges.push(`<span class="stat-badge">−${lp.guardianDmgReduce} Schaden</span>`);
+      liveEl.innerHTML = `<div class="zoom-live-title">Hüter-Status (${esc(lp.name)})</div><div class="zoom-live-badges">${badges.join("")}</div><div class="zoom-live-note">Deck: ${lp.deckCount} · Hand: ${lp.handCount} · Ablage: ${lp.discardCount}</div>`;
+      liveEl.classList.remove("hidden");
+    } else {
+      liveEl.classList.add("hidden");
+      liveEl.innerHTML = "";
+    }
+
+    // Strukturierte Regelblöcke
+    const chips = [
+      `<span class="pill pill-muted">${esc(c.code)}</span>`,
+      `<span class="pill pill-muted">${esc(c.faction)}</span>`,
+    ];
+    if (c.rarity) chips.push(`<span class="pill ${c.rarity === "Rare" ? "pill-warn" : "pill-muted"}">${esc(c.rarity)}</span>`);
+    if (c.role) chips.push(`<span class="role-tag ${c.role === "Kombo" ? "role-kombo" : "role-grundlage"}">${esc(c.role)}</span>`);
+    if (typeof c.cost === "number") chips.push(`<span class="pill pill-olive">Kosten: ${c.cost} ${esc(DATA.factionResource[c.faction] || "")}</span>`);
+    if (typeof c.hp === "number") chips.push(`<span class="pill pill-err">♥ ${c.hp} HP</span>`);
+
+    let html = `<div class="zoom-badges">${chips.join("")}</div>`;
+    if (c.scientificName) html += `<div class="small muted" style="font-style:italic">${esc(c.scientificName)}</div>`;
+    if (c.ability) {
+      const actLabel = GUARD_MAP[code] ? "Basis-Fähigkeit"
+        : c.isPassive ? "Passive Fähigkeit"
+        : `Aktive Fähigkeit (${c.actCost} ${DATA.factionResource[c.faction] || ""})`;
+      html += `<div class="zoom-block"><strong>${esc(actLabel)} — ${esc(c.abilityName)}</strong>${esc(c.ability)}</div>`;
+    }
+    if (c.immediate) html += `<div class="zoom-block zb-cyan"><strong>⚡ Soforteffekt (Handkarte abwerfen)</strong>${esc(c.immediate)}</div>`;
+    if (c.evoCondition) html += `<div class="zoom-block zb-gold"><strong>★ Evolution (${c.rarity === "Rare" ? "2 EK" : "1 EK"})</strong>${esc(c.evoCondition)}</div>`;
+    if (c.evoAbility) html += `<div class="zoom-block zb-gold"><strong>★ Entwickelt — ${esc(c.evoAbilityName)}</strong>${esc(c.evoAbility)}</div>`;
+    if (c.rule) html += `<div class="zoom-block"><strong>Regeltext</strong>${esc(c.rule).replace(/\n/g, "<br>")}</div>`;
+    if (c.flavour) html += `<div class="zoom-block zb-flavour">„${esc(c.flavour)}“</div>`;
     $("zoom-meta").innerHTML = html;
+
     $("zoom-modal").classList.remove("hidden");
+    syncModalBodyLock();
+    $("zoom-close").focus({ preventScroll: true });
   }
-  $("zoom-close").addEventListener("click", () => $("zoom-modal").classList.add("hidden"));
-  $("zoom-modal").addEventListener("click", e => { if (e.target.id === "zoom-modal") $("zoom-modal").classList.add("hidden"); });
+
+  function closeZoom() {
+    if ($("zoom-modal").classList.contains("hidden")) return;
+    $("zoom-modal").classList.add("hidden");
+    syncModalBodyLock();
+    if (lastFocusedEl?.focus) { lastFocusedEl.focus({ preventScroll: true }); lastFocusedEl = null; }
+  }
+
+  function openHelp() {
+    if ($("help-modal").classList.contains("hidden")) lastFocusedEl = document.activeElement;
+    $("help-modal").classList.remove("hidden");
+    syncModalBodyLock();
+    $("help-close").focus({ preventScroll: true });
+  }
+
+  function closeHelp() {
+    if ($("help-modal").classList.contains("hidden")) return;
+    $("help-modal").classList.add("hidden");
+    syncModalBodyLock();
+    if (lastFocusedEl?.focus) { lastFocusedEl.focus({ preventScroll: true }); lastFocusedEl = null; }
+  }
+
+  $("zoom-close").addEventListener("click", closeZoom);
+  $("zoom-modal").addEventListener("click", e => { if (e.target.id === "zoom-modal") closeZoom(); });
+  $("help-close").addEventListener("click", closeHelp);
+  $("help-modal").addEventListener("click", e => { if (e.target.id === "help-modal") closeHelp(); });
+  $("btn-open-help").addEventListener("click", openHelp);
+
+  function initA11y() {
+    const applyLargeText = on => {
+      document.body.classList.toggle("large-text", on);
+      const btn = $("btn-toggle-font");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.textContent = on ? "Aa+" : "Aa";
+    };
+    let large = false;
+    try { large = localStorage.getItem(LS_LARGE_TEXT) === "1"; } catch {}
+    applyLargeText(large);
+    $("btn-toggle-font").addEventListener("click", () => {
+      large = !large;
+      applyLargeText(large);
+      try { localStorage.setItem(LS_LARGE_TEXT, large ? "1" : "0"); } catch {}
+    });
+
+    $("help-glossary").innerHTML = DATA.glossary.map(g =>
+      `<div class="g-item"><strong>${esc(g.term)}</strong>: ${esc(g.short)}</div>`
+    ).join("");
+
+    // Rechtsklick überall -> Karte vergrößern
+    document.addEventListener("contextmenu", e => {
+      const ctx = resolveCardContext(e.target);
+      if (!ctx) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openZoom(ctx.code, ctx);
+    });
+
+    // Länger gedrückt halten (Touch & Maus) -> Karte vergrößern
+    let pressTimer = null, visualTimer = null, pressEl = null, startX = 0, startY = 0;
+    const clearPress = () => {
+      clearTimeout(pressTimer); pressTimer = null;
+      clearTimeout(visualTimer); visualTimer = null;
+      if (pressEl) { pressEl.classList.remove("pressing"); pressEl = null; }
+    };
+    document.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.target.closest?.(".card-zoom-btn")) return;
+      const ctx = resolveCardContext(e.target);
+      if (!ctx) return;
+      clearPress();
+      startX = e.clientX;
+      startY = e.clientY;
+      pressEl = ctx.el;
+      visualTimer = setTimeout(() => { if (pressEl) pressEl.classList.add("pressing"); }, 140);
+      pressTimer = setTimeout(() => {
+        const currentCtx = resolveCardContext(ctx.el) || ctx;
+        clearPress();
+        suppressClickUntil = Date.now() + 450;
+        navigator.vibrate?.(15);
+        openZoom(currentCtx.code, currentCtx);
+      }, 420);
+    }, { passive: true });
+    document.addEventListener("pointermove", e => {
+      if (!pressTimer) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearPress();
+    }, { passive: true });
+    document.addEventListener("pointerup", clearPress, { passive: true });
+    document.addEventListener("pointercancel", clearPress, { passive: true });
+
+    // Klick nach erfolgreichem Langdruck unterdrücken (kein versehentliches Tauschen/Zielwählen)
+    document.addEventListener("click", e => {
+      if (Date.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const zb = e.target.closest?.(".card-zoom-btn");
+      if (zb) {
+        e.preventDefault();
+        e.stopPropagation();
+        const ctx = resolveCardContext(zb);
+        if (ctx) openZoom(ctx.code, ctx);
+        else if (zb.dataset.zoomBtn) openZoom(zb.dataset.zoomBtn);
+      }
+    }, true);
+
+    // Tastatur: Escape schließt/bricht ab, "i" vergrößert fokussierte Karte
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if (!$("zoom-modal").classList.contains("hidden")) { e.preventDefault(); closeZoom(); return; }
+        if (!$("help-modal").classList.contains("hidden")) { e.preventDefault(); closeHelp(); return; }
+        if (state.pendingTarget) { e.preventDefault(); state.pendingTarget = null; renderGame(); return; }
+      } else if ((e.key === "i" || e.key === "I") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        const ctx = resolveCardContext(document.activeElement);
+        if (ctx) { e.preventDefault(); openZoom(ctx.code, ctx); }
+      }
+    });
+  }
 
   let toastTimer = null;
   function toast(msg, isErr = false) {
@@ -135,7 +345,7 @@
   async function copyOrShare(text, shareTitle, isUrl = false, btn = null) {
     if (shareTitle && navigator.share) {
       try {
-        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v4.0 Einladung" } : { title: shareTitle, text });
+        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v5.0 Einladung" } : { title: shareTitle, text });
         return;
       } catch {
         // Fallback Zwischenablage
@@ -408,6 +618,7 @@
     $("handoff-curtain").classList.add("hidden");
     $("conn-pill").classList.add("hidden");
     $("lobby-view").classList.remove("hidden");
+    syncModalBodyLock();
     renderLobbySummary();
   }
 
@@ -421,6 +632,7 @@
   });
   $("btn-concede").addEventListener("click", () => { if (confirm("Partie wirklich aufgeben?")) sendAction({ type: "concede" }); });
   $("btn-toggle-log").addEventListener("click", () => $("log-panel").classList.toggle("hidden"));
+  $("opp-last-turn").addEventListener("click", () => $("log-panel").classList.remove("hidden"));
   $("btn-close-log").addEventListener("click", () => $("log-panel").classList.add("hidden"));
   $("btn-cancel-target").addEventListener("click", () => { state.pendingTarget = null; renderGame(); });
   $("btn-handoff-ready").addEventListener("click", () => $("handoff-curtain").classList.add("hidden"));
@@ -457,13 +669,21 @@
       : `Zug von ${opp.name}…`;
 
     const tb = $("target-banner");
-    if (state.pendingTarget) { tb.classList.remove("hidden"); $("target-prompt").textContent = state.pendingTarget.prompt; }
-    else tb.classList.add("hidden");
+    const tl = $("table-layout");
+    if (state.pendingTarget) {
+      tb.classList.remove("hidden");
+      $("target-prompt").textContent = state.pendingTarget.prompt;
+      tl.classList.add("selecting-target");
+    } else {
+      tb.classList.add("hidden");
+      tl.classList.remove("selecting-target");
+    }
 
-    renderGuardian($("opp-guardian"), opp);
-    renderGuardian($("self-guardian"), self);
+    renderGuardian($("opp-guardian"), opp, true);
+    renderGuardian($("self-guardian"), self, false);
     renderBoard($("opp-board"), opp, true, isMyTurn);
     renderBoard($("self-board"), self, false, isMyTurn);
+    renderLastOppTurn(g, opp);
     renderActionButtons(self, opp, isMyTurn);
     renderHand(self, opp, isMyTurn);
 
@@ -478,8 +698,12 @@
       mm.classList.remove("hidden");
       $("mulligan-cards").innerHTML = self.hand.map(c => {
         const sel = state.mulliganSelected.has(c.uid);
-        return `<div class="mul-card${sel ? " selected" : ""}" data-uid="${c.uid}">
-          <img src="${ALL_CARDS[c.code].thumb}" alt="${esc(c.name)}">
+        return `<div class="mul-card${sel ? " selected" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" tabindex="0">
+          <div class="card-thumb-wrap">
+            <img src="${ALL_CARDS[c.code].thumb}" alt="${esc(c.name)}">
+            <button type="button" class="card-zoom-btn" data-zoom-btn="${c.code}" aria-label="${esc(c.name)} vergrößern" title="Vergrößern">?</button>
+          </div>
+          <div class="mul-card-info"><strong>${esc(c.name)}</strong><span class="muted">${c.summonCost} ${self.resType}</span></div>
           ${sel ? '<span class="mul-badge">TAUSCHEN</span>' : ""}
         </div>`;
       }).join("");
@@ -499,29 +723,61 @@
       $("win-title").textContent = g.winner === selfIdx ? "Gewonnen!" : `${opp.name} gewinnt!`;
       $("win-reason").textContent = g.winReason || "";
     } else wm.classList.add("hidden");
+    syncModalBodyLock();
   }
 
-  function renderGuardian(container, pl) {
+  function renderLastOppTurn(g, opp) {
+    const bar = $("opp-last-turn");
+    if (!bar) return;
+    if (!g.log || !g.log.length || g.phase === "mulligan") { bar.classList.add("hidden"); return; }
+    // Suche den letzten Zugblock des Gegners
+    let startIdx = -1;
+    let endIdx = g.log.length;
+    for (let i = g.log.length - 1; i >= 0; i--) {
+      const ln = g.log[i];
+      if (ln.includes("───") || ln.startsWith("Zug ") || ln.includes(" ist am Zug")) {
+        if (ln.includes(opp.name)) { startIdx = i; break; }
+        endIdx = i;
+      }
+    }
+    let items = [];
+    if (startIdx >= 0) items = g.log.slice(startIdx + 1, endIdx).filter(Boolean);
+    else items = g.log.filter(ln => ln.includes(opp.name) && !ln.includes("Mulligan"));
+    if (!items.length) { bar.classList.add("hidden"); return; }
+    const shown = items.slice(-3).join(" · ");
+    bar.innerHTML = `<span class="last-turn-label">Letzter Zug (${esc(opp.name)}):</span><span class="last-turn-items">${esc(shown)}</span>`;
+    bar.classList.remove("hidden");
+  }
+
+  function renderGuardian(container, pl, isOpp) {
     const gc = GUARD_MAP[pl.guardianCode];
     const badges = [
-      `<span class="stat-badge stat-hp">${pl.guardianHp}/${pl.guardianMaxHp} HP</span>`,
-      `<span class="stat-badge stat-ek">${pl.ek}/10 EK</span>`,
-      `<span class="stat-badge stat-res">${pl.resPool} ${pl.resType} (+${pl.resPerRound})</span>`,
+      `<span class="stat-badge stat-hp" title="Lebenspunkte">♥ ${pl.guardianHp}/${pl.guardianMaxHp} HP</span>`,
+      `<span class="stat-badge stat-ek" title="Evolutionskarten (10 = Sieg)">★ ${pl.ek}/10 EK</span>`,
+      `<span class="stat-badge stat-res" title="Ressourcenpool (+${pl.resPerRound} pro Zug)">${pl.resPool} ${pl.resType} (+${pl.resPerRound})</span>`,
     ];
+    if (pl.deckCount === 0) badges.push(`<span class="stat-badge stat-warn" title="Nächstes Ziehen mischt Ablage neu und kostet 2 HP">Deck leer (−2 HP)</span>`);
     if (pl.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
-    if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf">${pl.guardianInfektion} Inf.</span>`);
+    if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf" title="1 Sch./Zug, dann −1">▲ ${pl.guardianInfektion} Inf.</span>`);
     if (pl.guardianPoisonImmune) badges.push(`<span class="stat-badge">Immun</span>`);
     if (pl.guardianDmgReduce > 0) badges.push(`<span class="stat-badge">−${pl.guardianDmgReduce} Sch.</span>`);
+    const gAbName = pl.guardianEvolved ? gc.evoAbilityName : gc.abilityName;
+    const gAbText = pl.guardianEvolved ? gc.evoAbility : gc.ability;
     container.innerHTML = `
-      <div class="g-info">
-        <img class="g-thumb" src="${gc.thumb}" alt="${esc(pl.guardianName)}" data-zoom="${pl.guardianCode}">
+      <div class="g-info" data-card-code="${pl.guardianCode}" data-card-side="${isOpp ? "opp" : "self"}" tabindex="0">
+        <div class="card-thumb-wrap">
+          <img class="g-thumb" src="${gc.thumb}" alt="${esc(pl.guardianName)}" data-zoom="${pl.guardianCode}">
+        </div>
         <div>
           <strong>${esc(pl.name)}</strong>
-          <div class="small muted">${esc(pl.guardianName)} · D:${pl.deckCount} H:${pl.handCount} A:${pl.discardCount}</div>
+          <div class="small muted">${esc(pl.guardianName)} · Deck: ${pl.deckCount} · Hand: ${pl.handCount} · Ablage: ${pl.discardCount}</div>
+          <div class="g-ability-line" title="${esc(gAbText)}"><strong>${esc(gAbName)}:</strong> ${esc(gAbText.slice(0, 72))}${gAbText.length > 72 ? "…" : ""}</div>
         </div>
       </div>
       <div class="g-stats">${badges.join("")}</div>`;
-    container.querySelector("[data-zoom]").addEventListener("click", () => openZoom(pl.guardianCode));
+    container.querySelector("[data-zoom]").addEventListener("click", () => {
+      openZoom(pl.guardianCode, { code: pl.guardianCode, isGuardian: true, livePlayer: pl });
+    });
   }
 
   function renderBoard(container, pl, isOpp, isMyTurn) {
@@ -529,28 +785,49 @@
     const isTargetSide = pt && ((isOpp && pt.validOpp) || (!isOpp && pt.validOwn));
     const cardsHtml = pl.board.map(c => {
       const meta = CHAR_MAP[c.code];
-      const marks = [`<span class="mk mk-hp">${c.hp}/${c.maxHp}</span>`];
-      if (c.tempHp > 0) marks.push(`<span class="mk mk-th">+${c.tempHp}</span>`);
-      if (c.spores > 0) marks.push(`<span class="mk mk-sp">${c.spores} Sp</span>`);
-      if (c.symbiose > 0) marks.push(`<span class="mk mk-sy">${c.symbiose} Sy</span>`);
-      if (c.infektion > 0) marks.push(`<span class="mk mk-in">${c.infektion} In</span>`);
-      if (c.paralyzed) marks.push(`<span class="mk mk-pa">Gel.</span>`);
+      const marks = [`<span class="mk mk-hp" title="Lebenspunkte">♥ ${c.hp}/${c.maxHp}</span>`];
+      if (c.tempHp > 0) marks.push(`<span class="mk mk-th" title="Temporäre HP">+${c.tempHp}</span>`);
+      if (c.spores > 0) marks.push(`<span class="mk mk-sp" title="Sporen (3 = entfernt + 4 Sch. am Hüter)">● ${c.spores} Sp</span>`);
+      if (c.symbiose > 0) marks.push(`<span class="mk mk-sy" title="Symbiose (blockt 1 Sch./neg. Marker)">◆ ${c.symbiose} Sy</span>`);
+      if (c.infektion > 0) marks.push(`<span class="mk mk-in" title="Infektion (tickt 1 Sch./Zug, dann −1)">▲ ${c.infektion} In</span>`);
+      if (c.paralyzed) marks.push(`<span class="mk mk-pa" title="Gelähmt (keine aktive Fähigkeit)">✕ Gel.</span>`);
+      const side = isOpp ? "opp" : "self";
       let btns = "";
       if (!isOpp && isMyTurn && !pt) {
-        if (!c.isPassive) {
-          const dis = c.paralyzed || c.activated || state.view.players[state.view.viewerIdx].resPool < c.effActCost;
-          btns += `<button class="btn btn-primary" data-act="${c.uid}" ${dis ? "disabled" : ""}>${c.freeReady ? "Gratis" : c.effActCost}</button>`;
+        if (c.isPassive) {
+          btns += `<span class="b-card-passive" title="${esc(meta.ability)}">Passiv aktiv</span>`;
+        } else {
+          const selfPool = state.view.players[state.view.viewerIdx].resPool;
+          const dis = c.paralyzed || c.activated || selfPool < c.effActCost;
+          const btnLbl = c.activated ? "Genutzt ✓"
+            : c.paralyzed ? "Gelähmt"
+            : c.freeReady ? "⚡ Gratis"
+            : `⚡ ${c.effActCost} ${pl.resType}`;
+          const tip = c.activated ? "Diese Runde bereits genutzt"
+            : c.paralyzed ? "Gelähmt — nicht aktivierbar"
+            : selfPool < c.effActCost ? `Braucht ${c.effActCost} ${pl.resType} (Pool: ${selfPool})`
+            : `${meta.abilityName}: ${meta.ability}`;
+          btns += `<button class="btn btn-primary" data-act="${c.uid}" title="${esc(tip)}" ${dis ? "disabled" : ""}>${btnLbl}</button>`;
         }
-        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}">Evo ${c.rarity === "Rare" ? "+2" : "+1"}</button>`;
+        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}" title="${esc(meta.evoCondition)}">★ Evo +${c.rarity === "Rare" ? "2" : "1"} EK</button>`;
       }
-      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}">
+      const evoHint = c.evoReady && !isOpp
+        ? `<div class="b-card-evo-hint ready">★ Evolution bereit (+${c.rarity === "Rare" ? "2" : "1"} EK)!</div>`
+        : "";
+      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
+        ${isTargetSide ? '<div class="target-pill">ZIEL WÄHLEN</div>' : ""}
         <div class="b-card-top">
-          <img src="${meta.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
+          <div class="card-thumb-wrap">
+            <img src="${meta.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
+            <button type="button" class="card-zoom-btn" data-zoom-btn="${c.code}" aria-label="${esc(c.name)} vergrößern" title="Karte vergrößern">?</button>
+          </div>
           <div class="b-card-meta">
             <div class="b-card-name">${esc(c.name)}</div>
             <div class="markers">${marks.join("")}</div>
           </div>
         </div>
+        <div class="b-card-ability" title="${esc(meta.abilityName + ': ' + meta.ability)}"><strong>${esc(meta.abilityName)}:</strong> ${esc(meta.ability)}</div>
+        ${evoHint}
         <div class="b-card-actions">${btns}</div>
       </div>`;
     }).join("");
@@ -558,7 +835,12 @@
     container.innerHTML = cardsHtml + empties;
 
     container.querySelectorAll("[data-zoom]").forEach(el => {
-      el.addEventListener("click", e => { if (isTargetSide) return; e.stopPropagation(); openZoom(el.dataset.zoom); });
+      el.addEventListener("click", e => {
+        if (isTargetSide) return;
+        e.stopPropagation();
+        const card = pl.board.find(x => x.uid === el.closest("[data-card-uid]")?.dataset.cardUid);
+        openZoom(el.dataset.zoom, { code: el.dataset.zoom, liveCard: card, livePlayer: pl });
+      });
     });
     if (isTargetSide) {
       container.querySelectorAll(".b-card").forEach(el => el.addEventListener("click", () => sendAction(pt.makeAction(el.dataset.uid))));
@@ -627,15 +909,29 @@
     const box = $("self-hand");
     box.innerHTML = self.hand.map(c => {
       const m = CHAR_MAP[c.code];
-      const canPlay = isMyTurn && self.resPool >= c.summonCost && self.board.length < DATA.meta.boardLimit;
+      const boardFull = self.board.length >= DATA.meta.boardLimit;
+      const canPlay = isMyTurn && self.resPool >= c.summonCost && !boardFull;
       const isSp = c.faction !== self.faction;
-      return `<div class="h-card">
-        <img src="${m.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
+      const rCls = m.role === "Kombo" ? "role-kombo" : "role-grundlage";
+      const playTip = !isMyTurn ? "Erst in deinem Zug rufbar"
+        : boardFull ? "Spielfeld voll (max. 5)"
+        : self.resPool < c.summonCost ? `Braucht ${c.summonCost} ${self.resType} (Pool: ${self.resPool})`
+        : `${c.name} rufen (${c.summonCost} ${self.resType})`;
+      return `<div class="h-card ${canPlay ? "can-play" : "unaffordable"}" data-card-code="${c.code}" tabindex="0">
+        <div class="card-thumb-wrap">
+          <img src="${m.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
+          <button type="button" class="card-zoom-btn" data-zoom-btn="${c.code}" aria-label="${esc(c.name)} vergrößern" title="Karte vergrößern">?</button>
+        </div>
         <div class="h-card-title"><span>${esc(c.name)}</span><span>${c.summonCost} ${self.resType}</span></div>
-        <div class="h-card-sub">${isSp ? "[Splash] " : ""}${esc(m.immediateShort)}</div>
+        <div class="h-card-meta-row">
+          <span><span class="role-tag ${rCls}">${esc(m.role || "Grundlage")}</span>${isSp ? ' <span class="muted">[Splash]</span>' : ""}</span>
+          <span class="h-card-hp">♥ ${c.maxHp} HP</span>
+        </div>
+        <div class="h-card-ability" title="${esc(m.abilityName + ': ' + m.ability)}"><strong>${esc(m.abilityName)}:</strong> ${esc(m.ability)}</div>
+        <div class="h-card-discard" title="${esc(m.immediate)}">⚡ ${esc(m.immediateShort)}</div>
         <div class="h-card-btns">
-          <button class="btn btn-primary" data-play="${c.uid}" ${canPlay ? "" : "disabled"}>Rufen</button>
-          <button class="btn btn-cyan" data-disc="${c.uid}">Abwurf</button>
+          <button class="btn btn-primary" data-play="${c.uid}" title="${esc(playTip)}" ${canPlay ? "" : "disabled"}>Rufen (${c.summonCost})</button>
+          <button class="btn btn-cyan" data-disc="${c.uid}" title="${esc('Abwurf: ' + m.immediate)}">⚡ Abwurf</button>
         </div>
       </div>`;
     }).join("");
@@ -662,7 +958,7 @@
       state.deckName = p.name; state.guardianCode = p.guardianCode; state.deck = [...p.deck]; state.isSealed = false;
       renderDeckbuilder();
     }));
-    ["deck-search", "filter-faction", "filter-rarity"].forEach(id => $(id).addEventListener("input", renderDeckCatalog));
+    ["deck-search", "filter-faction", "filter-rarity", "filter-role"].forEach(id => $(id).addEventListener("input", renderDeckCatalog));
     $("deck-name").addEventListener("input", e => { state.deckName = e.target.value; });
     $("btn-use-deck").addEventListener("click", () => switchTab("play"));
     $("mdb-play").addEventListener("click", () => switchTab("play"));
@@ -709,12 +1005,14 @@
     const q = $("deck-search").value.trim().toLowerCase();
     const fac = $("filter-faction").value;
     const rar = $("filter-rarity").value;
+    const role = $("filter-role") ? $("filter-role").value : "ALL";
     const gf = GUARD_MAP[state.guardianCode].faction;
     const cnt = {};
     state.deck.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
     const list = DATA.characters.filter(c => {
       if (fac !== "ALL" && c.faction !== fac) return false;
       if (rar !== "ALL" && c.rarity !== rar) return false;
+      if (role !== "ALL" && c.role !== role) return false;
       if (q && !(c.name + c.scientificName + c.ability + c.immediate + c.abilityName).toLowerCase().includes(q)) return false;
       return true;
     });
@@ -723,10 +1021,11 @@
       const isSp = c.faction !== gf;
       const n = cnt[c.code] || 0;
       const dis = n >= DATA.meta.maxCopies || state.deck.length >= DATA.meta.deckSize;
-      return `<div class="cat-card${isSp ? " splash" : ""}">
+      const rCls = c.role === "Kombo" ? "role-kombo" : "role-grundlage";
+      return `<div class="cat-card${isSp ? " splash" : ""}" data-card-code="${c.code}" tabindex="0">
         <img src="${c.thumb}" alt="${esc(c.name)}" loading="lazy" data-zoom="${c.code}">
         <div class="cat-top"><span>${esc(c.name)}</span><span>${n}/3</span></div>
-        <div class="cat-meta">${c.faction} · ${c.rarity} · ${sc} ${DATA.factionResource[gf]}${isSp ? " (Sp)" : ""}</div>
+        <div class="cat-meta"><span class="role-tag ${rCls}">${esc(c.role || "Grundlage")}</span> · ${sc} ${DATA.factionResource[gf]}${isSp ? " (Sp)" : ""}</div>
         <div class="cat-foot">
           <button class="btn btn-outline btn-xs" data-rem="${c.code}" ${n === 0 ? "disabled" : ""}>−</button>
           <button class="btn btn-primary btn-xs" data-add="${c.code}" ${dis ? "disabled" : ""}>+ Deck</button>
@@ -878,7 +1177,7 @@
       $("pack-reveal").innerHTML = reveal.map((code, i) => {
         const c = ALL_CARDS[code];
         const cls = GUARD_MAP[code] ? "guardian" : c.rarity === "Rare" ? "rare" : "";
-        return `<div class="rev-card ${cls}" style="animation-delay:${i * 35}ms" data-zoom="${code}">
+        return `<div class="rev-card ${cls}" style="animation-delay:${i * 35}ms" data-zoom="${code}" data-card-code="${code}" tabindex="0">
           <img src="${c.thumb}" alt="${esc(c.name)}">${newly.has(code) ? '<span class="rev-tag">NEU</span>' : ""}</div>`;
       }).join("");
       $("pack-reveal").querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
@@ -891,7 +1190,7 @@
     const picked = new Set(state.sealedPick);
     $("sealed-pool-grid").innerHTML = state.sealedPool.map((code, idx) => {
       const c = CHAR_MAP[code]; const on = picked.has(idx);
-      return `<div class="cat-card${on ? " splash" : ""}" style="${on ? "background:#e3f2fa" : ""}">
+      return `<div class="cat-card${on ? " splash" : ""}" style="${on ? "background:#e3f2fa" : ""}" data-card-code="${code}" tabindex="0">
         <img src="${c.thumb}" alt="${esc(c.name)}" loading="lazy" data-zoom="${code}">
         <div class="cat-top"><span>${esc(c.name)}</span><span>${c.cost}</span></div>
         <div class="cat-meta">${c.faction} · ${c.rarity}</div>
@@ -933,17 +1232,19 @@
       if (q && !c.search.toLowerCase().includes(q)) return false;
       return true;
     });
-    $("gallery-grid").innerHTML = list.map(c =>
-      `<div class="cat-card" data-zoom="${c.code}">
+    $("gallery-grid").innerHTML = list.map(c => {
+      const rBadge = c.role ? ` <span class="role-tag ${c.role === "Kombo" ? "role-kombo" : "role-grundlage"}">${esc(c.role)}</span>` : "";
+      return `<div class="cat-card" data-zoom="${c.code}" data-card-code="${c.code}" tabindex="0">
         <img src="${c.thumb}" alt="${esc(c.name)}" loading="lazy">
         <div class="cat-top"><span>${esc(c.name)}</span></div>
-        <div class="cat-meta">${esc(c.faction)} · ${esc(c.kind)} · ${esc(c.code)}</div>
-      </div>`
-    ).join("");
+        <div class="cat-meta">${esc(c.faction)} · ${esc(c.kind)}${rBadge}</div>
+      </div>`;
+    }).join("");
     $("gallery-grid").querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
   }
 
   // Boot
+  initA11y();
   initHome();
   initLobby();
   initDeckbuilder();
