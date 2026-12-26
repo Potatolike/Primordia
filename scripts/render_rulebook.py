@@ -267,7 +267,7 @@ def page_4() -> Image.Image:
             "Aktive Fähigkeit nutzen (erschöpft 90° — Entscheidung: Fähigkeit oder Evolution).",
             "Hüter-Fähigkeit nutzen (Paulina 3 MP und Staphylus 3 ATP beliebig oft; Bettina passiv).",
             "Handkarte abwerfen (Schildkarten nur reaktiv im Gegnerzug!).",
-            "Charakter entwickeln (1×/Char., erst ab nächstem Zug nach Rufen, erschöpft 90°): EK darunter — bleibt!",
+            "Charakter entwickeln (1×/Char., erschöpft 90°): EK darunter — bleibt!",
             "Hüter entwickeln (1×/Spiel für 5 EK — Zug endet sofort, s. Seite 5).",
         ]),
         ("PHASE 4 — ZUGENDE", CYAN, [
@@ -316,7 +316,7 @@ def page_5() -> Image.Image:
         ("Namensbanner, Kosten & HP", OLIVE, "Auf der Bildnaht; Kosten in Fraktionsfarbe, HP als Blutkörperchen."),
         ("Abwurf-Zeile (⚡ ABWURF)", CYAN, "Von der Hand abwerfen — Reaktionen auch im Gegnerzug!"),
         ("Oliv-Fähigkeitsband", OLIVE_DARK, "Aktivierungskosten-Pill (oder PASSIV). 1× pro Zug nutzbar."),
-        ("DNA-Evolutions-Box", CYAN, "Bedingung erfüllt & mind. 1 Zug im Spiel? 1×/Char. EK darunter — bleibt!"),
+        ("DNA-Evolutions-Box", CYAN, "Bedingung erfüllt? 1×/Char. EK darunter — bleibt!"),
         ("Weiße Fuß-Plakette", MUTED, "Fraktion, Kartennummer und Seltenheit."),
     ]:
         d.rectangle([rx, cy + 4, rx + 10, cy + 74], fill=col)
@@ -328,7 +328,7 @@ def page_5() -> Image.Image:
     box(d, MARGIN, y, CW, 340, fill=WHITE, outline=CYAN, width=4)
     bullets(d, MARGIN + 30, y + 26, [
         "Voraussetzung: Mindestens 5 gesammelte EK und Hüter noch nicht entwickelt.",
-        "Kosten & Rückgabe: 1 EK bleibt unter dem Hüter liegen (zählt weiter zum Sieg!), 4 EK gehen zurück in deinen offenen Vorrat.",
+        "Kosten: 5 EK gehen zurück in deinen offenen Vorrat.",
         "Sofort-Belohnung: Ressourcen-Burst (+6 MP / +6 WP / +6 ATP), höheres Einkommen (+7/+7/+7) und entwickelte Fähigkeit.",
         "Tempo-Preis: Dein Zug endet sofort (Phase 4 folgt unmittelbar).",
     ], resolve_font("regular", 25), CW - 60, dot=CYAN, mult=1.24, gap=14)
@@ -434,9 +434,9 @@ def page_8() -> Image.Image:
     bullets(d, MARGIN + 28, y + 24, [
         "1. Start: Infektion (dann −1) · Passive · 1 Karte ziehen (P1 überspringt Zug 1).",
         "2. Ressourcen: Beide starten bei 0; gemäß Hüter (+3, entw. +7, kein Verfall).",
-        "3. Aktionen: Rufen (5, 5/5 ersetzen) · Fähigk. (tappt) · Evo (tappt, bleibt!) · Reaktiv-Schild.",
-        "4. Hüter entw.: 5 EK (1 bleibt, 4 zurück) » Burst +6 & +7/Zug » Zug endet.",
-        "5. Ende: Handlimit 7 · Eigene Getappte aufrichten.",
+        "3. Aktionen: Rufen (5, 5/5 ersetzen) · Fähigk. (erschöpft) · Evo (erschöpft, bleibt!) · Reaktiv-Schild.",
+        "4. Hüter entw.: Kosten 5 EK » Burst +6 & +7/Zug » Zug endet.",
+        "5. Ende: Handlimit 7 · Eigene Erschöpfte aufrichten.",
     ], resolve_font("regular", 24), CW - 56, dot=OLIVE, mult=1.24, gap=10)
     y += 322
 

@@ -225,8 +225,8 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
     art = load_cover(PATHS["guardian_art"] / g["art_file"], art_w, art_h, brightness=1.02, centering=(0.5, 0.16))
     paste_rounded(img, art, (art_x, art_y), radius=20, corners=(True, True, False, False))
 
-    # Halbtransparentes Oliv-Band — exakt bündig bis stat_y=882 (578 + 304 = 882, 0-px Gap!)
-    band_y, band_h = 578, 304
+    # Halbtransparentes Oliv-Band — exakt bündig bis stat_y=856 (578 + 278 = 856, 0-px Gap!)
+    band_y, band_h = 578, 278
     img = composite_rounded_rect(img, (18, band_y, CARD_W - 18, band_y + band_h), radius=0, fill=OLIVE_GLASS)
     d = ImageDraw.Draw(img)
     d.line([(18, band_y), (CARD_W - 18, band_y)], fill=(*WHITE, 210), width=3)
@@ -246,25 +246,18 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
         d.text((tx, y), ln, font=af, fill=(255, 255, 255, 255))
         y += alh
 
-    y = max(y + 10, 742)
+    y = max(y + 10, 714)
     d.line([(tx, y), (tx + tw, y)], fill=(255, 255, 255, 165), width=2)
     y += 10
     d.text((tx, y), f"ENTWICKELT — {g['evo_ability_name']}", font=resolve_serif_font("bold", 24), fill=(182, 236, 255, 255))
-    # Auffällige 5-EK-Pill rechts neben dem ENTWICKELT-Titel
-    ek_w, ek_h = 84, 28
-    ek_x1 = tx + tw
-    ek_x0 = ek_x1 - ek_w
-    img = composite_rounded_rect(img, (ek_x0, y, ek_x1, y + ek_h), radius=14, fill=(*CYAN, 245), outline=(255, 255, 255, 235), width=2)
-    d = ImageDraw.Draw(img)
-    d.text((ek_x0 + ek_w // 2, y + ek_h // 2), "5 EK", font=resolve_font("bold", 16), fill=(255, 255, 255, 255), anchor="mm")
-    y += 32
-    ef, elines, elh = fit_text(d, g["evo_ability"], resolve_font, "regular", 22, 17, tw, 874 - y, line_mult=1.18)
+    y += 30
+    ef, elines, elh = fit_text(d, g["evo_ability"], resolve_font, "regular", 22, 17, tw, 850 - y, line_mult=1.18)
     for ln in elines:
         d.text((tx, y), ln, font=ef, fill=(246, 252, 255, 255))
         y += elh
 
-    # ── Stat-Leiste unten (Weiß → kräftiges Oliv, bündig bei y=882) ──
-    stat_y, stat_h = 882, 88
+    # ── Stat-Leiste unten (Weiß → kräftiges Oliv, bündig bei y=856..970) ──
+    stat_y, stat_h = 856, 114
     bar = Image.new("RGBA", (CARD_W - 36, stat_h), (0, 0, 0, 0))
     bd = ImageDraw.Draw(bar)
     for x in range(bar.width):
@@ -279,7 +272,7 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
     d.line([(18, stat_y), (CARD_W - 18, stat_y)], fill=(*WHITE, 235), width=2)
 
     # 1) HP-Emblem (Blutkörperchen, 2x-AA)
-    hcx, hcy, hr = 78, stat_y + 44, 40
+    hcx, hcy, hr = 78, stat_y + 57, 40
     img = draw_aa_circle_ring(img, hcx, hcy, hr + 3, fill=(*CRIMSON, 255), outline=(*WHITE, 245), width=3)
     hp_im = load_circle_icon(PATHS["icons_art"] / "HP.png", hr * 2 - 8)
     img.paste(hp_im, (hcx - hr + 4, hcy - hr + 4), hp_im)
@@ -288,7 +281,7 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
     d.text((hcx, hcy - 1), str(g["hp"]), font=resolve_serif_font("bold", 40), fill=(255, 255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(65, 0, 8, 235))
 
     # 2) Basis-Ressourcenkreis (Fraktionsfarbe, 2x-AA)
-    rcx, rcy, rr = 176, stat_y + 44, 40
+    rcx, rcy, rr = 176, stat_y + 57, 40
     img = draw_aa_circle_ring(img, rcx, rcy, rr + 4, fill=(*fcol, 255), outline=(*WHITE, 245), width=3)
     res_im = load_circle_icon(PATHS["icons_art"] / g["res_icon"], rr * 2 - 10)
     img.paste(res_im, (rcx - rr + 5, rcy - rr + 5), res_im)
@@ -297,16 +290,25 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
     d.text((rcx, rcy - 1), str(g["res_per_round"]), font=resolve_serif_font("bold", 42), fill=(255, 255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0, 220))
 
     # 3) Evolutions-Ressourcenkreis (einheitliches EK-Medaillon, 1 Ring, 2x-AA)
-    ecx, ecy, er = 278, stat_y + 44, 40
+    ecx, ecy, er = 278, stat_y + 57, 40
     img = draw_evo_emblem(img, ecx, ecy, er + 4, ring_w=6, white_w=3)
     img = draw_aa_circle_ring(img, ecx, ecy, 24, fill=(0, 0, 0, 155))
     d = ImageDraw.Draw(img)
     evo_tot = g["res_per_round"] + g["evo_res_bonus"]
     d.text((ecx, ecy - 1), str(evo_tot), font=resolve_serif_font("bold", 42), fill=(255, 255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 40, 80, 230))
 
-    # 4) Cyan-Evolutionstext rechts
-    d.text((342, stat_y + 29), f"Sofort +{g['evo_burst']} {g['res_type']}", font=resolve_serif_font("bold", 32), fill=(198, 242, 255, 255), anchor="lm", stroke_width=2, stroke_fill=(14, 58, 86, 235))
-    d.text((342, stat_y + 62), "5 EK (1 bleibt, 4 zurück) · Zug endet", font=resolve_font("bold", 17), fill=(255, 255, 255, 255), anchor="lm")
+    # 4) Entwicklungserklärung rechts unten
+    first_name = g["name"].split()[0]
+    d.text((336, stat_y + 10), "Entwicklung:", font=resolve_serif_font("bold", 19), fill=(198, 242, 255, 255), stroke_width=1, stroke_fill=(14, 58, 86, 235))
+    evo_desc = (
+        f"Kosten: 5 EK. Erhalte sofort {g['evo_burst']} {g['res_type']} — "
+        f"dein Zug endet und {first_name} entwickelt sich."
+    )
+    edf, edlines, edlh = fit_text(d, evo_desc, resolve_font, "regular", 16, 13, CARD_W - 336 - 28, 76, line_mult=1.18)
+    edy = stat_y + 34
+    for ln in edlines:
+        d.text((336, edy), ln, font=edf, fill=(255, 255, 255, 255))
+        edy += edlh
 
     # Weiße Fußzeile
     img = composite_rounded_rect(img, (18, 970, CARD_W - 18, CARD_H - 18), radius=0, fill=(255, 255, 255, 248))

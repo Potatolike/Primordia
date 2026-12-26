@@ -711,7 +711,9 @@
     const ownT = findCard(p.board, tid) || p.board[0] || null;
     const oppT = findCard(opp.board, tid) || opp.board[0] || null;
     switch (code) {
-      case "PRM-C001": gainRes(p, 2); break;
+      case "PRM-C001":
+      case "PRM-C015":
+        gainRes(p, 2); break;
       case "PRM-C002":
       case "PRM-C013":
       case "PRM-C025":
@@ -731,7 +733,6 @@
       case "PRM-C023":
         gainRes(p, 3); break;
       case "PRM-C006":
-      case "PRM-C015":
         healG(p, 2); break;
       case "PRM-C007":
       case "PRM-C014":
@@ -800,21 +801,25 @@
     addLog(st, `${p.name} aktiviert ${c.name} (${CHAR_MAP[c.code].abilityName}) — erschöpft.`);
   }
 
-  function resolveOppTargets(opp, tids, fallbackSortFn) {
+  function resolveTargets(board, tids, fallbackSortFn) {
     if (Array.isArray(tids) && tids.length > 0) {
       const seen = new Set();
       const chosen = [];
       for (const id of tids) {
         if (seen.has(id)) continue;
-        const found = findCard(opp.board, id);
+        const found = findCard(board, id);
         if (found) { seen.add(id); chosen.push(found); }
         if (chosen.length >= 2) break;
       }
       if (chosen.length > 0) return chosen;
     }
-    const list = opp.board.slice();
+    const list = board.slice();
     if (fallbackSortFn) list.sort(fallbackSortFn);
     return list.slice(0, 2);
+  }
+
+  function resolveOppTargets(opp, tids, fallbackSortFn) {
+    return resolveTargets(opp.board, tids, fallbackSortFn);
   }
 
   function doAbility(st, p, opp, c, cost, tid, tid2 = null, tids = null) {
@@ -847,15 +852,22 @@
       case "PRM-C005":
         spendAct(st, p, c, cost);
         if (oppT) {
-          if (oppT.spores >= 1) addMarker(st, p, opp, oppT, "spores", 1);
-          else dmgChar(st, p, opp, oppT, 2, false, false, false, null, c.name);
+          const hadSpores = oppT.spores >= 1;
+          if (hadSpores && oppT.spores >= 2) {
+            addMarker(st, p, opp, oppT, "spores", 1);
+            if (opp.board.includes(oppT)) dmgChar(st, p, opp, oppT, 2, false, false, false, null, c.name);
+          } else if (hadSpores) {
+            dmgChar(st, p, opp, oppT, 2, false, false, false, { marker: "spores", count: 1, ignoreSym: false }, c.name);
+          } else {
+            addMarker(st, p, opp, oppT, "spores", 1);
+          }
         } else {
-          dmgGuardian(st, p, opp, 2, false, false, true);
+          dmgGuardian(st, p, opp, 1, false, false, true);
         }
         break;
       case "PRM-C006":
         spendAct(st, p, c, cost);
-        healG(p, 2);
+        healG(p, 3);
         if (oppT) addMarker(st, p, opp, oppT, "spores", 1);
         break;
       case "PRM-C007":
@@ -873,7 +885,7 @@
               addLog(st, `Immunsuppression entfernt ${t.symbiose} Symbiose von ${t.name}!`);
               t.symbiose = 0;
             }
-            dmgChar(st, p, opp, t, 1, false, false, false, { marker: "spores", count: 2, ignoreSym: false }, c.name);
+            dmgChar(st, p, opp, t, 1, false, false, false, { marker: "spores", count: 1, ignoreSym: false }, c.name);
           }
         } else {
           dmgGuardian(st, p, opp, 2, false, false, true);
@@ -896,12 +908,15 @@
         if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "spores", 1);
         drawCards(st, p, 1);
         break;
-      case "PRM-C011":
+      case "PRM-C011": {
         spendAct(st, p, c, cost);
-        if (ownT) ownT.symbiose += 1;
-        if (oppT2) dmgChar(st, p, opp, oppT2, 1, false, false, false, null, c.name);
-        else dmgGuardian(st, p, opp, 1, false, false, true);
+        const targets = resolveTargets(p.board, tids, (a, b) => (a.hp < a.maxHp ? 0 : 1) - (b.hp < b.maxHp ? 0 : 1) || a.symbiose - b.symbiose);
+        for (const t of targets) {
+          t.symbiose += 1;
+          healC(p, t, 1);
+        }
         break;
+      }
       case "PRM-C013":
         spendAct(st, p, c, cost);
         if (ownT) { cleanseC(p, ownT); ownT.symbiose += 1; }
@@ -957,9 +972,9 @@
       case "PRM-C021":
         spendAct(st, p, c, cost);
         if (oppT) {
-          dmgChar(st, p, opp, oppT, 2, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
+          dmgChar(st, p, opp, oppT, 1, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
         } else {
-          dmgGuardian(st, p, opp, 2, false, false, true);
+          dmgGuardian(st, p, opp, 1, false, false, true);
         }
         break;
       case "PRM-C023":
@@ -984,7 +999,7 @@
               addLog(st, `Antibiose entfernt ${t.symbiose} Symbiose von ${t.name}!`);
               t.symbiose = 0;
             }
-            dmgChar(st, p, opp, t, 2, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
+            dmgChar(st, p, opp, t, 1, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
           }
         } else {
           dmgGuardian(st, p, opp, 2, false, false, true);
@@ -1228,11 +1243,10 @@
 
     if (kind === "evolve_char") {
       const c = findCard(p.board, action.cardUid);
-      if (!c || c.evolved || c.tapped || c.summonedThisTurn || !checkEvoReady(st, pIdx, c)) {
+      if (!c || c.evolved || c.tapped || !checkEvoReady(st, pIdx, c)) {
         return {
           ok: false,
           error: c?.evolved ? "Charakter bereits entwickelt."
-            : c?.summonedThisTurn ? "Neu gerufene Charaktere können sich erst ab dem nächsten Zug entwickeln."
             : c?.tapped ? "Erschöpfte Charaktere können sich diesen Zug nicht entwickeln."
             : "Evolutionsbedingung noch nicht erfüllt.",
         };
@@ -1251,12 +1265,12 @@
       if (p.guardianEvolved || p.ek < META.evoGuardianCost) {
         return { ok: false, error: "Benötigt 5 EK (1× pro Spiel)." };
       }
-      p.ek = p.ek - META.evoGuardianCost + META.evoGuardianKeep;
-      p.ekUnderGuardian = 1;
+      p.ek = p.ek - META.evoGuardianCost + (META.evoGuardianKeep || 0);
+      p.ekUnderGuardian = META.evoGuardianKeep || 0;
       p.guardianEvolved = true;
       p.resPool += p.evoBurst;
       st.stats.guardianEvoTurns[pIdx] = st.turnNumber;
-      addLog(st, `${p.guardianName} ENTWICKELT! Burst +${p.evoBurst} ${p.resType}, 1 EK bleibt liegen. Zug endet.`);
+      addLog(st, `${p.guardianName} ENTWICKELT! (−5 EK, Burst +${p.evoBurst} ${p.resType}). Zug endet.`);
       endTurn(st, true);
       return { ok: true, error: null };
     }
@@ -1299,7 +1313,7 @@
         hand: isSelf ? p.hand.map(c => pubCard(c, { summonCost: summonCost(p, c) })) : [],
         board: p.board.map(c => pubCard(c, {
           effActCost: effectiveActCost(p, c),
-          evoReady: isSelf ? (!c.evolved && !c.tapped && !c.summonedThisTurn && checkEvoReady(st, p.idx, c)) : false,
+          evoReady: isSelf ? (!c.evolved && !c.tapped && checkEvoReady(st, p.idx, c)) : false,
         })),
         discardTop: p.discard.length > 0 ? p.discard[p.discard.length - 1].code : null,
       };
@@ -1411,10 +1425,10 @@
     }
 
     // 1b. Ramp-Abwurf, wenn wir dadurch sofort eine starke Karte (4+ Kosten / Rare) rufen können
-    const rampCards = p.hand.filter(c => c.code === "PRM-C001" || c.code === "PRM-C009" || c.code === "PRM-C019" || c.code === "PRM-C023");
+    const rampCards = p.hand.filter(c => c.code === "PRM-C001" || c.code === "PRM-C009" || c.code === "PRM-C015" || c.code === "PRM-C019" || c.code === "PRM-C023");
     if (rampCards.length > 0 && p.board.length < META.boardLimit) {
       for (const rc of rampCards) {
-        const gain = rc.code === "PRM-C001" ? 2 : 3;
+        const gain = (rc.code === "PRM-C001" || rc.code === "PRM-C015") ? 2 : 3;
         const big = p.hand.find(x => x !== rc && (x.rarity === "Rare" || x.cost >= 4) &&
           summonCost(p, x) > p.resPool && summonCost(p, x) <= p.resPool + gain);
         if (big) return { type: "discard", cardUid: rc.uid };
@@ -1422,7 +1436,7 @@
     }
 
     // 2. Sofort-Sieg per Evolution
-    const evoReadyList = p.board.filter(c => !c.evolved && !c.tapped && !c.summonedThisTurn && checkEvoReady(st, aiIdx, c));
+    const evoReadyList = p.board.filter(c => !c.evolved && !c.tapped && checkEvoReady(st, aiIdx, c));
     const winningEvo = evoReadyList.find(c => p.ek + (c.rarity === "Rare" ? META.rareEvoEk : 1) >= META.evoToWin);
     if (winningEvo) return { type: "evolve_char", cardUid: winningEvo.uid };
 
@@ -1440,7 +1454,7 @@
       for (const c of sortedBoard) {
         if (c.isPassive || c.tapped) continue;
         // Nur passive Engine-/Utility-Karten für Evolution aufheben — Kämpfer agieren!
-        if (!c.evolved && !c.summonedThisTurn && checkEvoReady(st, aiIdx, c) && AI_PASSIVE_EVO_FIRST.has(c.code)) {
+        if (!c.evolved && checkEvoReady(st, aiIdx, c) && AI_PASSIVE_EVO_FIRST.has(c.code)) {
           continue;
         }
         const cost = effectiveActCost(p, c);
@@ -1459,7 +1473,10 @@
             : (c.code === "PRM-C019" || c.code === "PRM-C029")
               ? (p.board.find(x => x.hp < x.maxHp) || p.board[0])
               : p.board[0];
-          if (c.code === "PRM-C011" || c.code === "PRM-C020") {
+          if (c.code === "PRM-C011") {
+            return { type: "activate", cardUid: c.uid };
+          }
+          if (c.code === "PRM-C020") {
             const oppT2 = pickBestOppTarget(opp, "damage");
             return { type: "activate", cardUid: c.uid, targetUid: ownT?.uid || null, targetUid2: oppT2?.uid || null };
           }
@@ -1529,7 +1546,7 @@
       }
     }
 
-    // 6. Hüter entwickeln am Zugende (5 EK -> 1 bleibt, Zug endet sofort)
+    // 6. Hüter entwickeln am Zugende (Kosten: 5 EK, Zug endet sofort)
     if (st.opts.allowGuardianEvo[aiIdx] && !p.guardianEvolved && p.ek >= META.evoGuardianCost &&
         p.ek <= META.evoToWin - 2 && opp.ek <= META.evoToWin - 2 && opp.guardianHp > 3) {
       return { type: "evolve_guardian" };

@@ -108,7 +108,7 @@ def main() -> None:
         ("Ökonomie", "Ressourcen & Takt", "Persistenter Pool (kein Verfall!). 1 Takt = 1 MP = 2 WP = 3 ATP"),
         ("Deckbau", "Konstruiert & Splash", f"24 Charaktere (max. 3×, bis 6 Splash) + 1 Hüter + 30 Ress. + 10 EK-Vorrat"),
         ("Deck leer", "Erschöpfung", f"Ablage neu mischen & -{GAME_META['deck_reshuffle_penalty']} HP (Erschöpfung). Ganz leer: -{GAME_META['deck_empty_penalty']} HP/Karte"),
-        ("Entwicklung", "Hüter entwickeln", "1×/Spiel: 5 EK ausgeben (1 bleibt, 4 zurück). Burst + 2× Einkommen. Zug endet sofort."),
+        ("Entwicklung", "Hüter entwickeln", "1×/Spiel: 5 EK ausgeben. Burst +6 & +7/Zug. Zug endet sofort."),
     ]:
         ws4.append([cat, k, v]); style_row(ws4, ri, 3, FILL_GRAY); ri += 1
     set_w(ws4, [14, 26, 90])

@@ -52,7 +52,7 @@ def make_front() -> Image.Image:
     for num, head, col, bh, body in [
         ("1", "START DES ZUGES", (102, 58, 138), 118, "Infektion tickt (1 Sch./Marker, dann −1). Passive Effekte. 1 Karte ziehen (P1 überspringt Zug 1)."),
         ("2", "RESSOURCEN & COMEBACK", GOLD, 118, "Beide starten bei 0. Gemäß Hüter (+3; ent. +7, kein Verfall)."),
-        ("3", "AKTIONSPHASE", OLIVE, 140, "Rufen (5, 5/5 ersetzen) · Fähigk. (erschöpft!) · Evo (ab nächstem Zug, erschöpft) · Hüter · Reaktiv-Schild."),
+        ("3", "AKTIONSPHASE", OLIVE, 140, "Rufen (5, 5/5 ersetzen) · Fähigk. (erschöpft!) · Evo (erschöpft, bleibt!) · Hüter · Reaktiv-Schild."),
         ("4", "ZUGENDE", CYAN, 118, "Handlimit 7. Eigene erschöpfte (90°) Charaktere wieder aufrichten. Deck leer = −2 HP."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + bh], radius=14, fill=WHITE, outline=col, width=2)
@@ -101,7 +101,7 @@ def make_back() -> Image.Image:
     y += 8
     d.rounded_rectangle([x, y, x + w, y + 66], radius=12, fill=OLIVE_DARK, outline=CYAN, width=2)
     d.text((FINAL_W // 2, y + 20), "HÜTER ENTWICKELN (1× PRO SPIEL)", font=resolve_serif_font("bold", 19), fill=GOLD, anchor="mm")
-    d.text((FINAL_W // 2, y + 46), "5 EK: 1 bleibt liegen, 4 zurück · Burst +6 & +7/Zug · Zug endet", font=resolve_font("regular", 16), fill=WHITE, anchor="mm")
+    d.text((FINAL_W // 2, y + 46), "Kosten: 5 EK · Burst +6 & +7/Zug · Zug endet", font=resolve_font("regular", 16), fill=WHITE, anchor="mm")
     y += 78
 
     d.text((x, y), "HÜTER-ÜBERSICHT", font=resolve_serif_font("bold", 20), fill=OLIVE_DARK); y += 26

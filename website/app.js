@@ -867,9 +867,9 @@
       badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
     } else if (!isOpp) {
       if (pl.ek >= DATA.meta.evoGuardianCost && isMyTurn) {
-        badges.push(`<button type="button" class="btn btn-sm btn-evo-pulse" id="btn-g-evo-strip" title="1 EK bleibt liegen, 4 zurück, sofort +6 ${pl.resType} & +7/Zug — Zug endet">🧬 HÜTER ENTWICKELN (5 EK → +6 ${pl.resType})</button>`);
+        badges.push(`<button type="button" class="btn btn-sm btn-evo-pulse" id="btn-g-evo-strip" title="Kosten: 5 EK, sofort +6 ${pl.resType} und +7/Zug — Zug endet">🧬 HÜTER ENTWICKELN (5 EK → +6 ${pl.resType})</button>`);
       } else {
-        badges.push(`<span class="stat-badge stat-evo-prog" title="Ab 5 EK kannst du deinen Hüter entwickeln (1 EK bleibt liegen, sofort +6 ${pl.resType})">🧬 Hüter-Evo: ${pl.ek}/${DATA.meta.evoGuardianCost} EK</span>`);
+        badges.push(`<span class="stat-badge stat-evo-prog" title="Kosten: 5 EK, sofort +6 ${pl.resType} und +7/Zug — Zug endet">🧬 Hüter-Evo: ${pl.ek}/${DATA.meta.evoGuardianCost} EK</span>`);
       }
     }
     if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf" title="1 Sch./Zug, dann −1">▲ ${pl.guardianInfektion} Inf.</span>`);
@@ -895,7 +895,7 @@
     const evoStripBtn = container.querySelector("#btn-g-evo-strip");
     if (evoStripBtn) {
       evoStripBtn.addEventListener("click", () => {
-        if (confirm("Hüter entwickeln? 1 EK bleibt liegen, 4 zurück, sofort +6 " + pl.resType + " und Zug endet.")) {
+        if (confirm("Hüter entwickeln? Kosten: 5 EK, sofort +6 " + pl.resType + " und Zug endet.")) {
           sendAction({ type: "evolve_guardian" });
         }
       });
@@ -943,7 +943,6 @@
       if (c.infektion > 0) marks.push(`<span class="mk mk-in" title="Infektion (tickt 1 Sch./Zug, dann −1)">▲ ${c.infektion} In</span>`);
       if (c.tapped) marks.push(`<span class="mk mk-pa" title="Erschöpft (90° gedreht): negativer Effekt — richtet sich am eigenen Zugende auf oder per Reinigen entfernen">↻ Erschöpft</span>`);
       if (c.evolved) marks.push(`<span class="mk mk-ev" title="Entwickelt (EK liegt sichtbar darunter)">🧬 Entw.</span>`);
-      if (c.summonedThisTurn && !c.evolved) marks.push(`<span class="mk mk-new" title="Frisch gerufen: Evolution erst ab deinem nächsten Zug (Fähigkeit ist sofort nutzbar)">🌱 Neu</span>`);
       const side = isOpp ? "opp" : "self";
       let btns = "";
       if (!isOpp && isMyTurn && !pt) {
@@ -1012,11 +1011,21 @@
       if (!c) return;
       const oppBoard = state.view.players[1 - state.view.viewerIdx].board;
       const ownCodes = new Set(["PRM-C002", "PRM-C013", "PRM-C019", "PRM-C029"]);
+      const twoOwnCodes = new Set(["PRM-C011"]);
       const twoOppCodes = new Set(["PRM-C004", "PRM-C022", "PRM-C024"]);
-      const ownAndOppCodes = new Set(["PRM-C011", "PRM-C020"]);
+      const ownAndOppCodes = new Set(["PRM-C020"]);
       const noTargetCodes = new Set(["PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C023", "PRM-C025", "PRM-C030"]);
       if (noTargetCodes.has(c.code)) {
         sendAction({ type: "activate", cardUid: c.uid });
+      } else if (twoOwnCodes.has(c.code)) {
+        if (pl.board.length >= 3) {
+          beginTarget(`${c.name}: 1. eigenen Charakter wählen`, true, false, tid1 => {
+            beginTarget(`${c.name}: 2. eigenen Charakter wählen`, true, false, tid2 => ({ type: "activate", cardUid: c.uid, targetUids: [tid1, tid2] }), [tid1]);
+            return null;
+          });
+        } else {
+          sendAction({ type: "activate", cardUid: c.uid });
+        }
       } else if (twoOppCodes.has(c.code)) {
         if (oppBoard.length >= 3) {
           beginTarget(`${c.name}: 1. Gegner wählen`, false, true, tid1 => {
@@ -1085,7 +1094,7 @@
     }));
     bind("act-guard-aoe", () => sendAction({ type: "guardian_ability", mode: "aoe" }));
     bind("act-guard-inf", () => beginTarget("Biofilm: Gegner für 1 Infektion", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
-    bind("act-evo-g", () => { if (confirm("Hüter entwickeln? 1 EK bleibt liegen, 4 zurück, sofort +6 " + self.resType + " und Zug endet.")) sendAction({ type: "evolve_guardian" }); });
+    bind("act-evo-g", () => { if (confirm("Hüter entwickeln? Kosten: 5 EK, sofort +6 " + self.resType + " und Zug endet.")) sendAction({ type: "evolve_guardian" }); });
     bind("act-end", () => sendAction({ type: "end_turn" }));
   }
 

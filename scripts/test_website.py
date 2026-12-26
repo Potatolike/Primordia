@@ -247,18 +247,18 @@ st.players[1].board = [tEnemyA, tEnemyB];
 st.players[1].hand = [];
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tl1" }).ok, true);
 assert.strictEqual(tEnemyA.hp, 2, "Tolypocladium muss bei 0 Symbiose 1 Schaden an Gegner A verursachen");
-assert.strictEqual(tEnemyA.spores, 2, "Tolypocladium muss bei 0 Symbiose 2 Sporen an Gegner A anlegen");
+assert.strictEqual(tEnemyA.spores, 1, "Tolypocladium muss bei 0 Symbiose 1 Spore an Gegner A anlegen");
 assert.strictEqual(tEnemyB.hp, 2, "Tolypocladium muss bei 0 Symbiose 1 Schaden an Gegner B verursachen");
-assert.strictEqual(tEnemyB.spores, 2, "Tolypocladium muss bei 0 Symbiose 2 Sporen an Gegner B anlegen");
+assert.strictEqual(tEnemyB.spores, 1, "Tolypocladium muss bei 0 Symbiose 1 Spore an Gegner B anlegen");
 
-// 7b. Gegen 2 Symbiose: erst alle Symbiose weg, dann 1 Schaden + 2 Sporen
+// 7b. Gegen 2 Symbiose: erst alle Symbiose weg, dann 1 Schaden + 1 Spore
 toly.tapped = false;
-const tEnemySym = { uid: "ts1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 2, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const tEnemySym = { uid: "ts1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 2, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
 st.players[1].board = [tEnemySym];
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tl1" }).ok, true);
 assert.strictEqual(tEnemySym.symbiose, 0, "Tolypocladium muss erst alle Symbiose entfernen");
-assert.strictEqual(tEnemySym.hp, 2, "Tolypocladium muss danach 1 Schaden machen");
-assert.strictEqual(tEnemySym.spores, 2, "Tolypocladium muss danach 2 Sporen anlegen");
+assert.strictEqual(tEnemySym.hp, 3, "Tolypocladium muss danach 1 Schaden machen");
+assert.strictEqual(tEnemySym.spores, 1, "Tolypocladium muss danach 1 Spore anlegen");
 
 // 7c. Leeres gegnerisches Feld: 2 Direktschaden an Hüter
 toly.tapped = false;
@@ -283,7 +283,7 @@ assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "td1", targe
 assert.strictEqual(tDiscTarget1.symbiose, 0, "Abwurf muss alle Symbiose entfernen");
 assert.strictEqual(tDiscTarget1.spores, 1, "Abwurf muss nach Symbiose-Entfernung 1 Sporen anlegen");
 
-// 8. Keine Evolution im Beschwörungszug (Fähigkeit bleibt sofort nutzbar!)
+// 8. Sofort-Evolution im Beschwörungszug erlaubt + Hüter-Evo kostet exakt 5 EK!
 const bhAlly = { uid: "bh1", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 const mkHand = { uid: "mk2", code: "PRM-C003", name: "Mutterkorn", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 const evoEnemy = { uid: "ee1", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
@@ -294,34 +294,28 @@ st.players[1].board = [evoEnemy];
 st.players[1].hand = [];
 st.activePlayer = 0;
 assert.strictEqual(E.applyAction(st, 0, { type: "play", cardUid: "mk2" }).ok, true);
-assert.strictEqual(mkHand.summonedThisTurn, true, "Frisch beschworener Charakter muss summonedThisTurn=true haben");
-const pubSelf = E.serializeForPlayer(st, 0).players[0];
-const pubMk = pubSelf.board.find(c => c.uid === "mk2");
-assert.strictEqual(pubMk.evoReady, false, "evoReady muss im Beschwörungszug false sein");
-assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "mk2" }).ok, false, "Evolution im Beschwörungszug muss verboten sein");
-assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "mk2", targetUid: "ee1" }).ok, true, "Fähigkeit muss im Beschwörungszug weiterhin sofort nutzbar sein");
-assert.strictEqual(E.applyAction(st, 0, { type: "end_turn" }).ok, true);
-assert.strictEqual(mkHand.summonedThisTurn, false, "summonedThisTurn muss am eigenen Zugende zurückgesetzt werden");
-assert.strictEqual(mkHand.tapped, false, "tapped muss am eigenen Zugende zurückgesetzt werden");
-assert.strictEqual(E.applyAction(st, 1, { type: "end_turn" }).ok, true);
-const pubNext = E.serializeForPlayer(st, 0).players[0];
-const pubMkNext = pubNext.board.find(c => c.uid === "mk2");
-assert.strictEqual(pubMkNext.evoReady, true, "Ab dem nächsten Zug muss evoReady true sein");
-assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "mk2" }).ok, true, "Evolution ab dem nächsten Zug muss funktionieren");
+assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "mk2").evoReady, true, "evoReady muss sofort im Beschwörungszug true sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "mk2" }).ok, true, "Mutterkorn muss sich sofort im Beschwörungszug entwickeln können");
+assert.strictEqual(mkHand.tapped, true, "Entwicklung erschöpft Mutterkorn");
 
-// 8b. Schlafmohn (PRM-C014, Bedingung: 3+ Charaktere) darf im Beschwörungszug ebenfalls NICHT entwickeln!
+// 8b. Schlafmohn (PRM-C014, Bedingung: 3+ Charaktere) darf sich ebenfalls sofort entwickeln!
 const schlaf = { uid: "sm1", code: "PRM-C014", name: "Schlafmohn", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 5, hp: 5, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 st.players[0].hand = [schlaf];
 st.players[0].resPool = 10;
 assert.strictEqual(E.applyAction(st, 0, { type: "play", cardUid: "sm1" }).ok, true);
 assert.strictEqual(st.players[0].board.length, 3, "Bedingung 3+ Charaktere ist erfüllt");
-assert.strictEqual(schlaf.summonedThisTurn, true, "Schlafmohn muss summonedThisTurn=true haben");
-assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, false, "Schlafmohn evoReady muss im Beschwörungszug false sein");
-assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, false, "Schlafmohn darf im Beschwörungszug nicht entwickeln");
-assert.strictEqual(E.applyAction(st, 0, { type: "end_turn" }).ok, true);
-assert.strictEqual(E.applyAction(st, 1, { type: "end_turn" }).ok, true);
-assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, true, "Schlafmohn evoReady muss ab nächstem Zug true sein");
-assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, true, "Schlafmohn darf ab nächstem Zug entwickeln");
+assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, true, "Schlafmohn evoReady muss sofort true sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, true, "Schlafmohn darf sich sofort entwickeln");
+
+// 8c. Hüter-Evolution kostet genau 5 EK (0 bleiben liegen)
+const gEvoSt = E.newGame(p0.guardianCode, p0.deck, p1.guardianCode, p1.deck, "G1", "G2", 99);
+E.applyAction(gEvoSt, 0, { type: "mulligan", replace: [] });
+E.applyAction(gEvoSt, 1, { type: "mulligan", replace: [] });
+gEvoSt.players[0].ek = 5;
+assert.strictEqual(E.applyAction(gEvoSt, 0, { type: "evolve_guardian" }).ok, true);
+assert.strictEqual(gEvoSt.players[0].ek, 0, "Hüter-Evolution muss exakt 5 EK kosten");
+assert.strictEqual(gEvoSt.players[0].ekUnderGuardian, 0, "0 EK bleiben unter dem Hüter liegen");
+assert.strictEqual(gEvoSt.players[0].guardianEvolved, true);
 
 // 9. Ramp-Skala (Tee +2, Lactobacillus +2) & Weide-Reinigung (+1 Symbiose, kein WP!)
 const tee = { uid: "te1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
@@ -370,21 +364,47 @@ assert.strictEqual(hurtAlly.infektion, 0, "Schimmel entfernt Infektion");
 assert.strictEqual(hurtAlly.tapped, false, "Schimmel entfernt Erschöpft");
 assert.strictEqual(hurtAlly.hp, 3, "Schimmel heilt 1 HP");
 
-// 12. Neues Lovastatin (Aspergillus terreus PRM-C005): Spore -> +1 Spore, sonst 2 Schaden
+// 12. Neues Lovastatin (Aspergillus terreus PRM-C005): immer +1 Spore; lagen schon Sporen darauf -> zusätzlich 2 Schaden
 const asp = { uid: "as1", code: "PRM-C005", name: "Aspergillus terreus", faction: "Pilze", rarity: "Uncommon", cost: 4, maxHp: 3, hp: 3, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 const eNoSp = { uid: "ns1", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 const eWithSp = { uid: "ws1", code: "PRM-C025", name: "Lactobacillus rhamnosus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 1, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 st.players[0].board = [asp];
-st.players[0].resPool = 5;
+st.players[0].resPool = 10;
 st.players[1].board = [eNoSp, eWithSp];
 st.players[1].hand = [];
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "as1", targetUid: "ns1" }).ok, true);
-assert.strictEqual(eNoSp.hp, 2, "Lovastatin macht 2 Schaden ohne Spore");
-assert.strictEqual(eNoSp.spores, 0);
+assert.strictEqual(eNoSp.hp, 4, "Lovastatin macht keinen Schaden ohne vorherige Sporen");
+assert.strictEqual(eNoSp.spores, 1, "Lovastatin legt immer 1 Spore");
 asp.tapped = false;
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "as1", targetUid: "ws1" }).ok, true);
-assert.strictEqual(eWithSp.hp, 4, "Lovastatin macht keinen Schaden bei vorhandener Spore");
-assert.strictEqual(eWithSp.spores, 2, "Lovastatin legt 1 Spore auf Gegner mit Spore");
+assert.strictEqual(eWithSp.hp, 2, "Lovastatin macht zusätzlich 2 Schaden, wenn schon Sporen lagen");
+assert.strictEqual(eWithSp.spores, 2, "Lovastatin legt auch dann +1 Spore");
+
+// 12b. Shiitake (1 Spore + 3 HP), Staphylococcus aureus (1 Schaden + 1 Infektion), Streptomyces griseus (2 ATP, je 1 Schaden + 1 Infektion)
+const shi = { uid: "sh1", code: "PRM-C006", name: "Shiitake", faction: "Pilze", rarity: "Uncommon", cost: 4, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const stp = { uid: "st1", code: "PRM-C021", name: "Staphylococcus aureus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const str = { uid: "sg1", code: "PRM-C022", name: "Streptomyces griseus", faction: "Bakterien", rarity: "Uncommon", cost: 4, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const rbA = { uid: "rbA", code: "PRM-C019", name: "Tee A", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const rbB = { uid: "rbB", code: "PRM-C019", name: "Tee B", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 1, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [shi, stp, str];
+st.players[0].guardianHp = 10;
+st.players[0].guardianMaxHp = 19;
+st.players[0].resPool = 10;
+st.players[1].board = [rbA, rbB];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "sh1", targetUid: "rbA" }).ok, true);
+assert.strictEqual(st.players[0].guardianHp, 13, "Shiitake heilt 3 HP");
+assert.strictEqual(rbA.spores, 1, "Shiitake legt 1 Spore");
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "st1", targetUid: "rbA" }).ok, true);
+assert.strictEqual(rbA.hp, 3, "Staphylococcus macht 1 Schaden");
+assert.strictEqual(rbA.infektion, 1, "Staphylococcus legt 1 Infektion");
+const poolPreStr = st.players[0].resPool;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "sg1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, poolPreStr - 2, "Streptomyces kostet 2 ATP");
+assert.strictEqual(rbA.hp, 2, "Streptomyces macht 1 Schaden an rbA");
+assert.strictEqual(rbA.infektion, 2, "Streptomyces legt 1 Infektion an rbA");
+assert.strictEqual(rbB.symbiose, 0, "Streptomyces entfernt Symbiose von rbB");
+assert.strictEqual(rbB.hp, 3, "Streptomyces macht 1 Schaden an rbB");
+assert.strictEqual(rbB.infektion, 1, "Streptomyces legt 1 Infektion an rbB");
 
 // 13. Bärlappexplosion (PRM-C018) trifft ALLE 4 Gegner + Hüter (auch mit aktiver reactionQueue!)
 const brExp = { uid: "bx1", code: "PRM-C018", name: "Gemeiner Bärlapp", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 3, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
@@ -418,15 +438,35 @@ st.players[0].resPool = 10;
 st.players[1].board = [z1, z2, z3];
 st.players[1].hand = [];
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tp1", targetUids: ["z1", "z3"] }).ok, true);
-assert.strictEqual(z1.spores, 2);
+assert.strictEqual(z1.spores, 1);
 assert.strictEqual(z2.spores, 0, "Nicht gewähltes Ziel z2 muss unberührt bleiben");
-assert.strictEqual(z3.spores, 2);
+assert.strictEqual(z3.spores, 1);
 
-const hol = { uid: "hl1", code: "PRM-C011", name: "Holunder", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
-st.players[0].board = [hol];
-assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "hl1", targetUid: "hl1", targetUid2: "z2" }).ok, true);
-assert.strictEqual(hol.symbiose, 1, "Holunder legt 1 Symbiose auf eigenes Ziel");
-assert.strictEqual(z2.hp, 3, "Holunder trifft gewähltes Gegnerziel z2");
+const hol = { uid: "hl1", code: "PRM-C011", name: "Holunder", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const hl2 = { uid: "hl2", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const hl3 = { uid: "hl3", code: "PRM-C012", name: "Fingerhut", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 4, hp: 2, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [hol, hl2, hl3];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "hl1", targetUids: ["hl1", "hl3"] }).ok, true);
+assert.strictEqual(hol.symbiose, 1, "Holunder legt 1 Symbiose auf gewähltes eigenes Ziel hl1");
+assert.strictEqual(hol.hp, 4, "Holunder heilt hl1 um 1 HP");
+assert.strictEqual(hl2.symbiose, 0, "Nicht gewähltes eigenes Ziel hl2 bleibt unberührt");
+assert.strictEqual(hl3.symbiose, 1, "Holunder legt 1 Symbiose auf gewähltes eigenes Ziel hl3");
+assert.strictEqual(hl3.hp, 3, "Holunder heilt hl3 um 1 HP");
+
+// 14b. Chinarinde (+2 WP Abwurf, 1 WP Akt.), Mariendistel (1 WP Akt.), Tee & Fingerhut (4 HP)
+const chData = D.characters.find(c => c.code === "PRM-C015");
+const mdData = D.characters.find(c => c.code === "PRM-C020");
+const teData = D.characters.find(c => c.code === "PRM-C019");
+const fhData = D.characters.find(c => c.code === "PRM-C012");
+assert.strictEqual(chData.actCost, 1);
+assert.strictEqual(mdData.actCost, 1);
+assert.strictEqual(teData.hp, 4);
+assert.strictEqual(fhData.hp, 4);
+const chDisc = { uid: "chd1", code: "PRM-C015", name: "Chinarinde", faction: "Pflanzen", rarity: "Common", cost: 5, maxHp: 5, hp: 5, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].hand.push(chDisc);
+const preChPool = st.players[0].resPool;
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "chd1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, preChPool + 2, "Chinarinde-Abwurf muss +2 WP geben");
 
 // 15. Unlimitierte Hüterfähigkeit (Paulina 3 MP: 2× im selben Zug!)
 st.players[0].faction = "Pilze";
@@ -438,7 +478,7 @@ assert.strictEqual(st.players[0].resPool, 0);
 
 console.log("  OK Node-Engine-Smoke-Test (v8.2, Erschöpft, Lovastatin, Bärlapp-Queue 4 Ziele, 2-Ziel-Wahl, Hüter unlimitiert, Reaktionen)");
 """
-    res = subprocess.run([node, "-e", js], cwd=ROOT, capture_output=True, text=True)
+    res = subprocess.run([node, "-"], input=js, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if res.returncode != 0:
         raise AssertionError(f"Node-Smoke-Test fehlgeschlagen:\n{res.stderr or res.stdout}")
     print(res.stdout.strip())
