@@ -1,12 +1,12 @@
-# PRIMORDIA v6.0 — Das Evolutions-Kartenspiel
+# PRIMORDIA v7.1 — Das Evolutions-Kartenspiel
 
 **2 Spieler · 20–30 Minuten · Ab 12 Jahren · Grundset: 35 Karten (30 Charaktere + 3 Hüter + 1 3-Zonen-Ressourcenkarte + 1 Evolutionskarte)**
 
 Wissenschaftlich inspiriertes Strategie-Kartenspiel im **Dextrous-Botanik-Design** (Pergament `#F6F2E8`, Oliv `#596918`, Cyan `#218EC8`, Karmin `#C1020C`, Cambria + Noto Sans).  
 Die komplette Online-App läuft **zu 100 % in JavaScript direkt im Browser** — **kein Python-Server nötig**, **handyoptimiert** und sofort bereit für **GitHub Pages** (inkl. KI, Lokal Pass & Play und direkter **WebRTC-P2P-Verbindung**)!
 
-> **Status Balancing (v6.0, 900 Mono-Partien):** Pilze **50,7 %** · Pflanzen **51,7 %** · Bakterien **47,7 %** · Fair-Start **P1 51,2 % / P2 48,8 %** · Sieg: **35,6 % Evolution** / **64,4 % K.O.** · Ø **12,7 Züge** (**0,0 % Draws!**) · **Hüter-Evo A/B:** `53,3 / 60,6 / 56,1 %` · **30/30** Evolutionsbedingungen aktiv.  
-> **Neu in v6.0:** Eine **3-Zonen-Ressourcenkarte (`PRM-R001`)**, Fair-Start (`P1 = 1 Takt / P2 = 2 Takte`), **Direktangriff bei leerem Gegnerfeld** (Verdrängung max. **1 HP/Zug**), **Marker-Diät** (verdeckte **Schildkarte** + **90° Tappen** + 0 Temp-HP + 0 Gedächtnis-Evos), **Bleib-auf-Feld-Evolution** (`1×`/Charakter, EK sichtbar darunter) + **5/5-Ersetzen**, **Splash-Anti-Ramp**.  
+> **Status Balancing (v7.1 — 900 Mono-Partien, einheitliche JS-Engine):** Pilze **51,3 %** · Pflanzen **48,8 %** · Bakterien **49,8 %** · **Alle Matchups `48,0–52,0 %`!!** · **Sieg: `57,8 % Evo / 42,2 % K.O.`** · Ø **14,9 Züge** (**0,0 % Remis!**) · **Hüter-Evo A/B: `71,1 / 61,1 / 67,8 %`** · **30/30** Evos aktiv · Splash **40,4 %**.  
+> **Neu in v7.1:** Granulare **3-Ressourcen/Zug-Skala** (`+3 → +7`, Burst `+6`, Kosten `3–7`, Aktiv `0–3`, Basisaktion `3`, Splash **`+3`**), flache Comeback-Regel **„Unter Druck“** (**`HP ≤ 8` oder `Gegner 6+ EK`** — ohne Rechnen!), verbesserte KI-Aktivierungs-Priorität, plus alle v7.0-Features (einheitliches **90°-Tappen**, **nur reaktive Schildkarten** mit Live-Reaktionsfenster, isoliertes Node `v24.19.0` im `.venv`, vereinheitlichtes **35-Karten-Design**).  
 > **Status Artworks:** **30/30** originale Haeckel×Ghibli-Illustrationen **KOMPLETT** (**10 Pilze + 10 Pflanzen + 10 Bakterien**, 0 Platzhalter!).
 
 ---

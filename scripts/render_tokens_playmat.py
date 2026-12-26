@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v6.0 — Spielmaterial-Generator (@ 300 dpi, Dextrous-Botanik-Stil):
+Primordia v7.1 — Spielmaterial-Generator (@ 300 dpi, Dextrous-Botanik-Stil):
   - druck/heimdruck/Primordia_Tokens_A4.png         (A4 Ausschneide-Marker: 16× Sporen, 16× Symbiose, 16× Infektion = 48 Marker)
   - druck/heimdruck/Primordia_Playmat_A3.png        (A3 1-Spieler-Spielmatte, 2× drucken für 2 Spieler)
   - druck/heimdruck/Primordia_Playtest_Sheet_A4.png (A4 Playtest-Protokollbogen für echte Tisch-Partien)
@@ -73,8 +73,8 @@ def make_tokens_a4() -> Image.Image:
 
     # Fußzeile mit Kurzlegende
     d.line([(96, H - 148), (W - 96, H - 148)], fill=OLIVE, width=3)
-    d.text((W // 2, H - 104), "Sporen: 3 = Entfernen + 4 Sch.  ·  Symbiose: blockt 1 Sch./Marker  ·  Infektion: 1 Sch./Zug (-1); ab 2: +1 Takt", font=resolve_font("bold", 24), fill=INK, anchor="mm")
-    d.text((W // 2, H - 58), "Marker-Diät v6.0: Tappen (90° drehen) = Lähmung  ·  Verdeckte Karte unterlegen = Schildkarte", font=resolve_font("regular", 23), fill=MUTED, anchor="mm")
+    d.text((W // 2, H - 104), "Sporen: 3 = Entfernen + 4 Sch.  ·  Symbiose: blockt 1 Sch./Marker  ·  Infektion: 1 Sch./Zug (-1); ab 2: +1 Res.", font=resolve_font("bold", 24), fill=INK, anchor="mm")
+    d.text((W // 2, H - 58), "v7.1: 90° Tappen = genutzt/entw./gelähmt  ·  Nur reaktiver Abwurf = Schildkarte", font=resolve_font("regular", 23), fill=MUTED, anchor="mm")
     return img
 
 
@@ -120,7 +120,7 @@ def make_playmat_a3() -> Image.Image:
 
     # Rechts: Ressourcendeck & Persistenter Pool
     slot(2920, by, 780, 1080, "RESSOURCENDECK", "30× Ressourcenkarte (3 Zonen)", outline=OLIVE, fill=(232, 236, 216), accent=OLIVE)
-    slot(3760, by, 1040, 1080, "RESSOURCEN-POOL", "KEIN VERFALL AM ZUGENDE!\nP1: 1 Takt / P2: 2 Takte Start", outline=GOLD, fill=(248, 244, 224), accent=OLIVE_DARK)
+    slot(3760, by, 1040, 1080, "RESSOURCEN-POOL", "KEIN VERFALL AM ZUGENDE!\nStart: P1 = 2 Res. / P2 = 4 Res.", outline=GOLD, fill=(248, 244, 224), accent=OLIVE_DARK)
 
     # ── EK-Fortschrittsleiste (1–10, mit Hervorhebung bei 5 = Hüter entwickeln!) ──
     ty, th = 2730, 300
@@ -142,9 +142,9 @@ def make_playmat_a3() -> Image.Image:
 
     # ── Kompakte Fuß-Referenz ──
     d.rounded_rectangle([160, 3090, W - 160, 3360], radius=22, fill=PARCHMENT_DARK, outline=LINE_LIGHT, width=3)
-    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evo unter Char.)   »   4. Ende (Verdrängung max. 1, Hand 7)", font=resolve_font("bold", 26), fill=INK, anchor="lm")
-    d.text((220, 3234), "BASISAKTION:   Pilze 1 MP = 1 Sporen   |   Pflanzen 2 WP = 1 Symbiose ODER 1 Sch. (leer = Hüter)   |   Bakterien 3 ATP = 1 Infektion", font=resolve_font("bold", 27), fill=OLIVE, anchor="lm")
-    d.text((220, 3304), "* P1 zieht in Zug 1 keine Karte  ·  Bleib-auf-Feld-Evo (1×/Char., EK darunter)  ·  90° drehen = gelähmt  ·  Verdeckt unterlegen = Schildkarte", font=resolve_font("regular", 24), fill=MUTED, anchor="lm")
+    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*, Unter Druck +1)   »   2. Ressourcen aufdecken   »   3. Aktionen (Rufen, Fähigk./Evo tappt!)   »   4. Ende (Enttappen, Hand 7)", font=resolve_font("bold", 24), fill=INK, anchor="lm")
+    d.text((220, 3234), "BASISAKTION (3 Res.):   Pilze 3 MP = 1 Sporen   |   Pflanzen 3 WP = 1 Symbiose ODER 1 Sch.   |   Bakterien 3 ATP = 1 Infektion", font=resolve_font("bold", 27), fill=OLIVE, anchor="lm")
+    d.text((220, 3304), "* P1 zieht in Zug 1 keine Karte  ·  90° Tappen = genutzt/entw./gelähmt  ·  Nur reaktiver Abwurf = Schildkarte  ·  Splash = +3 Res.", font=resolve_font("regular", 24), fill=MUTED, anchor="lm")
     return img
 
 
@@ -200,9 +200,9 @@ def make_playtest_sheet() -> Image.Image:
     draw_star(d, m + 42, y + 48, 18, fill=GOLD)
     d.text((m + 78, y + 48), "BEOBACHTUNGS-SCHWERPUNKTE AUS DEM SIMULATOR (900 SPIELE)", font=resolve_serif_font("bold", 30), fill=OLIVE_DARK, anchor="lm")
     notes = [
-        "1. Fair-Start (P1 = 1 Takt / P2 = 2 Takte): Fühlt sich der Startvorteil am Tisch ausgeglichen an?",
-        "2. Marker-Diät: Funktionieren Schildkarten (verdeckt unterlegen) & 90° Tappen flüssig ohne Verwirrung?",
-        "3. Bleib-auf-Feld-Evolution (1×/Char., EK sichtbar darunter) & 5/5-Ersetzen — leicht nachzuhalten?",
+        "1. Start (P1 = 2 Res. / P2 = 4 Res.) + Unter Druck (HP ≤ 8 / Gegner 6+ EK = +1): Fair & einfach?",
+        "2. Einheitliches Tappen (90° = genutzt/entw./gelähmt) — klappt Fähigk.-vs-Evo-Entscheidung?",
+        "3. Nur reaktive Schildkarten (Hand-Abwurf im Gegnerzug): Fühlt sich die Interaktion gut an?",
         "4. Notizen für nächste Balancing-Runde:",
     ]
     ny = y + 106

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v6.0 — Verpackungs-Generator (Dextrous-Botanik-Stil) -> druck/druckerei/verpackung/."""
+"""Primordia v7.1 — Verpackungs-Generator (Dextrous-Botanik-Stil) -> druck/druckerei/verpackung/."""
 from __future__ import annotations
 
 import sys

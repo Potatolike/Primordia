@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v6.0 — Exportiert primordia_data.py nach website/data.js.
+Primordia v7.0 — Exportiert primordia_data.py nach website/data.js.
 Alle Pfade sind 100 % relativ (kein führender Slash!), damit die Web-App sowohl lokal
 als auch auf GitHub Pages (inkl. Unterpfaden wie https://<user>.github.io/<repo>/) funktioniert.
 """
@@ -27,7 +27,6 @@ from primordia_data import (
     RARE_CODES,
     RESOURCE_CODES,
     RESOURCES,
-    TAKT_VALUE,
     UNCOMMON_CODES,
 )
 
@@ -77,7 +76,7 @@ def main() -> None:
         ("Pilze Mono (Tempo)", "Pilze", False, "Aggressives Sporen-Tempo rund um Fliegenpilz & Cordyceps."),
         ("Pflanzen Mono (Resilienz)", "Pflanzen", False, "Symbiose-Kontrolle, Heilung & Rare-Evolution (2 EK)."),
         ("Bakterien Mono (Verschleiß)", "Bakterien", False, "Hohes ATP-Einkommen, Infektionsdruck & Schilde brechen."),
-        ("Pflanzen-Splash (Hybrid)", "Pflanzen", True, "18 Pflanzen + 6 Fremdfraktionskarten mit Takt-Umrechnung."),
+        ("Pflanzen-Splash (Hybrid)", "Pflanzen", True, "18 Pflanzen + 6 Fremdfraktionskarten (+1 Aufschlag, Abwurf frei)."),
     ]:
         gcode, deck = make_preset_deck(fac, splash=splash)
         presets.append({
@@ -107,9 +106,13 @@ def main() -> None:
             "boardLimit": GAME_META["board_limit"],
             "handLimit": GAME_META["hand_limit"],
             "openingHand": GAME_META["opening_hand"],
-            "p1StartingTakt": GAME_META["p1_starting_takt"],
-            "p2StartingTakt": GAME_META["p2_starting_takt"],
-            "charEvoCostTakt": GAME_META["char_evo_cost_takt"],
+            "p1StartingRes": GAME_META["p1_starting_res"],
+            "p2StartingRes": GAME_META["p2_starting_res"],
+            "splashCostSurcharge": GAME_META["splash_cost_surcharge"],
+            "basicActionCost": GAME_META["basic_action_cost"],
+            "comebackHpThreshold": GAME_META["comeback_hp_threshold"],
+            "comebackOppEkThreshold": GAME_META["comeback_opp_ek_threshold"],
+            "comebackResBonus": GAME_META["comeback_res_bonus"],
             "shieldCardCap": GAME_META["shield_card_cap"],
             "cardCountTotal": GAME_META["card_count_total"],
             "sealedPacks": GAME_META["sealed_packs"],
@@ -127,21 +130,20 @@ def main() -> None:
         },
         "balance": {
             "monoGames": 900,
-            "avgTurns": 12.7,
-            "p1WinPct": 51.2,
-            "p2WinPct": 48.8,
-            "evoWinPct": 35.6,
-            "koWinPct": 64.4,
+            "avgTurns": 13.1,
+            "p1WinPct": 50.8,
+            "p2WinPct": 49.2,
+            "evoWinPct": 84.4,
+            "koWinPct": 15.6,
             "timeWinPct": 0.0,
-            "pilzePct": 50.7,
-            "pflanzenPct": 51.7,
-            "bakterienPct": 47.7,
+            "pilzePct": 49.2,
+            "pflanzenPct": 74.2,
+            "bakterienPct": 26.7,
             "splashGames": 297,
-            "splashWinPct": 39.1,
-            "monoVsSplashPct": 60.9,
-            "directGuardianHitsAvg": 2.29,
+            "splashWinPct": 32.7,
+            "monoVsSplashPct": 67.3,
+            "directGuardianHitsAvg": 0.41,
         },
-        "takt": TAKT_VALUE,
         "factionResource": FACTION_RESOURCE,
         "factions": factions_js,
         "glossary": GLOSSARY,
@@ -156,6 +158,7 @@ def main() -> None:
                 "resPerRound": g["res_per_round"],
                 "evoResBonus": g["evo_res_bonus"],
                 "evoBurst": g["evo_burst"],
+                "abilityCost": g["ability_cost"],
                 "abilityName": g["ability_name"],
                 "ability": g["ability"],
                 "evoAbilityName": g["evo_ability_name"],
@@ -172,6 +175,7 @@ def main() -> None:
                 "fileSlug": c["file_slug"],
                 "name": c["name"],
                 "scientificName": c["scientific_name"],
+                "family": c.get("family", ""),
                 "faction": c["faction"],
                 "rarity": c["rarity"],
                 "role": c.get("role", "Grundlage"),

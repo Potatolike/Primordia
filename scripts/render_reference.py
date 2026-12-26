@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v6.0 — Beidseitige Spieler-Referenzkarte (816×1112 px @ 300 dpi, Dextrous-Botanik-Stil)."""
+"""Primordia v7.1 — Beidseitige Spieler-Referenzkarte (816×1112 px @ 300 dpi, Dextrous-Botanik-Stil)."""
 from __future__ import annotations
 
 import sys
@@ -51,9 +51,9 @@ def make_front() -> Image.Image:
     x, w = SL + 22, SW - 44
     for num, head, col, bh, body in [
         ("1", "START DES ZUGES", (102, 58, 138), 118, "Infektion tickt (1 Sch./Marker, dann −1). Passive Effekte. 1 Karte ziehen (P1 überspringt Zug 1)."),
-        ("2", "RESSOURCEN AUFDECKEN", GOLD, 118, "Gemäß Hüter (1/2/3; ent. 2/4/6). Start: P1 1T / P2 2T. Kein Verfall!"),
-        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (5, 5/5 ersetzen) · Fähigk. · Hüter · Basis · Abwurf/Schild · Evo (bleibt! EK darunter) · Hüter entw. (5 EK)."),
-        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP (max. 1/Zug). Handlimit 7. Getappte (90°) aufrichten."),
+        ("2", "RESSOURCEN & COMEBACK", GOLD, 118, "Beide starten bei 0. Gemäß Hüter (+3; ent. +7, kein Verfall)."),
+        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (5, 5/5 ersetzen) · Fähigk. (tappt!) · Evo (tappt, bleibt!) · Hüter · Basis (3) · Reaktiv-Schild."),
+        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP (max. 1/Zug). Handlimit 7. Eigene Getappte (90°) aufrichten."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + bh], radius=14, fill=WHITE, outline=col, width=2)
         d.ellipse([x + 14, y + 14, x + 56, y + 56], fill=col)
@@ -65,11 +65,11 @@ def make_front() -> Image.Image:
         y += bh + 12
 
     y += 4
-    d.text((x, y), "TAKT-UMRECHNUNG & BASISAKTION", font=resolve_serif_font("bold", 22), fill=OLIVE_DARK); y += 28
-    d.text((x, y), "1 Takt  =  1 MP (Pilze)  =  2 WP (Pflanzen)  =  3 ATP (Bakterien)", font=resolve_font("bold", 18), fill=INK); y += 30
+    d.text((x, y), "EINHEITLICHE BASISAKTION (3 RESSOURCEN)", font=resolve_serif_font("bold", 21), fill=OLIVE_DARK); y += 28
+    d.text((x, y), "3er-Skala 3–7 · Aktiv 0–3 · Ökonomie bestimmt dein Hüter", font=resolve_font("bold", 17), fill=INK); y += 30
     for cost, col, desc in [
-        ("1 MP", FACTION_HEX["Pilze"], "1 Sporen-Marker auf gegnerischen Charakter."),
-        ("2 WP", FACTION_HEX["Pflanzen"], "1 Symbiose (eigen) ODER 1 Sch. (leer = Hüter)."),
+        ("3 MP", FACTION_HEX["Pilze"], "1 Sporen-Marker auf gegnerischen Charakter."),
+        ("3 WP", FACTION_HEX["Pflanzen"], "1 Symbiose (eigen) ODER 1 Sch. (leer = Hüter)."),
         ("3 ATP", FACTION_HEX["Bakterien"], "1 Infektions-Marker auf gegnerischen Charakter."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + 42], radius=10, fill=WHITE, outline=col, width=2)
@@ -81,7 +81,7 @@ def make_front() -> Image.Image:
     y += 8
     d.rounded_rectangle([x, y, x + w, y + 64], radius=12, fill=PARCHMENT_DARK, outline=CYAN, width=2)
     d.text((FINAL_W // 2, y + 20), "SPLASH-KOSTEN (BIS 6 FREMDKARTEN IM 24ER-DECK)", font=resolve_font("bold", 15), fill=CYAN, anchor="mm")
-    d.text((FINAL_W // 2, y + 45), "(Kosten / Fremd-Takt aufgerundet + 1) × Takt · kein Fremd-Ramp", font=resolve_font("regular", 16), fill=INK, anchor="mm")
+    d.text((FINAL_W // 2, y + 45), "Pauschal +1 Ressource Aufschlag (Abwurfeffekte bleiben frei!)", font=resolve_font("regular", 16), fill=INK, anchor="mm")
     d.text((FINAL_W // 2, SB - 24), f"{GAME_META['players']} · {GAME_META['duration']} · {GAME_META['age']}", font=resolve_font("bold", 17), fill=MUTED, anchor="mm")
     return img
 
@@ -101,7 +101,7 @@ def make_back() -> Image.Image:
     y += 8
     d.rounded_rectangle([x, y, x + w, y + 66], radius=12, fill=OLIVE_DARK, outline=CYAN, width=2)
     d.text((FINAL_W // 2, y + 20), "HÜTER ENTWICKELN (1× PRO SPIEL)", font=resolve_serif_font("bold", 19), fill=GOLD, anchor="mm")
-    d.text((FINAL_W // 2, y + 46), "5 EK: 1 bleibt liegen, 4 zurück · Burst + 2× Einkommen · Zug endet", font=resolve_font("regular", 16), fill=WHITE, anchor="mm")
+    d.text((FINAL_W // 2, y + 46), "5 EK: 1 bleibt liegen, 4 zurück · Burst +6 & +7/Zug · Zug endet", font=resolve_font("regular", 16), fill=WHITE, anchor="mm")
     y += 78
 
     d.text((x, y), "HÜTER-ÜBERSICHT", font=resolve_serif_font("bold", 20), fill=OLIVE_DARK); y += 26

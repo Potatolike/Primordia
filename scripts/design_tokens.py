@@ -39,15 +39,17 @@ BLACK = (0, 0, 0)                 # #000000 Charakter-Rahmen
 CYAN = (33, 142, 200)             # #218EC8 Soforteffekt, Evo-Akzente, Banner-Glow
 CYAN_SOFT = (33, 142, 200, 145)
 CRIMSON = (193, 2, 12)            # #C1020C HP-Herz
+DAMAGE_BLACK = (24, 20, 22)       # #181416 Geschwärztes Schadens-Emblem
 GOLD = (212, 166, 52)             # #D4A634 Rare & Evolutions-Stern
+EVO_BLUE = (24, 114, 178)         # #1872B2 Einheitlicher EK-DNA-Ring
 INK = (31, 36, 27)                # #1F241B Fließtext
 MUTED = (94, 100, 86)             # #5E6456 Nebentext
 LINE_LIGHT = (206, 198, 178)      # Dezente Trennlinie
 
 FACTION_HEX = {
-    "Pilze": (122, 78, 45),
-    "Pflanzen": (45, 110, 53),
-    "Bakterien": (28, 92, 158),
+    "Pilze": (152, 88, 38),       # Warmes Kastanienbraun
+    "Pflanzen": (34, 132, 58),    # Frisches Smaragdgrün
+    "Bakterien": (26, 102, 182),  # Kräftiges Kobaltblau
     "Alle": OLIVE,
 }
 FACTION_ACCENT = {
@@ -85,6 +87,57 @@ def load_circle_icon(path: Path, size: int) -> Image.Image:
     return out
 
 
+def load_ek_inner_icon(size: int) -> Image.Image:
+    """Lädt das innere DNA-Medaillon von EK.png ohne die beiden eingebrannten Außenringe."""
+    im = Image.open(PATHS["icons_art"] / "EK.png").convert("RGBA")
+    cropped = im.crop((76, 79, 436, 439))
+    fitted = cropped.resize((size, size), Image.Resampling.LANCZOS)
+    ss = 2
+    mask = Image.new("L", (size * ss, size * ss), 0)
+    ImageDraw.Draw(mask).ellipse([(0, 0), (size * ss - 1, size * ss - 1)], fill=255)
+    mask = mask.resize((size, size), Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(fitted, (0, 0), mask)
+    return out
+
+
+def load_damage_icon(size: int) -> Image.Image:
+    """Geschwärzte Variante des HP-Blutkörperchens für Schadensmarkierungen."""
+    im = Image.open(PATHS["icons_art"] / "HP.png").convert("RGB")
+    rgb = ImageOps.fit(im, (size, size), method=Image.Resampling.LANCZOS)
+    rgb = ImageEnhance.Color(rgb).enhance(0.22)
+    rgb = ImageEnhance.Brightness(rgb).enhance(0.42)
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.55)
+    ss = 2
+    mask = Image.new("L", (size * ss, size * ss), 0)
+    ImageDraw.Draw(mask).ellipse([(0, 0), (size * ss - 1, size * ss - 1)], fill=255)
+    mask = mask.resize((size, size), Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(rgb, (0, 0), mask)
+    return out
+
+
+def draw_evo_emblem(
+    img: Image.Image,
+    cx: int,
+    cy: int,
+    r: int,
+    ring_w: int | None = None,
+    white_w: int | None = None,
+) -> Image.Image:
+    """Einheitliches Evolutionsemblem mit genau einem 2x-AA Außenring."""
+    if ring_w is None:
+        ring_w = max(4, round(r * 0.13))
+    if white_w is None:
+        white_w = max(2, round(r * 0.065))
+    outline = (*WHITE, 248) if white_w > 0 else None
+    img = draw_aa_circle_ring(img, cx, cy, r, fill=(*EVO_BLUE, 255), outline=outline, width=white_w)
+    inner_r = max(4, r - ring_w)
+    inner_im = load_ek_inner_icon(inner_r * 2)
+    img.paste(inner_im, (cx - inner_r, cy - inner_r), inner_im)
+    return img
+
+
 def paste_rounded(base: Image.Image, overlay_img: Image.Image, xy: Tuple[int, int], radius: int, corners=None) -> None:
     w, h = overlay_img.size
     mask = Image.new("L", (w, h), 0)
@@ -96,6 +149,60 @@ def paste_rounded(base: Image.Image, overlay_img: Image.Image, xy: Tuple[int, in
     base.paste(overlay_img, xy, mask)
 
 
+def rounded_mask(w: int, h: int, radius: int, ss: int = 2) -> Image.Image:
+    """Anti-aliased abgerundete Rechteck-Maske (2x Supersampling)."""
+    m = Image.new("L", (w * ss, h * ss), 0)
+    ImageDraw.Draw(m).rounded_rectangle(
+        [(0, 0), (w * ss - 1, h * ss - 1)], radius=radius * ss, fill=255
+    )
+    return m.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def apply_card_frame(
+    img: Image.Image,
+    border_color: Tuple[int, int, int],
+    wall: int = 18,
+    inner_r: int = 26,
+    outer_r: int = 36,
+    round_outer: bool = True,
+) -> Image.Image:
+    """Einheitlicher 18-px-Kartenrahmen mit 2x-AA gerundeten Innen- (r=26) & Außenecken (r=36)."""
+    w, h = img.size
+    inner_w, inner_h = w - 2 * wall, h - 2 * wall
+    inner_m = rounded_mask(inner_w, inner_h, radius=inner_r, ss=2)
+    full_m = Image.new("L", (w, h), 0)
+    full_m.paste(inner_m, (wall, wall))
+    framed = Image.new("RGBA", (w, h), (*border_color[:3], 255))
+    framed.paste(img.convert("RGBA"), (0, 0), full_m)
+    if round_outer:
+        framed.putalpha(rounded_mask(w, h, radius=outer_r, ss=2))
+    return framed
+
+
+def draw_aa_circle_ring(
+    img: Image.Image,
+    cx: int,
+    cy: int,
+    r: int,
+    fill,
+    outline=None,
+    width: int = 0,
+    ss: int = 2,
+) -> Image.Image:
+    """Anti-aliased Kreisring (2x Supersampling) um Embleme & HP/Kosten-Kreise."""
+    pad = width + 8
+    size = (r + pad) * 2
+    layer = Image.new("RGBA", (size * ss, size * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    c = (r + pad) * ss
+    sr = r * ss
+    d.ellipse([(c - sr, c - sr), (c + sr, c + sr)], fill=fill, outline=outline, width=width * ss)
+    smooth = layer.resize((size, size), Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    out.paste(smooth, (cx - r - pad, cy - r - pad))
+    return Image.alpha_composite(img, out)
+
+
 def composite_rounded_rect(
     base: Image.Image,
     xy: Tuple[int, int, int, int],
@@ -104,13 +211,30 @@ def composite_rounded_rect(
     outline=None,
     width: int = 2,
     corners=None,
+    ss: int = 2,
 ) -> Image.Image:
-    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
+    """2x-supersampled abgerundetes Rechteck für glatte Kanten auf allen 35 Karten."""
+    x1, y1, x2, y2 = xy
+    if radius <= 0 and not outline:
+        layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rectangle(xy, fill=fill)
+        return Image.alpha_composite(base, layer)
+    pad = max(4, width + 2)
+    bx1, by1 = max(0, x1 - pad), max(0, y1 - pad)
+    bx2, by2 = min(base.width, x2 + pad), min(base.height, y2 + pad)
+    bw, bh = bx2 - bx1, by2 - by1
+    if bw <= 0 or bh <= 0:
+        return base
+    hi = Image.new("RGBA", (bw * ss, bh * ss), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hi)
+    sxy = ((x1 - bx1) * ss, (y1 - by1) * ss, (x2 - bx1) * ss, (y2 - by1) * ss)
     if corners is not None:
-        d.rounded_rectangle(xy, radius=radius, fill=fill, outline=outline, width=width, corners=corners)
+        hd.rounded_rectangle(sxy, radius=radius * ss, fill=fill, outline=outline, width=width * ss, corners=corners)
     else:
-        d.rounded_rectangle(xy, radius=radius, fill=fill, outline=outline, width=width)
+        hd.rounded_rectangle(sxy, radius=radius * ss, fill=fill, outline=outline, width=width * ss)
+    smooth = hi.resize((bw, bh), Image.Resampling.LANCZOS)
+    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    layer.paste(smooth, (bx1, by1))
     return Image.alpha_composite(base, layer)
 
 
@@ -121,13 +245,23 @@ def composite_glow_pill(
     fill=(255, 255, 255, 248),
     glow=(33, 142, 200, 145),
     corners=(False, True, True, False),
+    ss: int = 2,
 ) -> Image.Image:
-    """Signature Dextrous-Namensbanner: weiß, rechts abgerundet, dezenter Cyan-Glow."""
+    """Signature Dextrous-Namensbanner: 2x-AA weiß, rechts abgerundet, dezenter Cyan-Glow."""
     x1, y1, x2, y2 = xy
+    pad = 10
+    bx1, by1 = max(0, x1 - pad), max(0, y1 - pad)
+    bx2, by2 = min(base.width, x2 + pad), min(base.height, y2 + pad)
+    bw, bh = bx2 - bx1, by2 - by1
+    hi = Image.new("RGBA", (bw * ss, bh * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(hi)
+    gxy = ((x1 - 2 - bx1) * ss, (y1 - 3 - by1) * ss, (x2 + 4 - bx1) * ss, (y2 + 4 - by1) * ss)
+    pxy = ((x1 - bx1) * ss, (y1 - by1) * ss, (x2 - bx1) * ss, (y2 - by1) * ss)
+    d.rounded_rectangle(gxy, radius=(radius + 2) * ss, fill=(*glow[:3], 105), corners=corners)
+    d.rounded_rectangle(pxy, radius=radius * ss, fill=fill, outline=(*glow[:3], 245), width=4 * ss, corners=corners)
+    smooth = hi.resize((bw, bh), Image.Resampling.LANCZOS)
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    d.rounded_rectangle((x1 - 2, y1 - 3, x2 + 4, y2 + 4), radius=radius + 2, fill=(*glow[:3], 85), corners=corners)
-    d.rounded_rectangle((x1, y1, x2, y2), radius=radius, fill=fill, outline=(*glow[:3], 220), width=3, corners=corners)
+    layer.paste(smooth, (bx1, by1))
     return Image.alpha_composite(base, layer)
 
 

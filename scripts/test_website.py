@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
-Primordia v6.0 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
+Primordia v7.0 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/) + Node-Engine-Smoke-Test.
 Prüft:
   1. Alle Pflichtdateien & 35×2 WebP-Bilder + Regelheft-PDF existieren (keine alten R003/R004-Reste).
   2. Lokaler statischer HTTP-Server liefert überall HTTP 200 (0 fehlende Assets).
   3. Alle Pfade in website/data.js sind 100 % relativ (GitHub-Pages-kompatibel!).
-  4. Keine alten /api/-Server-Aufrufe oder ../-Links in HTML/JS.
+  4. Keine alten /api/-Server-Aufrufe, ../-Links oder DATA.takt-Reste.
   5. Alle 30 Charakter-Codes (PRM-C001..PRM-C030) sind in website/engine.js vollständig abgebildet.
   6. Ausgewogene Syntax-Klammern in engine.js, p2p.js und app.js.
-  7. Gesamtgröße von website/ bleibt mobilfreundlich (< 15 MB).
+  7. v7.0-Features (pendingReaction, tapped, comebackActive, splashCostSurcharge, Reaktionen-Toggle).
+  8. Echter Node-Smoke-Test gegen website/data.js & website/engine.js!
+  9. Gesamtgröße von website/ bleibt mobilfreundlich (< 15 MB).
 """
 from __future__ import annotations
 
@@ -16,7 +18,9 @@ import functools
 import http.server
 import json
 import re
+import shutil
 import socketserver
+import subprocess
 import sys
 import threading
 import urllib.request
@@ -39,9 +43,19 @@ class QuietServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         return
 
 
+def find_node() -> str | None:
+    try:
+        import nodejs_wheel.executable as nw_exe
+        cand = Path(nw_exe.ROOT_DIR) / ("node.exe" if sys.platform == "win32" else "node")
+        if cand.is_file():
+            return str(cand)
+    except Exception:
+        pass
+    return shutil.which("node")
+
+
 def check_js_delimiters(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
-    # Einfacher Lexer: ignoriert Strings, Template-Literale & Kommentare
     stack = []
     pairs = {")": "(", "]": "[", "}": "{"}
     i, n = 0, len(text)
@@ -104,8 +118,83 @@ def check_js_delimiters(path: Path) -> None:
     assert not stack, f"Unclosed delimiters in {path.name}: {stack[-3:]}"
 
 
+def run_node_smoke() -> None:
+    node = find_node()
+    if not node:
+        print("  SKIP Node-Smoke-Test (node nicht gefunden)")
+        return
+    js = r"""
+const fs = require("fs"), vm = require("vm"), assert = require("assert");
+const sb = { console, Math, Date, Set, Map, Object, Array, JSON, Number, String, Boolean, Error, RegExp };
+sb.window = sb; sb.globalThis = sb;
+vm.createContext(sb);
+vm.runInContext(fs.readFileSync("website/data.js", "utf8"), sb);
+vm.runInContext(fs.readFileSync("website/engine.js", "utf8"), sb);
+const D = sb.PRIMORDIA_DATA, E = sb.PrimordiaEngine;
+assert.strictEqual(D.meta.version, "8.0");
+assert.strictEqual(D.meta.p1StartingRes, 0);
+assert.strictEqual(D.meta.p2StartingRes, 0);
+assert.strictEqual(D.meta.splashCostSurcharge, 1);
+assert.strictEqual(D.meta.basicActionCost, 3);
+assert.strictEqual(D.glossary.length, 5, "v8.0 Glossar muss 5 Einträge haben");
+assert.strictEqual(D.takt, undefined, "TAKT darf in v8.0 nicht mehr existieren");
+
+// 1. Unified Tap, Start 0 Res., kein Comeback, keine Verdrängung
+const p0 = E.makePresetDeck("Pilze"), p1 = E.makePresetDeck("Pflanzen");
+const st = E.newGame(p0.guardianCode, p0.deck, p1.guardianCode, p1.deck, "P1", "P2", 42, {
+  interactiveReactions: true, reactionEnabled: [true, true],
+});
+assert.strictEqual(st.players[0].resPool, 0);
+assert.strictEqual(st.players[1].resPool, 0);
+assert.strictEqual(E.applyAction(st, 0, { type: "mulligan", replace: [] }).ok, true);
+assert.strictEqual(E.applyAction(st, 1, { type: "mulligan", replace: [] }).ok, true);
+// Splash +1 Test
+const fl = D.characters.find(c => c.code === "PRM-C001");
+assert.strictEqual(E.splashCost(fl, "Pilze"), fl.cost);
+assert.strictEqual(E.splashCost(fl, "Pflanzen"), fl.cost + 1);
+// Kein Comeback & keine Verdrängung in v8.0
+st.players[0].guardianHp = 5;
+st.players[1].ek = 7;
+st.players[0].board.push({ uid: "b1", code: "PRM-C001", name: "Fliegenpilz", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+const oppHpPreEnd = st.players[1].guardianHp;
+E.applyAction(st, 0, { type: "end_turn" });
+assert.strictEqual(st.players[1].guardianHp, oppHpPreEnd, "Keine Verdrängung in v8.0");
+E.applyAction(st, 1, { type: "end_turn" });
+assert.strictEqual(st.players[0].comebackActive, false, "Kein Comeback-Bonus in v8.0");
+// Bärlapp normale Feld-Evolution (2 andere eigene Charaktere)
+st.players[0].board.push({ uid: "b2", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+const baer = { uid: "br1", code: "PRM-C018", name: "Gemeiner Bärlapp", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 3, hp: 3, actCost: 3, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[0].board.push(baer);
+assert.strictEqual(E.checkEvoReady(st, 0, baer), true, "Bärlapp muss mit 2 anderen eigenen Charakteren entwickelbar sein");
+
+// 2. Reaktionsfenster Test: Mutterkorn blockt eingehenden Schaden
+const def = st.players[1];
+def.hand.push({ uid: "rx1", code: "PRM-C003", name: "Mutterkorn", faction: "Pilze", rarity: "Common", cost: 2, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+const att = st.players[0];
+att.hand.push({ uid: "at1", code: "PRM-C027", name: "Helicobacter pylori", faction: "Bakterien", rarity: "Uncommon", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: true, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+const hpBefore = def.guardianHp;
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "at1" }).ok, true);
+assert.ok(st.pendingReaction, "pendingReaction muss bei Mutterkorn in Hand öffnen");
+assert.strictEqual(E.applyAction(st, 1, { type: "react_discard", cardUid: "rx1" }).ok, true);
+assert.strictEqual(st.pendingReaction, null);
+assert.strictEqual(def.guardianHp, hpBefore, "Mutterkorn muss Schaden komplett abfangen");
+
+// 3. react_pass Test
+def.hand.push({ uid: "rx2", code: "PRM-C003", name: "Mutterkorn", faction: "Pilze", rarity: "Common", cost: 2, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+att.hand.push({ uid: "at2", code: "PRM-C027", name: "Helicobacter pylori", faction: "Bakterien", rarity: "Uncommon", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: true, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "at2" }).ok, true);
+assert.strictEqual(E.applyAction(st, 1, { type: "react_pass" }).ok, true);
+assert.strictEqual(def.guardianHp, hpBefore - 2, "react_pass muss den Schaden durchlassen");
+console.log("  OK Node-Engine-Smoke-Test (v8.0, Start 0, Splash +1, kein Comeback/Verdrängung, Bärlapp-Evo, Reaktionen)");
+"""
+    res = subprocess.run([node, "-e", js], cwd=ROOT, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise AssertionError(f"Node-Smoke-Test fehlgeschlagen:\n{res.stderr or res.stdout}")
+    print(res.stdout.strip())
+
+
 def main() -> None:
-    print("=== Primordia v6.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
+    print("=== Primordia v8.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
 
     core_files = [
         "index.html", "style.css", "data.js", "engine.js", "p2p.js", "app.js",
@@ -115,7 +204,6 @@ def main() -> None:
         p = WEB / rel
         assert p.is_file() and (rel == ".nojekyll" or p.stat().st_size > 0), f"Fehlt: website/{rel}"
 
-    # 1. data.js validieren (100 % relative Pfade)
     raw_data = (WEB / "data.js").read_text(encoding="utf-8")
     m = re.search(r"window\.PRIMORDIA_DATA\s*=\s*(\{.*\});", raw_data, re.S)
     assert m, "window.PRIMORDIA_DATA nicht in website/data.js gefunden!"
@@ -134,25 +222,23 @@ def main() -> None:
     assert not pdf_rel.startswith("/") and ".." not in pdf_rel and (WEB / pdf_rel).is_file()
     print("  OK data.js (35 Karten, 100 % relative WebP/PDF-Pfade, 0 Alt-Reste)")
 
-    # 2. Keine Server-/API-Reste & gültige JS-Klammern
     for fname in ("index.html", "app.js", "engine.js", "p2p.js"):
         txt = (WEB / fname).read_text(encoding="utf-8")
         assert "/api/" not in txt, f"Unerlaubter Backend-Aufruf '/api/' in {fname}"
         assert "../" not in txt, f"Nicht-GitHub-Pages-tauglicher Pfad '../' in {fname}"
+        assert "DATA.takt" not in txt, f"Takt-Rest 'DATA.takt' in {fname}"
     for jsname in ("engine.js", "p2p.js", "app.js"):
         check_js_delimiters(WEB / jsname)
-    print("  OK Kein Backend (/api/), keine '../'-Links & saubere JS-Syntax-Klammern")
+    print("  OK Kein Backend (/api/), keine '../'-Links, 0 DATA.takt & saubere JS-Klammern")
 
-    # 3. Vollständigkeit aller 30 Charaktere in engine.js
     eng_txt = (WEB / "engine.js").read_text(encoding="utf-8")
     for i in range(1, 31):
         code = f"PRM-C{i:03d}"
         cnt = eng_txt.count(code)
-        min_expected = 2 if code == "PRM-C027" else 3  # Helicobacter hat passiven Start-Trigger + Abwurf + Evo
+        min_expected = 2 if code == "PRM-C027" else 3
         assert cnt >= min_expected, f"{code} nur {cnt}× in engine.js (erwartet >= {min_expected})"
     print("  OK Alle 30 Charaktere (PRM-C001..C030) in engine.js abgebildet")
 
-    # 4. Lokaler HTTP-Check für alle Assets
     handler = functools.partial(QuietHandler, directory=str(WEB))
     srv = QuietServer(("127.0.0.1", 0), handler)
     port = srv.server_address[1]
@@ -170,27 +256,24 @@ def main() -> None:
         srv.shutdown()
         srv.server_close()
 
-    # 5. Accessibility & Card-Inspector-Checks
     html_txt = (WEB / "index.html").read_text(encoding="utf-8")
     css_txt = (WEB / "style.css").read_text(encoding="utf-8")
     app_txt = (WEB / "app.js").read_text(encoding="utf-8")
-    for tok in ('aria-modal="true"', 'id="btn-toggle-font"', 'id="btn-open-help"', 'id="help-modal"', 'id="opp-last-turn"'):
-        assert tok in html_txt, f"A11y-Element fehlt in index.html: {tok}"
-    for tok in (":focus-visible", "body.large-text", "prefers-reduced-motion", ".card-zoom-btn"):
-        assert tok in css_txt, f"A11y-Regel fehlt in style.css: {tok}"
-    for tok in ('addEventListener("contextmenu"', 'addEventListener("pointerdown"', "resolveCardContext", "hashchange", "host_ready", "Verdrängung −"):
+    for tok in ('aria-modal="true"', 'id="btn-toggle-font"', 'id="btn-toggle-react"', 'id="reaction-banner"', 'id="btn-open-help"', 'id="help-modal"', 'id="opp-last-turn"'):
+        assert tok in html_txt, f"Element fehlt in index.html: {tok}"
+    for tok in (":focus-visible", "body.large-text", "prefers-reduced-motion", ".card-zoom-btn", ".reaction-banner", ".stat-comeback"):
+        assert tok in css_txt, f"CSS-Regel fehlt in style.css: {tok}"
+    for tok in ('addEventListener("contextmenu"', 'addEventListener("pointerdown"', "resolveCardContext", "hashchange", "host_ready", "pendingReaction", "stepAiWithDelay", "react_discard", "comebackActive", "c.tapped"):
         assert tok in app_txt, f"Feature fehlt in app.js: {tok}"
-    assert "gainRes(" in eng_txt and "firstActDiscountUsed" in eng_txt, "gainRes / firstActDiscountUsed fehlt in engine.js"
-    for tok in ("p1StartingTakt", "shieldCards", "evolved", "replaceUid"):
-        assert tok in eng_txt, f"v6.0-Token fehlt in engine.js: {tok}"
-    for tok in ("tapped", "stat-shield", "Ersetzen"):
-        assert tok in app_txt, f"v6.0-Token fehlt in app.js: {tok}"
+    for tok in ("p1StartingRes", "splashCostSurcharge", "comebackActive", "pendingReaction", "c.tapped", "shieldCards", "evolved", "replaceUid"):
+        assert tok in eng_txt, f"v7.0-Token fehlt in engine.js: {tok}"
     p2p_txt = (WEB / "p2p.js").read_text(encoding="utf-8")
     for tok in ('dc.readyState === "open"', "PRM[012]-", "onconnectionstatechange"):
         assert tok in p2p_txt, f"P2P-Fix fehlt in p2p.js: {tok}"
-    print("  OK Accessibility, Card-Inspector & Multiplayer-Checks (Lokal 2P & WebRTC-P2P)")
+    print("  OK Accessibility, Card-Inspector, Reaktionen & Multiplayer-Checks")
 
-    # 6. Gesamtgröße prüfen
+    run_node_smoke()
+
     total_mb = sum(p.stat().st_size for p in WEB.rglob("*") if p.is_file()) / (1024 * 1024)
     print(f"  OK Gesamtgröße website/: {total_mb:.2f} MB (Ziel < 15 MB)")
     assert total_mb < 15.0, f"website/ zu groß: {total_mb:.2f} MB"

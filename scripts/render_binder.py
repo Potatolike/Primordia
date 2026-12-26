@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v6.0 — Collector's Binder (A4 @ 300 dpi, Dextrous-Botanik-Stil) -> druck/heimdruck/sammelordner/."""
+"""Primordia v7.1 — Collector's Binder (A4 @ 300 dpi, Dextrous-Botanik-Stil) -> druck/heimdruck/sammelordner/."""
 from __future__ import annotations
 
 import sys
@@ -97,7 +97,7 @@ def make_checklist() -> Image.Image:
                 d.rounded_rectangle([bx, y + 14, bx + 32, y + 46], radius=6, fill=PARCHMENT_DARK, outline=col, width=2)
             y += 68
         y += 28
-    d.text((A4_W // 2, A4_H - 72), "Tipp: Rare-Charaktere (goldener Punkt) geben 2 EK bei Evolution!", font=resolve_font("bold", 24), fill=OLIVE_DARK, anchor="mm")
+    d.text((A4_W // 2, A4_H - 72), "Tipp: Manche Charaktere geben bei Evolution 2 EK — achte auf die Evo-Box!", font=resolve_font("bold", 24), fill=OLIVE_DARK, anchor="mm")
     return img
 
 
@@ -110,9 +110,9 @@ def make_example_decks() -> Image.Image:
     d.text((90, 134), "3 Mono-Fraktions-Decks + 1 Splash-Deck (18 + 6) · max. 3 Kopien je Karte", font=resolve_font("regular", 25), fill=PARCHMENT, anchor="lm")
 
     decks = [
-        ("Sporen-Schwarm (Pilze)", "Paulina Agarim (PRM-G001)", FACTION_HEX["Pilze"], "Aggressives Tempo über Sporen-Durchbruch (3 Sch.) & Lähmung.", [("PRM-C001",3),("PRM-C002",3),("PRM-C003",3),("PRM-C009",3),("PRM-C005",2),("PRM-C006",2),("PRM-C007",2),("PRM-C004",2),("PRM-C008",2),("PRM-C010",2)]),
+        ("Sporen-Schwarm (Pilze)", "Paulina Agarim (PRM-G001)", FACTION_HEX["Pilze"], "Aggressives Tempo über Sporen-Durchbruch (4 Sch.) & Lähmung.", [("PRM-C001",3),("PRM-C002",3),("PRM-C003",3),("PRM-C009",3),("PRM-C005",2),("PRM-C006",2),("PRM-C007",2),("PRM-C004",2),("PRM-C008",2),("PRM-C010",2)]),
         ("Symbiose-Kontrolle (Pflanzen)", "Bettina Eichler (PRM-G002)", FACTION_HEX["Pflanzen"], "Symbiose-Wand, Heilung gegen Infektion & Rare-EK (2 EK).", [("PRM-C011",3),("PRM-C013",3),("PRM-C015",3),("PRM-C019",3),("PRM-C016",2),("PRM-C017",2),("PRM-C020",2),("PRM-C012",2),("PRM-C014",2),("PRM-C018",2)]),
-        ("Schleichender Verfall (Bakterien)", "Staphylus (PRM-G003)", FACTION_HEX["Bakterien"], "Robuste 3-ATP-Präsenz, bricht Symbiose-Schilde & Druck.", [("PRM-C021",3),("PRM-C023",3),("PRM-C025",3),("PRM-C029",3),("PRM-C022",2),("PRM-C027",2),("PRM-C028",2),("PRM-C024",2),("PRM-C026",2),("PRM-C030",2)]),
+        ("Schleichender Verfall (Bakterien)", "Staphylus (PRM-G003)", FACTION_HEX["Bakterien"], "Infektionsdruck, +7 ATP (entw.), bricht Symbiose-Schilde.", [("PRM-C021",3),("PRM-C023",3),("PRM-C025",3),("PRM-C029",3),("PRM-C022",2),("PRM-C027",2),("PRM-C028",2),("PRM-C024",2),("PRM-C026",2),("PRM-C030",2)]),
         ("Gift & Schutz (Pflanzen + 6 Splash)", "Bettina Eichler (PRM-G002)", CYAN, "18 Pflanzen + 6 starke Kontroll-Splash (Zauberpilz, Cordyceps, Treponema).", [("PRM-C011",3),("PRM-C013",3),("PRM-C015",2),("PRM-C019",2),("PRM-C016",2),("PRM-C012",3),("PRM-C018",3),("PRM-C010",2),("PRM-C008",2),("PRM-C026",2)]),
     ]
     m, gx, gy, cw, ch = 84, 56, 56, (A4_W - 224) // 2, 1480
@@ -137,7 +137,7 @@ def make_example_decks() -> Image.Image:
             d.ellipse([x + cw - 66, ly + 35, x + cw - 44, ly + 57], fill=RARITY_COLORS[it["rarity"]], outline=(80, 80, 80), width=1)
             ly += 106
         d.text((x + cw // 2, y + ch - 46), "Dazu: 30× Ressourcenkarte + 10 EK-Vorrat", font=resolve_font("bold", 20), fill=MUTED, anchor="mm")
-    d.text((A4_W // 2, A4_H - 60), "Splash-Kosten: (Fremdkosten / Fremd-Takt aufgerundet + 1) × eigener Takt", font=resolve_font("bold", 24), fill=OLIVE_DARK, anchor="mm")
+    d.text((A4_W // 2, A4_H - 60), "Splash-Kosten (v7.1): pauschal +3 Ressourcen Aufschlag (keine Takt-Umrechnung!)", font=resolve_font("bold", 24), fill=OLIVE_DARK, anchor="mm")
     return img
 
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v6.0 — Master-Build & Prüfpipeline.
+Primordia v8.0 — Master-Build & Prüfpipeline.
 Führt Platzhalter-Check, alle Generatoren, Exporte, den Web-App-Build (GitHub-Pages-fertig)
 und den automatisierten Web-App-E2E-Test aus.
 """
@@ -81,7 +81,7 @@ def audit_outputs() -> None:
 def main() -> None:
     t0 = time.time()
     print("=" * 64)
-    print("  PRIMORDIA v6.0 — VOLLSTÄNDIGE BUILD-PIPELINE")
+    print("  PRIMORDIA v8.0 — VOLLSTÄNDIGE BUILD-PIPELINE")
     print("=" * 64)
     for idx, (label, cmd) in enumerate(STEPS, 1):
         print(f"\n[{idx}/{len(STEPS)}] {label}")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v6.0 — Regelheft (8 Seiten A5, 1748×2480 px @ 300 dpi, Dextrous-Botanik-Stil).
+Primordia v7.1 — Regelheft (8 Seiten A5, 1748×2480 px @ 300 dpi, Dextrous-Botanik-Stil).
 Schreibt nach druck/heimdruck/regelheft/ und kopiert das PDF nach druck/heimdruck/ & website/downloads/.
 """
 from __future__ import annotations
@@ -156,7 +156,7 @@ def page_1() -> Image.Image:
     toc = [
         "S. 2  Spielziel & Die 3 Fraktionen",
         "S. 3  Material, Deckbau & Aufbau",
-        "S. 4  Spielzug, Ressourcen & Takt",
+        "S. 4  Spielzug, Ressourcen & Basisaktion",
         "S. 5  Karten, Abwurf & Hüter-Entwicklung",
         "S. 6  Schlüsselwort-Glossar (6 Begriffe)",
         "S. 7  Booster, Splash & Sealed-Modus",
@@ -175,7 +175,7 @@ def page_2() -> Image.Image:
     img, d, y = frame(2, "Spielziel & Die 3 Fraktionen", "Zwei gleichwertige Wege zum Sieg — drei asymmetrische Lebensformen")
     d.text((MARGIN, y), "Die zwei Siegbedingungen", font=resolve_serif_font("bold", 40), fill=OLIVE_DARK); y += 58
     for head, col, body in [
-        ("1. EVOLUTIONS-SIEG (10 EK)", CYAN, "Sammle als Erster 10 Evolutionskarten (EK) über die Evolutionsbedingungen deiner Charaktere. Common/Uncommon bringen 1 EK, Rare-Charaktere bringen 2 EK!"),
+        ("1. EVOLUTIONS-SIEG (10 EK)", CYAN, "Sammle als Erster 10 Evolutionskarten (EK) über die Evolutionsbedingungen deiner Charaktere (1 oder 2 EK laut Karte)."),
         ("2. K.O.-SIEG (0 HP)", CRIMSON, "Reduziere die Lebenspunkte des gegnerischen Hüters auf 0 — durch Sporen-Durchbruch, direkten Schaden, Infektion, Verdrängung oder 2-HP-Erschöpfung."),
     ]:
         box(d, MARGIN, y, CW, 178, fill=WHITE, outline=col, width=4)
@@ -187,9 +187,9 @@ def page_2() -> Image.Image:
     y += 18
     d.text((MARGIN, y), "Die 3 Fraktionen", font=resolve_serif_font("bold", 40), fill=OLIVE_DARK); y += 60
     for name, res, stats, desc in [
-        ("Pilze", "MP (Myzelpunkte)", "Basis-Takt: 1 MP/Rd  |  Kosten: 1–3 MP", "Paulina Agarim (24 HP) — 3 Sporen = 4 Sch. am Hüter. Entwickelt (Sporenwolke): 1. Charakter-Fähigkeit/Zug −1 MP, 5 Sch. & +1 MP."),
-        ("Pflanzen", "WP (Wachstumspunkte)", "Basis-Takt: 2 WP/Rd  |  Kosten: 2–5 WP", "Bettina Eichler (23 HP) — Passiv: +1 Symbiose auf 1. Beschwörung/Zug. Entwickelt (Wurzelgeflecht): reinigt, heilt 2 & 2 Schaden."),
-        ("Bakterien", "ATP (Adenosintriphosphat)", "Basis-Takt: 3 ATP/Rd  |  Kosten: 4–7 ATP", "Staphylus (19 HP) — Infektion tickt 1 Sch./Zug (baut 1 ab) & verteuert ab 2 Markern die Aktivierung. Entwickelt: Resistenz & AoE."),
+        ("Pilze", "MP (Myzelpunkte)", "Einkommen: 3 MP/Rd (entw. 7)  |  Kosten: 3–7", "Paulina Agarim (19 HP) — 3 Sporen = 4 Sch. am Hüter. Entwickelt (Sporenwolke): 1. Charakter-Fähigkeit/Zug −1 MP (exklusiv!), 5 Sch. & +2 MP."),
+        ("Pflanzen", "WP (Wachstumspunkte)", "Einkommen: 3 WP/Rd (entw. 7)  |  Kosten: 3–7", "Bettina Eichler (18 HP) — Passiv: +1 Symbiose auf 1. Beschwörung/Zug. Entwickelt (Wurzelgeflecht): 2 WP reinigt, heilt 2 & 2 Schaden."),
+        ("Bakterien", "ATP (Adenosintriphosphat)", "Einkommen: 3 ATP/Rd (entw. 7)  |  Kosten: 3–7", "Staphylus (20 HP) — Infektion tickt 1 Sch./Zug pro Marker & baut 1 ab (Hüter max. 2). Entwickelt: Resistenz & AoE."),
     ]:
         col = FACTION_HEX[name]
         box(d, MARGIN, y, CW, 290, fill=PARCHMENT_DARK, outline=col, width=4)
@@ -215,13 +215,13 @@ def page_3() -> Image.Image:
         "24 Charakterkarten (schwarzer Rand; max. 3× gleich, bis 6 Splash erlaubt)",
         "30× Ressourcenkarte (olivgrüner Rand, 3 Zonen für MP / WP / ATP)",
         "10 Evolutionskarten (EK) im offenen Vorrat (nicht im Ressourcendeck!)",
-        "Marker für Sporen, Symbiose, Infektion + HP-Zähler (Tappen 90° = Lähmung)",
+        "Marker für Sporen, Symbiose, Infektion + HP-Zähler (90° Tappen = genutzt/entw./gelähmt)",
     ], resolve_font("regular", 25), CW - 60, dot=OLIVE, gap=11)
     y += 296
 
     d.text((MARGIN, y), "Spielaufbau", font=resolve_serif_font("bold", 38), fill=OLIVE_DARK); y += 54
     for num, head, body in [
-        ("1", "Hüter & Vorrat auslegen", "Hüter offen auslegen (24 / 23 / 19 HP), 10 EK-Vorrat & Start-Pool: P1 = 1 Takt, P2 = 2 Takte."),
+        ("1", "Hüter & Vorrat auslegen", "Hüter offen auslegen (19 / 18 / 20 HP), 10 EK-Vorrat & Start-Pool: P1 = 2 Res., P2 = 4 Res."),
         ("2", "Decks mischen", "24er-Charakterdeck und 30er-Ressourcendeck getrennt mischen."),
         ("3", "Startspieler bestimmen", "Los entscheidet. Der Startspieler überspringt in Zug 1 das Kartenziehen."),
         ("4", "Starthand & Mulligan", "5 Charakterkarten ziehen. 1× Mulligan: beliebig viele zurückmischen & auffüllen."),
@@ -237,9 +237,9 @@ def page_3() -> Image.Image:
     box(d, MARGIN, y, CW, 240, fill=WHITE, outline=CYAN, width=3)
     bullets(d, MARGIN + 30, y + 24, [
         "Bis zu 6 Charakterkarten fremder Fraktionen dürfen ins 24er-Deck.",
-        "Beschwörungskosten: (Fremdkosten / Fremd-Takt aufgerundet + 1) × eigener Takt.",
-        "Beispiel: Pilz (2 MP = 2 Takte) kostet für Pflanzen (2 WP/Takt): (2 + 1) × 2 = 6 WP.",
-        "Aktivierungskosten werden ohne Aufpreis im Takt umgerechnet. Fremde +MP/+WP/+ATP-Effekte erzeugen keine Ressourcen (Anti-Ramp).",
+        "Beschwörungskosten: Eigene Karte = aufgedruckte Kosten (3–7). Fremdkarte = +1 Ressource.",
+        "Beispiel: Pilz mit Kosten 3 kostet in einem Pflanzen-Deck 4 WP. Abwurfeffekte bleiben frei!",
+        "Aktivierungskosten bleiben auf der granularen Skala (0–3). Die Ökonomie steuert dein Hüter!",
     ], resolve_font("regular", 24), CW - 60, dot=CYAN, gap=10)
     y += 276
 
@@ -258,21 +258,20 @@ def page_4() -> Image.Image:
             "1 Charakterkarte ziehen (Startspieler überspringt dies in Zug 1!).",
         ]),
         ("PHASE 2 — RESSOURCEN AUFDECKEN", GOLD, [
-            "Karten gemäß Hüter aufdecken (Pilze 1 / Pflanzen 2 / Bakterien 3; ent. 2 / 4 / 6).",
-            "Cross-Faction: Jede aufgedeckte Karte liefert immer +1 deiner Hüter-Ressource.",
+            "Karten gemäß Hüter aufdecken (Paulina 3 / Bettina 3 / Staphylus 3; ent. 7 / 7 / 7).",
+            "Beide starten bei 0 Ressourcen (keine Comeback-Sonderregel).",
             "Persistenter Pool: Nicht genutzte Punkte verfallen NICHT am Zugende!",
         ]),
         ("PHASE 3 — AKTIONSPHASE (BELIEBIGE REIHENFOLGE)", OLIVE, [
             "Charakter beschwören (Kosten oben links, max. 5; bei 5/5: 1 eigenen ersetzen).",
-            "Aktive Fähigkeit nutzen (1×/Charakter & Zug, nicht 90° getappt).",
+            "Aktive Fähigkeit nutzen (tappt 90° — Entscheidung: Fähigkeit ODER Evolution!).",
             "Hüter-Fähigkeit nutzen (1×/Zug, falls aktiv).",
-            "Basis-Ressourcenaktion mit deinem Pool ausführen (beliebig oft).",
-            "Handkarte abwerfen für Soforteffekt / Schildkarte (auch im Gegnerzug!).",
-            "Charakter entwickeln (1×/Char.): EK darunter schieben — bleibt auf dem Feld!",
+            "Basis-Ressourcenaktion (3 Ressourcen) beliebig oft ausführen.",
+            "Handkarte abwerfen (Schildkarten nur reaktiv im Gegnerzug!).",
+            "Charakter entwickeln (1×/Char., tappt 90°): EK darunter — bleibt auf dem Feld!",
             "Hüter entwickeln (1×/Spiel für 5 EK — Zug endet sofort, s. Seite 5).",
         ]),
-        ("PHASE 4 — ZUGENDE & VERDRÄNGUNG", CYAN, [
-            "Verdrängung (ab Rd. 2): Mehr Charaktere als Gegner = 1 HP (max. 1 HP/Zug).",
+        ("PHASE 4 — ZUGENDE", CYAN, [
             "Handkarten über 7 ohne Soforteffekt abwerfen.",
             "Getappte (90° gedrehte) eigene Charaktere wieder aufrecht drehen.",
         ]),
@@ -286,11 +285,11 @@ def page_4() -> Image.Image:
         bullets(d, MARGIN + 26, y + 68, items, ft, CW - 54, dot=col, mult=1.24, gap=10)
         y += bh + 22
 
-    d.text((MARGIN, y), "Takt-Umrechnung & Basisaktion", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 52
+    d.text((MARGIN, y), "Einheitliche Basisaktion (3 Ressourcen)", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 52
     for fn, eq, act in [
-        ("Pilze", "1 MP = 1 Takt", "1 Sporen-Marker auf einen gegnerischen Charakter."),
-        ("Pflanzen", "2 WP = 1 Takt", "1 Symbiose (eigen) ODER 1 Sch. (leer = Hüter)."),
-        ("Bakterien", "3 ATP = 1 Takt", "1 Infektions-Marker auf einen gegnerischen Charakter."),
+        ("Pilze", "3 MP", "1 Sporen-Marker auf einen gegnerischen Charakter."),
+        ("Pflanzen", "3 WP", "1 Symbiose auf einen eigenen Charakter."),
+        ("Bakterien", "3 ATP", "1 Infektions-Marker auf einen gegnerischen Charakter."),
     ]:
         col = FACTION_HEX[fn]
         box(d, MARGIN, y, CW, 74, fill=WHITE, outline=col, width=2, radius=10)
@@ -315,11 +314,10 @@ def page_5() -> Image.Image:
     d.text((rx, y), "Anatomie (Dextrous-Stil)", font=resolve_serif_font("bold", 34), fill=OLIVE_DARK)
     cy = y + 54
     for title, col, desc in [
-        ("Kostenkreis (oben links)", OLIVE, "Persistente Ressourcen bezahlen. Schwarzer Rand = Charakter."),
-        ("Cyan-Reiter (Soforteffekt)", CYAN, "Von der Hand abwerfen — Reaktionen auch im Gegnerzug!"),
-        ("HP-Blutkörperchen (oben rechts)", CRIMSON, "Bei 0 HP wandert der Charakter auf den Ablagestapel."),
+        ("Namensbanner, Kosten & HP", OLIVE, "Auf der Bildnaht; Kosten in Fraktionsfarbe, HP als Blutkörperchen."),
+        ("Abwurf-Zeile (⚡ ABWURF)", CYAN, "Von der Hand abwerfen — Reaktionen auch im Gegnerzug!"),
         ("Oliv-Fähigkeitsband", OLIVE_DARK, "Aktivierungskosten-Pill (oder PASSIV). 1× pro Zug nutzbar."),
-        ("Blaue DNA-Evolutions-Box", CYAN, "Bedingung erfüllt? 1×/Char. EK darunter — bleibt! (Rare: 2 EK)."),
+        ("DNA-Evolutions-Box", CYAN, "Bedingung erfüllt? 1×/Char. angegebene EK darunter — bleibt!"),
         ("Weiße Fuß-Plakette", MUTED, "Fraktion, Kartennummer und Seltenheit."),
     ]:
         d.rectangle([rx, cy + 4, rx + 10, cy + 74], fill=col)
@@ -332,20 +330,20 @@ def page_5() -> Image.Image:
     bullets(d, MARGIN + 30, y + 26, [
         "Voraussetzung: Mindestens 5 gesammelte EK und Hüter noch nicht entwickelt.",
         "Kosten & Rückgabe: 1 EK bleibt unter dem Hüter liegen (zählt weiter zum Sieg!), 4 EK gehen zurück in deinen offenen Vorrat.",
-        "Sofort-Belohnung: Ressourcen-Burst (+2 MP / +4 WP / +6 ATP), dauerhaft verdoppeltes Einkommen und entwickelte Fähigkeit freigeschaltet.",
+        "Sofort-Belohnung: Ressourcen-Burst (+6 MP / +6 WP / +6 ATP), höheres Einkommen (+7/+7/+7) und entwickelte Fähigkeit.",
         "Tempo-Preis: Dein Zug endet sofort (Phase 4 folgt unmittelbar).",
     ], resolve_font("regular", 25), CW - 60, dot=CYAN, mult=1.24, gap=14)
     y += 378
 
     d.text((MARGIN, y), "Soforteffekte (auch im Gegnerzug)", font=resolve_serif_font("bold", 38), fill=OLIVE_DARK); y += 54
     box(d, MARGIN, y, CW, 210, fill=PARCHMENT_DARK, outline=OLIVE, width=3)
-    draw_p(d, MARGIN + 30, y + 28, "Jede Handkarte darf jederzeit für ihren blauen Soforteffekt abgeworfen werden. Mutterkorn und Rauwolfia können auch im Gegnerzug verdeckt als Schildkarte unterlegt werden, um den nächsten Schaden oder negativen Effekt komplett abzufangen! Effekte mit „(eigener Zug)“ sind nur in deiner Aktionsphase spielbar.", resolve_font("regular", 25), CW - 60, mult=1.30)
+    draw_p(d, MARGIN + 30, y + 28, "Schildkarten entstehen in v8.0 ausschließlich reaktiv durch das Abwerfen einer geeigneten Handkarte im Gegnerzug (Mutterkorn, Rauwolfia, Mariendistel, Akkermansia, Aspergillus) — nie durch aktive Fähigkeiten! Sie fangen den nächsten Schaden oder negativen Marker ab (außer Treponema pallidum).", resolve_font("regular", 25), CW - 60, mult=1.30)
     return img
 
 
 def page_6() -> Image.Image:
-    img, d, y = frame(6, "Schlüsselwort-Glossar", "Alle 6 Begriffe präzise definiert — keine Regelfragen am Tisch")
-    cols = [FACTION_HEX["Pilze"], FACTION_HEX["Pflanzen"], FACTION_HEX["Bakterien"], (102, 58, 138), (34, 128, 118), CRIMSON]
+    img, d, y = frame(6, "Schlüsselwort-Glossar", "Alle 5 Begriffe klar definiert — keine versteckten Ausnahmen")
+    cols = [FACTION_HEX["Pilze"], FACTION_HEX["Pflanzen"], FACTION_HEX["Bakterien"], (102, 58, 138), (34, 128, 118)]
     for i, kw in enumerate(GLOSSARY):
         col = cols[i]
         box(d, MARGIN, y, CW, 230, fill=WHITE, outline=col, width=3)
@@ -360,8 +358,8 @@ def page_6() -> Image.Image:
     d.text((MARGIN + 70, y + 52), "REIHENFOLGE & ZUSAMMENSPIEL", font=resolve_serif_font("bold", 27), fill=OLIVE_DARK, anchor="lm")
     bullets(d, MARGIN + 28, y + 84, [
         "Symbiose greift VOR Schaden und negativen Markern (außer Treponema pallidum).",
-        "Heilung am Hüter ab 2 HP entfernt gleichzeitig 1 Infektions-Marker.",
-        "Evolutionsbedingungen werden am Ende der eigenen Aktionsphase (oder sofort bei Bärlapp) geprüft.",
+        "Abgeräumte verdeckte Ressourcen-Karten (Leben/Schaden) wandern zurück unter das Ressourcendeck.",
+        "Evolutionsbedingungen werden am Ende der eigenen Aktionsphase geprüft.",
     ], resolve_font("regular", 23), CW - 56, dot=GOLD, mult=1.22, gap=8)
     return img
 
@@ -374,7 +372,7 @@ def page_7() -> Image.Image:
     for slot, main, note in [
         ("Slot 1–4", "4 Common-Charaktere", "aus 12 (4 je Fraktion), keine Duplikate"),
         ("Slot 5–6", "2 Uncommon-Charaktere", "aus 9 (3 je Fraktion), keine Duplikate"),
-        ("Slot 7", "1 Rare (2/3) oder Hüter (1/3)", "Rares bringen 2 EK bei Evolution!"),
+        ("Slot 7", "1 Rare (2/3) oder Hüter (1/3)", "aus 9 Rares oder 3 Hütern"),
         ("Slot 8–10", "3 Ressourcen / EK", "2× 3-Zonen-Ressource + 1× EK"),
     ]:
         d.text((MARGIN + 28, sy), slot, font=resolve_font("bold", 25), fill=OLIVE)
@@ -394,7 +392,7 @@ def page_7() -> Image.Image:
         "Jeder öffnet 6 Booster (42 Charaktere + 18 Ressourcen/EK).",
         "Wählt einen gezogenen Hüter (oder frei aus den 3 Basis-Hütern).",
         "Baut ein 24er-Deck — ohne 6-Karten-Splash-Limit!",
-        "Takt-Umrechnung (+1 Takt Aufpreis) gilt normal. Auch digital im Decksimulator spielbar!",
+        "Splash-Aufschlag (+1 Ressource; Abwurf frei) gilt normal. Auch digital in der Web-App spielbar!",
     ], resolve_font("regular", 24), CW - 60, dot=CYAN, gap=12)
     y += 276
 
@@ -407,7 +405,7 @@ def page_7() -> Image.Image:
     for fn, tip in [
         ("Pilze", "Aggressives Tempo: Fliegenpilz & Cordyceps erzwingen Sporen-Durchbrüche (4 Sch.)."),
         ("Pflanzen", "Symbiose-Kontrolle: Infektion wegheilen, über Rare-EK (2 EK) oder Bärlapp siegen."),
-        ("Bakterien", "Verschleiß & Druck: Mit 3 ATP/Rd robuste Körper stellen und Schilde brechen."),
+        ("Bakterien", "Verschleiß & Druck: Infektion aufbauen, mit +7 ATP (entw.) Schilde brechen."),
     ]:
         col = FACTION_HEX[fn]
         box(d, MARGIN, y, CW, 92, fill=WHITE, outline=col, width=2)
@@ -436,14 +434,14 @@ def page_8() -> Image.Image:
     box(d, MARGIN, y, CW, 286, fill=WHITE, outline=OLIVE, width=3)
     bullets(d, MARGIN + 28, y + 24, [
         "1. Start: Infektion (dann −1) · Passive · 1 Karte ziehen (P1 überspringt Zug 1).",
-        "2. Ressourcen: P1 Start 1T / P2 2T; +1/2/3 je Zug (ent. 2/4/6). Kein Verfall!",
-        "3. Aktionen: Rufen (5, 5/5 ersetzen) · Fähigk. · Abwurf/Schild · Evo (bleibt!).",
-        "4. Hüter entw.: 5 EK (1 bleibt, 4 zurück) » Burst + 2× Einkommen » Zug endet.",
-        "5. Ende: Verdrängung (ab Rd. 2: max. 1 Sch.) · Handlimit 7 · Getappte aufrichten.",
+        "2. Ressourcen: Beide starten bei 0; gemäß Hüter (+3, entw. +7, kein Verfall).",
+        "3. Aktionen: Rufen (5, 5/5 ersetzen) · Fähigk. (tappt) · Evo (tappt, bleibt!) · Reaktiv-Schild.",
+        "4. Hüter entw.: 5 EK (1 bleibt, 4 zurück) » Burst +6 & +7/Zug » Zug endet.",
+        "5. Ende: Handlimit 7 · Eigene Getappte aufrichten.",
     ], resolve_font("regular", 24), CW - 56, dot=OLIVE, mult=1.24, gap=10)
     y += 322
 
-    grid = [("SIEG A", "10 EK sammeln"), ("SIEG B", "Hüter auf 0 HP"), ("DECK", "24 Char. (max. 3×)"), ("DECK LEER", "Neu mischen −2 HP"), ("FELD / HAND", "max. 5 / max. 7"), ("BASIS-TAKT", "1 MP = 2 WP = 3 ATP")]
+    grid = [("SIEG A", "10 EK sammeln"), ("SIEG B", "Hüter auf 0 HP"), ("DECK", "24 Char. (max. 3×)"), ("DECK LEER", "Neu mischen −2 HP"), ("FELD / HAND", "max. 5 / max. 7"), ("SPLASH / BASIS", "+1 Res. / 3 Res.")]
     bw, bh, gp = (CW - 48) // 3, 128, 24
     for i, (lbl, val) in enumerate(grid):
         r, c = divmod(i, 3)

@@ -1,4 +1,4 @@
-/* Primordia v6.0 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
+/* Primordia v7.1 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
 (() => {
   "use strict";
 
@@ -15,8 +15,10 @@
   const LS_DECKS = "primordia_v4_decks";
   const LS_COL = "primordia_v4_collection";
   const LS_LARGE_TEXT = "primordia_a11y_large_text";
+  const LS_REACT = "primordia_v7_reactions";
   let lastFocusedEl = null;
   let suppressClickUntil = 0;
+  let aiTimer = null;
 
   const state = {
     tab: "home",
@@ -24,6 +26,7 @@
     guardianCode: DATA.presets[0].guardianCode,
     deck: [...DATA.presets[0].deck],
     isSealed: false,
+    reactionsOn: true,
     collection: loadJson(LS_COL, { counts: {}, packs: 0 }),
     sealedPool: null,
     sealedPick: [],
@@ -110,14 +113,13 @@
       if (lc.spores > 0) badges.push(`<span class="stat-badge" style="border-color:#7f4e22;color:#7f4e22">● ${lc.spores}/3 Sporen</span>`);
       if (lc.symbiose > 0) badges.push(`<span class="stat-badge" style="border-color:var(--pflanzen);color:var(--pflanzen)">◆ ${lc.symbiose}/3 Symbiose</span>`);
       if (lc.infektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lc.infektion} Infektion</span>`);
-      if (lc.paralyzed) badges.push(`<span class="stat-badge" style="border-color:#6b3d8f;color:#6b3d8f">↻ Getappt (90°)</span>`);
+      if (lc.tapped) badges.push(`<span class="stat-badge" style="border-color:#6b3d8f;color:#6b3d8f">↻ Getappt (90°)</span>`);
       if (lc.evolved) badges.push(`<span class="stat-badge stat-evo">🧬 Entw.</span>`);
       else if (lc.evoReady) badges.push(`<span class="stat-badge stat-ek">★ EVOLUTION BEREIT (+${lc.rarity === "Rare" ? 2 : 1} EK)</span>`);
       let note = "";
       if (lc.isPassive) note = "Passive Fähigkeit — kein Aktivieren nötig.";
-      else if (lc.paralyzed) note = "Aktive Fähigkeit in diesem Zug durch Lähmung blockiert.";
-      else if (lc.activated) note = "Aktive Fähigkeit in diesem Zug bereits eingesetzt.";
-      else note = `Aktivierung aktuell: ${lc.freeReady ? "Gratis (0)" : `${lc.effActCost} ${lp.resType}`}`;
+      else if (lc.tapped) note = "Getappt (90°) — wird am Ende des eigenen Zuges wieder aufgerichtet.";
+      else note = `Aktivierung aktuell: ${lc.freeReady ? "Gratis (0)" : `${lc.effActCost} ${lp.resType}`} (tappt den Charakter)`;
       liveEl.innerHTML = `<div class="zoom-live-title">Aktueller Spielstatus (${esc(lp.name)})</div><div class="zoom-live-badges">${badges.join("")}</div><div class="zoom-live-note">${esc(note)}</div>`;
       liveEl.classList.remove("hidden");
     } else if (liveCtx?.isGuardian && liveCtx?.livePlayer) {
@@ -130,6 +132,7 @@
       if (lp.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTWICKELT</span>`);
       if (lp.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lp.guardianInfektion} Infektion</span>`);
       if (lp.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield">🛡 ${lp.guardianShieldCards} Schild</span>`);
+      if (lp.comebackActive) badges.push(`<span class="stat-badge stat-comeback">🔥 Unter Druck (+1)</span>`);
       liveEl.innerHTML = `<div class="zoom-live-title">Hüter-Status (${esc(lp.name)})</div><div class="zoom-live-badges">${badges.join("")}</div><div class="zoom-live-note">Deck: ${lp.deckCount} · Hand: ${lp.handCount} · Ablage: ${lp.discardCount}</div>`;
       liveEl.classList.remove("hidden");
     } else {
@@ -208,6 +211,28 @@
       large = !large;
       applyLargeText(large);
       try { localStorage.setItem(LS_LARGE_TEXT, large ? "1" : "0"); } catch {}
+    });
+
+    const applyReact = on => {
+      state.reactionsOn = on;
+      const btn = $("btn-toggle-react");
+      if (btn) {
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.textContent = on ? "Reaktionen: AN" : "Auto-Pass";
+      }
+      if (state.rawState?.opts?.reactionEnabled) {
+        if (state.mode === "ai" || state.mode === "p2p-host") state.rawState.opts.reactionEnabled[0] = on;
+        else if (state.mode === "local") state.rawState.opts.reactionEnabled = [on, on];
+      }
+    };
+    let reactOn = true;
+    try { const raw = localStorage.getItem(LS_REACT); if (raw === "0") reactOn = false; } catch {}
+    applyReact(reactOn);
+    $("btn-toggle-react")?.addEventListener("click", () => {
+      reactOn = !reactOn;
+      applyReact(reactOn);
+      try { localStorage.setItem(LS_REACT, reactOn ? "1" : "0"); } catch {}
+      toast(reactOn ? "Reaktionen im Gegnerzug aktiviert." : "Auto-Pass: Gegnerische Effekte laufen durch.");
     });
 
     $("help-glossary").innerHTML = DATA.glossary.map(g =>
@@ -345,7 +370,7 @@
   async function copyOrShare(text, shareTitle, isUrl = false, btn = null) {
     if (shareTitle && navigator.share) {
       try {
-        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v5.1 Einladung" } : { title: shareTitle, text });
+        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v7.1 Einladung" } : { title: shareTitle, text });
         return;
       } catch {
         // Fallback Zwischenablage
@@ -427,13 +452,45 @@
     }
   }
 
+  function stopAiPlayback() {
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+  }
+
+  function stepAiWithDelay() {
+    stopAiPlayback();
+    if (state.mode !== "ai" || !state.rawState) return;
+    const st = state.rawState;
+    if (st.phase === "over") return;
+    if (st.pendingReaction && st.pendingReaction.defenderIdx === 0) {
+      state.view = ENG.serializeForPlayer(st, 0);
+      renderGame();
+      return; // Pause — wartet auf menschliche Reaktion!
+    }
+    const needsAi = (st.phase === "mulligan" && !st.players[1].mulliganDone)
+      || (st.phase === "main" && st.activePlayer === 1)
+      || (st.pendingReaction && st.pendingReaction.defenderIdx === 1);
+    if (!needsAi) return;
+    aiTimer = setTimeout(() => {
+      aiTimer = null;
+      if (state.mode !== "ai" || !state.rawState) return;
+      ENG.aiStep(state.rawState, 1);
+      state.view = ENG.serializeForPlayer(state.rawState, 0);
+      renderGame();
+      stepAiWithDelay();
+    }, 280);
+  }
+
   function startP2PHostMatch() {
+    stopAiPlayback();
     const me = currentDeckInfo();
     const g = state.guestInfo;
     state.mode = "p2p-host";
     state.viewerIdx = 0;
     state.mulliganSelected.clear();
-    state.rawState = ENG.newGame(me.guardianCode, me.deck, g.guardianCode, g.deck, me.name, g.name);
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, g.guardianCode, g.deck, me.name, g.name, null, {
+      interactiveReactions: true,
+      reactionEnabled: [state.reactionsOn, true],
+    });
     $("conn-pill").classList.remove("hidden");
     broadcastP2PState();
   }
@@ -553,6 +610,7 @@
   }
 
   function startAiGame() {
+    stopAiPlayback();
     const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
     if (!v.ok) { alert(v.msg); return; }
     let aiFac = $("ai-faction").value;
@@ -565,12 +623,16 @@
     state.lastConfig = { aiFac };
     state.viewerIdx = 0;
     state.mulliganSelected.clear();
-    state.rawState = ENG.newGame(me.guardianCode, me.deck, aiDeck.guardianCode, aiDeck.deck, me.name, `KI (${aiFac})`);
-    ENG.runAiTurns(state.rawState, 1);
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, aiDeck.guardianCode, aiDeck.deck, me.name, `KI (${aiFac})`, null, {
+      interactiveReactions: true,
+      reactionEnabled: [state.reactionsOn, false],
+    });
+    ENG.aiStep(state.rawState, 1); // KI-Mulligan sofort
     enterGameView(ENG.serializeForPlayer(state.rawState, 0));
   }
 
   function startLocalGame() {
+    stopAiPlayback();
     const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
     if (!v.ok) { alert(v.msg); return; }
     const p2 = DATA.presets.find(p => p.id === $("local-p2-preset").value) || DATA.presets[1];
@@ -580,7 +642,10 @@
     state.lastConfig = { p2 };
     state.viewerIdx = 0;
     state.mulliganSelected.clear();
-    state.rawState = ENG.newGame(me.guardianCode, me.deck, p2.guardianCode, p2.deck, me.name, p2Name);
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, p2.guardianCode, p2.deck, me.name, p2Name, null, {
+      interactiveReactions: true,
+      reactionEnabled: [state.reactionsOn, state.reactionsOn],
+    });
     enterGameView(ENG.serializeForPlayer(state.rawState, 0));
   }
 
@@ -590,22 +655,24 @@
     if (state.mode === "ai") {
       const res = ENG.applyAction(state.rawState, 0, action);
       if (!res.ok) { toast(res.error || "Aktion nicht möglich.", true); return; }
-      ENG.runAiTurns(state.rawState, 1);
       state.pendingTarget = null;
       state.view = ENG.serializeForPlayer(state.rawState, 0);
       renderGame();
+      stepAiWithDelay();
     } else if (state.mode === "local") {
       const prevViewer = state.viewerIdx;
       const res = ENG.applyAction(state.rawState, state.viewerIdx, action);
       if (!res.ok) { toast(res.error || "Aktion nicht möglich.", true); return; }
       state.pendingTarget = null;
       const st = state.rawState;
-      const nextViewer = (st.phase === "mulligan" && st.players[0].mulliganDone && !st.players[1].mulliganDone)
-        ? 1 : (st.phase === "mulligan" ? 0 : st.activePlayer);
+      const nextViewer = st.pendingReaction ? st.pendingReaction.defenderIdx
+        : (st.phase === "mulligan" && st.players[0].mulliganDone && !st.players[1].mulliganDone)
+          ? 1 : (st.phase === "mulligan" ? 0 : st.activePlayer);
       state.viewerIdx = nextViewer;
       state.view = ENG.serializeForPlayer(st, nextViewer);
       if (st.phase !== "over" && prevViewer !== nextViewer) {
-        $("handoff-text").textContent = `Gerät bitte an ${state.view.players[nextViewer].name} übergeben.`;
+        const reason = st.pendingReaction ? " (Reaktion!)" : "";
+        $("handoff-text").textContent = `Gerät bitte an ${state.view.players[nextViewer].name} übergeben${reason}.`;
         $("handoff-curtain").classList.remove("hidden");
       }
       renderGame();
@@ -636,6 +703,7 @@
   }
 
   function leaveGame() {
+    stopAiPlayback();
     document.body.classList.remove("in-game");
     state.mode = null; state.rawState = null; state.view = null; state.pendingTarget = null;
     $("game-view").classList.add("hidden");
@@ -713,11 +781,12 @@
 
     renderGuardian($("opp-guardian"), opp, true);
     renderGuardian($("self-guardian"), self, false);
-    renderBoard($("opp-board"), opp, true, isMyTurn);
-    renderBoard($("self-board"), self, false, isMyTurn);
+    renderReactionBanner(g, opp);
+    renderBoard($("opp-board"), opp, true, isMyTurn && !g.pendingReaction);
+    renderBoard($("self-board"), self, false, isMyTurn && !g.pendingReaction);
     renderLastOppTurn(g, opp);
-    renderActionButtons(self, opp, isMyTurn);
-    renderHand(self, opp, isMyTurn);
+    renderActionButtons(self, opp, isMyTurn && !g.pendingReaction);
+    renderHand(self, opp, isMyTurn && !g.pendingReaction);
 
     const logEl = $("game-log");
     logEl.innerHTML = g.log.map((ln, i) =>
@@ -792,6 +861,7 @@
     if (pl.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
     if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf" title="1 Sch./Zug, dann −1">▲ ${pl.guardianInfektion} Inf.</span>`);
     if (pl.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield" title="Verdeckte Schildkarte: fängt nächsten Schaden/Effekt ab">🛡 ${pl.guardianShieldCards} Schild</span>`);
+    if (pl.comebackActive) badges.push(`<span class="stat-badge stat-comeback" title="Unter Druck: HP ≤ 8 oder Gegner hat 6+ EK & liegt vorn (+1 Res. zu Zugbeginn)">🔥 Unter Druck (+1)</span>`);
     const gAbName = pl.guardianEvolved ? gc.evoAbilityName : gc.abilityName;
     const gAbText = pl.guardianEvolved ? gc.evoAbility : gc.ability;
     container.innerHTML = `
@@ -811,6 +881,35 @@
     });
   }
 
+  function renderReactionBanner(g, opp) {
+    const rb = $("reaction-banner");
+    if (!rb) return;
+    const pr = g.pendingReaction;
+    if (!pr) { rb.classList.add("hidden"); return; }
+    rb.classList.remove("hidden");
+    const cardsBox = $("reaction-cards");
+    if (pr.waiting) {
+      $("reaction-title").textContent = `⏳ Warte auf Reaktion von ${opp.name}…`;
+      $("reaction-prompt").textContent = `${pr.sourceLabel} auf ${pr.targetName}`;
+      cardsBox.innerHTML = "";
+      return;
+    }
+    const kindTxt = pr.kind === "damage" ? `${pr.amount} Schaden`
+      : pr.kind === "guardian_inf" ? `${pr.amount} Infektion`
+      : pr.marker === "spores" ? `${pr.amount} Sporen`
+      : pr.marker === "infektion" ? `${pr.amount} Infektion`
+      : "Lähmung (90°)";
+    $("reaction-title").textContent = `⚡ Reaktion möglich!`;
+    $("reaction-prompt").textContent = `${pr.sourceLabel} trifft ${pr.targetName} (${kindTxt}). Handkarte reaktiv abwerfen, um abzufangen?`;
+    cardsBox.innerHTML = pr.validCards.map(vc =>
+      `<button class="btn btn-sm btn-cyan" data-react-card="${vc.uid}" title="${esc(CHAR_MAP[vc.code].immediate)}">🛡 ${esc(vc.name)} abwerfen</button>`
+    ).join("") + `<button class="btn btn-sm btn-ghost-light" id="btn-react-pass">Durchlassen</button>`;
+    cardsBox.querySelectorAll("[data-react-card]").forEach(b =>
+      b.addEventListener("click", () => sendAction({ type: "react_discard", cardUid: b.dataset.reactCard }))
+    );
+    $("btn-react-pass")?.addEventListener("click", () => sendAction({ type: "react_pass" }));
+  }
+
   function renderBoard(container, pl, isOpp, isMyTurn) {
     const pt = state.pendingTarget;
     const isTargetSide = pt && ((isOpp && pt.validOpp) || (!isOpp && pt.validOwn));
@@ -821,7 +920,7 @@
       if (c.spores > 0) marks.push(`<span class="mk mk-sp" title="Sporen (3 = entfernt + 4 Sch. am Hüter)">● ${c.spores} Sp</span>`);
       if (c.symbiose > 0) marks.push(`<span class="mk mk-sy" title="Symbiose (blockt 1 Sch./neg. Marker)">◆ ${c.symbiose} Sy</span>`);
       if (c.infektion > 0) marks.push(`<span class="mk mk-in" title="Infektion (tickt 1 Sch./Zug, dann −1)">▲ ${c.infektion} In</span>`);
-      if (c.paralyzed) marks.push(`<span class="mk mk-pa" title="90° getappt (keine aktive Fähigkeit)">↻ Getappt</span>`);
+      if (c.tapped) marks.push(`<span class="mk mk-pa" title="90° getappt (Fähigkeit genutzt, entwickelt oder gelähmt)">↻ Getappt (90°)</span>`);
       if (c.evolved) marks.push(`<span class="mk mk-ev" title="Entwickelt (EK liegt sichtbar darunter)">🧬 Entw.</span>`);
       const side = isOpp ? "opp" : "self";
       let btns = "";
@@ -831,26 +930,24 @@
         } else {
           const selfPlayer = state.view.players[state.view.viewerIdx];
           const selfPool = selfPlayer.resPool;
-          const dis = c.paralyzed || c.activated || selfPool < c.effActCost;
+          const dis = c.tapped || selfPool < c.effActCost;
           const hasGuardDisc = selfPlayer.faction === "Pilze" && selfPlayer.guardianEvolved && !selfPlayer.firstActDiscountUsed && !c.freeReady && c.actCost > 0 && c.effActCost < c.actCost;
-          const btnLbl = c.activated ? "Genutzt ✓"
-            : c.paralyzed ? "Gelähmt"
-            : c.freeReady ? "⚡ Gratis"
-            : hasGuardDisc ? (c.effActCost === 0 ? "⚡ Gratis*" : `⚡ ${c.effActCost} ${pl.resType}*`)
-            : `⚡ ${c.effActCost} ${pl.resType}`;
-          const tip = c.activated ? "Diese Runde bereits genutzt"
-            : c.paralyzed ? "Gelähmt — nicht aktivierbar"
+          const btnLbl = c.tapped ? "↻ Getappt"
+            : c.freeReady ? "⚡ Gratis (tappen)"
+            : hasGuardDisc ? (c.effActCost === 0 ? "⚡ Gratis* (tappen)" : `⚡ ${c.effActCost} ${pl.resType}* (tap.)`)
+            : `⚡ ${c.effActCost} ${pl.resType} (tap.)`;
+          const tip = c.tapped ? "Getappt (90°) — richtet sich am Ende deines Zuges wieder auf"
             : selfPool < c.effActCost ? `Braucht ${c.effActCost} ${pl.resType} (Pool: ${selfPool})`
             : hasGuardDisc ? `${meta.abilityName}: ${meta.ability} (Paulinas Sporenwolke: 1. Fähigkeit im Zug −1 MP)`
             : `${meta.abilityName}: ${meta.ability}`;
           btns += `<button class="btn btn-primary" data-act="${c.uid}" title="${esc(tip)}" ${dis ? "disabled" : ""}>${btnLbl}</button>`;
         }
-        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}" title="${esc(meta.evoCondition)}">★ Evo +${c.rarity === "Rare" ? "2" : "1"} EK</button>`;
+        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}" title="${esc(meta.evoCondition)} (tappt den Charakter 90°)">★ Evo +${c.rarity === "Rare" ? "2" : "1"} EK (tap.)</button>`;
       }
       const evoHint = c.evoReady && !isOpp
-        ? `<div class="b-card-evo-hint ready">★ Evolution bereit (+${c.rarity === "Rare" ? "2" : "1"} EK)!</div>`
+        ? `<div class="b-card-evo-hint ready">★ Evolution bereit (+${c.rarity === "Rare" ? "2" : "1"} EK · tappt!)</div>`
         : "";
-      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${c.evolved ? " evolved" : ""}${c.paralyzed ? " tapped" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
+      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${c.evolved ? " evolved" : ""}${c.tapped ? " tapped" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
         ${isTargetSide ? '<div class="target-pill">ZIEL WÄHLEN</div>' : ""}
         <div class="b-card-top">
           <div class="card-thumb-wrap">
@@ -885,8 +982,8 @@
       e.stopPropagation();
       const c = pl.board.find(x => x.uid === el.dataset.act);
       if (!c) return;
-      const ownCodes = new Set(["PRM-C002", "PRM-C005", "PRM-C006", "PRM-C009", "PRM-C011", "PRM-C013", "PRM-C015", "PRM-C019", "PRM-C020", "PRM-C023", "PRM-C025", "PRM-C029"]);
-      const noTargetCodes = new Set(["PRM-C004", "PRM-C007", "PRM-C008", "PRM-C018", "PRM-C022", "PRM-C024"]);
+      const ownCodes = new Set(["PRM-C002", "PRM-C005", "PRM-C011", "PRM-C013", "PRM-C019", "PRM-C020", "PRM-C029"]);
+      const noTargetCodes = new Set(["PRM-C004", "PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C023", "PRM-C024", "PRM-C025", "PRM-C030"]);
       if (noTargetCodes.has(c.code)) sendAction({ type: "activate", cardUid: c.uid });
       else if (ownCodes.has(c.code)) beginTarget(`${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
       else beginTarget(`${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
@@ -899,46 +996,38 @@
 
   function renderActionButtons(self, opp, isMyTurn) {
     const box = $("action-buttons");
-    if (!isMyTurn) { box.innerHTML = `<span class="small">Warte auf Gegner… (Soforteffekt-Abwurf möglich!)</span>`; return; }
+    if (!isMyTurn) { box.innerHTML = `<span class="small">Warte auf Gegner… (Reaktionen sind aktiv)</span>`; return; }
+    const bCost = DATA.meta.basicActionCost ?? 3;
+    const gCost = self.guardianAbilityCost ?? 3;
     let html = "";
     if (self.faction === "Pilze") {
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sp" ${self.resPool < 1 || !opp.board.length ? "disabled" : ""}>1 MP: Sporen</button>`;
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sp" ${self.resPool < bCost || !opp.board.length ? "disabled" : ""}>${bCost} MP: Sporen</button>`;
     } else if (self.faction === "Pflanzen") {
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sy" ${self.resPool < 2 || !self.board.length ? "disabled" : ""}>2 WP: Symb.</button>`;
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-dm" ${self.resPool < 2 ? "disabled" : ""}>${opp.board.length ? "2 WP: 1 Sch." : "2 WP: 1 Sch. (Hüter)"}</button>`;
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sy" ${self.resPool < bCost || !self.board.length ? "disabled" : ""}>${bCost} WP: Symb.</button>`;
     } else {
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-in" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>3 ATP: Inf.</button>`;
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-in" ${self.resPool < bCost || !opp.board.length ? "disabled" : ""}>${bCost} ATP: Inf.</button>`;
     }
     if (!self.guardianUsed) {
       if (self.faction === "Pilze") {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-1" ${self.resPool < 1 || !opp.board.length ? "disabled" : ""}>Hüter: Sporen</button>`;
-        if (self.board.length >= 3) html += `<button class="btn btn-sm btn-primary" id="act-guard-draw" ${self.resPool < 1 ? "disabled" : ""}>Hüter: Ziehen</button>`;
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-1" ${self.resPool < gCost || !opp.board.length ? "disabled" : ""}>Hüter (${gCost}): Sporen</button>`;
       } else if (self.faction === "Pflanzen" && self.guardianEvolved) {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-heal" ${self.resPool < 2 ? "disabled" : ""}>Wurzelgeflecht</button>`;
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-heal" ${self.resPool < 2 ? "disabled" : ""}>Wurzelgeflecht (2)</button>`;
       } else if (self.faction === "Bakterien") {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-inf" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>${self.guardianEvolved ? "Biofilm alle" : "Biofilm"}</button>`;
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-inf" ${self.resPool < gCost || !opp.board.length ? "disabled" : ""}>${self.guardianEvolved ? `Biofilm alle (${gCost})` : `Biofilm (${gCost})`}</button>`;
       }
     }
     if (!self.guardianEvolved && self.ek >= DATA.meta.evoGuardianCost) {
       html += `<button class="btn btn-sm btn-cyan" id="act-evo-g">Hüter entw. (5 EK)</button>`;
     }
-    const excess = state.view.turnNumber >= 2 ? Math.max(0, self.board.length - opp.board.length) : 0;
-    const crowdDmg = excess > 0 ? Math.min(DATA.meta.crowdDamageCap, excess) + (self.dmgBoostAll || 0) : 0;
-    const endLbl = crowdDmg > 0 ? `Zug beenden (Verdrängung −${crowdDmg} HP)` : "Zug beenden";
-    const endTip = crowdDmg > 0
-      ? `Du hast mehr Charaktere (${self.board.length} vs. ${opp.board.length}): Gegner verliert ${crowdDmg} HP am Zugende.`
-      : "Zug beenden";
-    html += `<button class="btn btn-sm btn-danger" id="act-end" title="${esc(endTip)}">${esc(endLbl)}</button>`;
+    html += `<button class="btn btn-sm btn-danger" id="act-end" title="Zug beenden">Zug beenden</button>`;
     box.innerHTML = html;
 
     const bind = (id, fn) => { const e = $(id); if (e) e.addEventListener("click", fn); };
-    bind("act-basic-sp", () => beginTarget("1 MP: Gegner für +1 Sporen", false, true, tid => ({ type: "basic_action", targetUid: tid })));
-    bind("act-basic-sy", () => beginTarget("2 WP: Eigenes Ziel für +1 Symbiose", true, false, tid => ({ type: "basic_action", mode: "symbiose", targetUid: tid })));
-    bind("act-basic-dm", () => beginTarget("2 WP: Gegner für 1 Schaden", false, true, tid => ({ type: "basic_action", mode: "damage", targetUid: tid })));
-    bind("act-basic-in", () => beginTarget("3 ATP: Gegner für +1 Infektion", false, true, tid => ({ type: "basic_action", targetUid: tid })));
+    bind("act-basic-sp", () => beginTarget(`${bCost} MP: Gegner für +1 Sporen`, false, true, tid => ({ type: "basic_action", targetUid: tid })));
+    bind("act-basic-sy", () => beginTarget(`${bCost} WP: Eigenes Ziel für +1 Symbiose`, true, false, tid => ({ type: "basic_action", mode: "symbiose", targetUid: tid })));
+    bind("act-basic-in", () => beginTarget(`${bCost} ATP: Gegner für +1 Infektion`, false, true, tid => ({ type: "basic_action", targetUid: tid })));
     bind("act-guard-1", () => beginTarget("Paulina: Gegner für +1 Sporen", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
-    bind("act-guard-draw", () => sendAction({ type: "guardian_ability", mode: "draw" }));
-    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel reinigen & heilen (+2 Sch. an Gegner)", true, false, tid => ({ type: "guardian_ability", targetUid: tid })));
+    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel +2 HP (+2 Sch. an Gegner)", true, false, tid => ({ type: "guardian_ability", targetUid: tid })));
     bind("act-guard-inf", () => self.guardianEvolved
       ? sendAction({ type: "guardian_ability", mode: "aoe" })
       : beginTarget("Biofilm: Gegner für +1 Infektion", false, true, tid => ({ type: "guardian_ability", targetUid: tid })));
@@ -1103,16 +1192,18 @@
       const c = CHAR_MAP[code]; cnt[code] = (cnt[code] || 0) + 1;
       if (c.rarity === "Rare") rares++;
       if (c.faction !== gf) splash++;
-      const t = Math.min(5, Math.max(1, Math.ceil(ENG.splashCost(c, gf) / DATA.takt[gf])));
-      curve[t - 1]++;
+      const sc = ENG.splashCost(c, gf);
+      const bucket = Math.min(4, Math.max(0, sc - 3)); // 3, 4, 5, 6, 7+
+      curve[bucket]++;
     });
     $("ds-count").textContent = `${state.deck.length}/24`;
     $("ds-splash").textContent = state.isSealed ? `${splash}/∞` : `${splash}/6`;
     $("ds-rare").textContent = rares;
     $("mdb-info").innerHTML = `<strong>${state.deck.length}/24</strong> · ${splash} Splash · ${v.ok ? "Bereit ✓" : "Unvollständig"}`;
     const maxC = Math.max(1, ...curve);
+    const lbls = ["3", "4", "5", "6", "7+"];
     $("cost-curve").innerHTML = curve.map((val, i) =>
-      `<div class="curve-col"><div class="curve-bar" style="height:${Math.max(4, Math.round(val / maxC * 36))}px"></div><span class="curve-lbl">${i === 4 ? "5+" : i + 1}T (${val})</span></div>`
+      `<div class="curve-col"><div class="curve-bar" style="height:${Math.max(4, Math.round(val / maxC * 36))}px"></div><span class="curve-lbl">${lbls[i]} (${val})</span></div>`
     ).join("");
     const rows = Object.entries(cnt).sort((a, b) => CHAR_MAP[a[0]].cost - CHAR_MAP[b[0]].cost);
     $("deck-list").innerHTML = rows.map(([code, n]) => {
