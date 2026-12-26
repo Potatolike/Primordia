@@ -692,7 +692,13 @@
       case "PRM-C006":
       case "PRM-C015":
         healG(p, 2); break;
-      case "PRM-C007": drawCards(st, p, 1); break;
+      case "PRM-C007":
+      case "PRM-C014":
+        p.guardianHp -= 2;
+        addLog(st, `${p.name} zahlt 2 HP für ${hc.name}-Abwurf (${p.guardianHp}/${p.guardianMaxHp} HP).`);
+        checkWin(st);
+        if (st.phase !== "over") drawCards(st, p, 1);
+        break;
       case "PRM-C004":
         if (oppT) {
           if (oppT.symbiose > 0) {
@@ -724,7 +730,6 @@
         if (oppT) dmgChar(st, p, opp, oppT, 2, false, false, false, null, hc.name);
         else dmgGuardian(st, p, opp, 2, false, false, true);
         break;
-      case "PRM-C014": drawCards(st, p, 1); healG(p, 2); break;
       case "PRM-C018":
         if (opp.board.length > 0) for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 1, false, false, false, null, hc.name);
         else dmgGuardian(st, p, opp, 1, false, false, true);
@@ -850,7 +855,7 @@
         let rem = 0;
         if (ownT) rem += cleanseC(p, ownT);
         if (rem === 0 && p.guardianInfektion > 0) { rem += p.guardianInfektion; p.guardianInfektion = 0; }
-        if (rem === 0) gainRes(p, 2);
+        if (rem === 0) gainRes(p, 1);
         break;
       }
       case "PRM-C015":
@@ -859,7 +864,7 @@
         else dmgGuardian(st, p, opp, 1, false, false, true);
         break;
       case "PRM-C019":
-        spendAct(st, p, c, cost); gainRes(p, 3);
+        spendAct(st, p, c, cost); gainRes(p, 2);
         if (ownT) healC(p, ownT, 1);
         break;
       case "PRM-C016":
@@ -915,7 +920,7 @@
         break;
       case "PRM-C025":
         spendAct(st, p, c, cost);
-        gainRes(p, 3);
+        gainRes(p, 2);
         break;
       case "PRM-C029":
         spendAct(st, p, c, cost);

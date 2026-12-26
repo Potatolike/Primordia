@@ -323,7 +323,39 @@ assert.strictEqual(E.applyAction(st, 1, { type: "end_turn" }).ok, true);
 assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, true, "Schlafmohn evoReady muss ab nächstem Zug true sein");
 assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, true, "Schlafmohn darf ab nächstem Zug entwickeln");
 
-console.log("  OK Node-Engine-Smoke-Test (v8.1, Tap durch Symbiose, Fliegenpilz atomar, Mutterkorn-Log, Tolypocladium, keine Sofort-Evo inkl. Schlafmohn, Reaktionen)");
+// 9. Einheitliche Ramp-Skala (Paket 1): Tee +2, Weide-Fallback +1, Lactobacillus +2
+const tee = { uid: "te1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const weide = { uid: "wd1", code: "PRM-C013", name: "Weide", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const lacto = { uid: "lc1", code: "PRM-C025", name: "Lactobacillus rhamnosus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [tee, weide, lacto];
+st.players[0].guardianInfektion = 0;
+st.players[0].resPool = 0;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "te1", targetUid: "te1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, 2, "Tee-Fähigkeit muss +2 WP geben");
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "wd1", targetUid: "wd1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, 3, "Weide-Fallback muss +1 WP geben");
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "lc1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, 5, "Lactobacillus-Fähigkeit muss +2 ATP geben");
+
+// 10. Abwurf-Zieh-Karten (Reishi & Schlafmohn) kosten −2 HP (Selbstkosten, umgehen Schild)
+const rCard = { uid: "rs1", code: "PRM-C007", name: "Reishi", faction: "Pilze", rarity: "Uncommon", cost: 4, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const sCard = { uid: "sm2", code: "PRM-C014", name: "Schlafmohn", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 5, hp: 5, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const deckFiller1 = { uid: "df1", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const deckFiller2 = { uid: "df2", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].hand = [rCard, sCard];
+st.players[0].deck = [deckFiller1, deckFiller2];
+st.players[0].guardianHp = 15;
+st.players[0].guardianShieldCards = 1;
+const handBefore = st.players[0].hand.length;
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "rs1" }).ok, true);
+assert.strictEqual(st.players[0].hand.length, handBefore, "Reishi-Abwurf muss 1 Karte nachziehen");
+assert.strictEqual(st.players[0].guardianHp, 13, "Reishi-Abwurf muss 2 HP kosten");
+assert.strictEqual(st.players[0].guardianShieldCards, 1, "Selbstkosten (−2 HP) dürfen keine Schildkarte verbrauchen");
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "sm2" }).ok, true);
+assert.strictEqual(st.players[0].hand.length, handBefore, "Schlafmohn-Abwurf muss 1 Karte nachziehen");
+assert.strictEqual(st.players[0].guardianHp, 11, "Schlafmohn-Abwurf muss 2 HP kosten (keine Heilung mehr)");
+
+console.log("  OK Node-Engine-Smoke-Test (v8.1, Tap durch Symbiose, Fliegenpilz atomar, Mutterkorn-Log, Tolypocladium, keine Sofort-Evo inkl. Schlafmohn, Ramp +2/+1/+2, Draw-Abwurf −2 HP, Reaktionen)");
 """
     res = subprocess.run([node, "-e", js], cwd=ROOT, capture_output=True, text=True)
     if res.returncode != 0:
