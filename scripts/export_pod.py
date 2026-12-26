@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v4.0 — CMYK-TIFFs (40) & A3-Impositionsbögen (3×4 = 12/Bogen, 0 Schnittverlust) -> druck/druckerei/."""
+"""Primordia v6.0 — CMYK-TIFFs (38) & A3-Impositionsbögen (3×4 = 12/Bogen, 0 Schnittverlust) -> druck/druckerei/."""
 from __future__ import annotations
 
 import math

@@ -1,69 +1,73 @@
-# Primordia v5.1 — Balance-Bericht (Playtest-Turnier)
+# Primordia v6.0 — Balance-Bericht (Playtest-Turnier)
 
-Automatisiert erhoben mit `scripts/playtest_sim.py 100 --splash` gegen `primordia_data.py` v5.1 (**Paulina-Exklusiv-Rabatt nach Entwicklung, 3-HP-Tempo & fairer Splash-Ramp**):
-- **Exklusiver Paulina-Rabatt (nur nach Entwicklung!):** Erst nach der Hüter-Entwicklung (`Sporenwolke`) reduziert **Paulina Agarim** die Kosten der ersten Charakter-Fähigkeit pro Zug um **`−1 MP`** (mind. 0). **Bettina** und **Staphylus** behalten ihre eigenen klaren Rollen — **keine** Kostenreduktionen dort!
-- **Fairer Cross-Faction-Ramp (`gain_res`):** Fremdkarten-Ressourcengewinne werden im Einheits-Takt umgerechnet (`1 MP = 2 WP = 3 ATP` — kein `+3 MP`-Exploit durch *Lactobacillus* / *Tee* mehr!).
-- **Knackigeres Removal:** 12 Motoren-/Glaskanonen-Karten (4 je Fraktion) auf **3 HP** gesenkt; Tanks bleiben bei **4–5 HP**.
-- **Wichtige Werte:** Paulina **25 HP** / Bettina **22 HP** (entw. `Wurzelgeflecht` +2 Sch.) / Staphylus **18 HP** · `Fliegenpilz 2 MP`, `Zauberpilz 3 MP`, `Mutterkorn 2 MP`, `Purpur-Sonnenhut 3 WP` · Verdrängungs-Cap **2 HP/Zug** (mit Simulator-Button-Vorschau) · Deck-Erschöpfung **−2 HP fest**.
+Automatisiert erhoben mit `scripts/playtest_sim.py 100 --splash` gegen `primordia_data.py` v6.0 (**Core-Engine-Overhaul, 3-Zonen-Ressourcenkarte, Fair-Start, Marker-Diät & Bleib-auf-Feld-Evolution**):
+- **Fair-Start:** P1 startet mit **1 Takt**, P2 mit **2 Takten** (`1/2 MP`, `2/4 WP`, `3/6 ATP`) — senkt die Startspieler-Quote von `59,6 %` auf **`51,2 %`**!
+- **Bleib-auf-Feld-Evolution (`0 Takt`, `1×`/Charakter):** Charaktere bleiben nach der Evolution auf dem Feld (1 EK sichtbar darunter). Im Vergleichstest brach eine `1-Takt`-Kostenpflicht den Evolutionssieg auf `0,2 %` ein (und selbst bei `7 EK / 4 G` wurde die Hüter-Entwicklung eine Falle: `42,5–47,5 %`). Mit `0 Takt` (`1×`/Exemplar) bleiben **Evo (`35,6 %`) und K.O. (`64,4 %`)** lebendig und **alle 3 Hüter-Evos klar positiv (`53,3 / 60,6 / 56,1 %`)**!
+- **Direktangriff & Verdrängungs-Cap 1:** Leeres Gegnerfeld erlaubt direkte Treffer auf den gegnerischen Hüter (**Ø 2,29 Direktangriffe/Partie**); Verdrängung ist auf **max. 1 HP/Zug** gedeckelt.
+- **Marker-Diät:** Alle unsichtbaren Einmal-Schilde und Temp-HP ersetzt durch physisch unterlegte **Schildkarten** (max. 2); Lähmung = **90° Tappen**; alle „Gedächtnis“-Evolutionen (*Reishi*, *Rauwolfia*, *Mariendistel*, *Akkermansia*, *Helicobacter*) durch sofort sichtbare Feldzustände ersetzt.
+- **Splash-Anti-Ramp (`gain_res`):** Fremdkarten erzeugen keine Ressourcen (`+MP / +WP / +ATP` nur für die eigene Fraktion) — stoppt den `Backhefe + Tee + Lactobacillus`-Exploit (`72,8 %` → **`44,2 %`** gegen optimiertes Mono-Pilze!).
+- **Feinabstimmung:** Paulina **24 HP** (exklusiver `−1 MP`-Rabatt nach Entwicklung), Bettina **23 HP** (`Chinarinde` `3 WP`), Staphylus **19 HP**.
 
 ---
 
-## 1. Vergleich v4.0 → v5.0 → v5.1 (final)
+## 1. Entwicklung v5.1 → v6.0
 
-| Kennzahl | v4.0 | v5.0 | **v5.1 (final)** |
-|---|---:|---:|---:|
-| **Ø Spieldauer** | 24,4 Züge | 16,2 Züge | **17,3 Züge** |
-| **Zeitlimit / Draws** | 2,1 % | 0,0 % | **0,0 %** |
-| **Pilze / Pflanzen / Bakterien** | 50,0 / 50,2 / 49,8 % | 51,3 / 48,8 / 49,8 % | **52,3 / 47,7 / 50,0 %** |
-| **Siegart (Evo / K.O.)** | 49,0 / 48,9 % | 56,7 / 43,3 % | **52,9 / 47,1 %** |
-| **Hüter-Evo A/B (Bettina)** | — | 44,2 % *(gesamt 50,0 %)* | **60,8 %** *(gesamt 59,2 %!)* |
-| **Schwächste Evo (900 Sp.)** | `E. coli` 14× | `E. coli` 94× | **`S. griseus` 81×** |
+| Kennzahl | v5.1 | **v6.0 (final)** |
+|---|---:|---:|
+| **Grundset-Karten** | 37 | **35** (1× 3-Zonen-Ressource!) |
+| **Ø Spieldauer** | 17,3 Züge | **12,7 Züge** |
+| **Startspieler (P1 / P2)** | 59,6 / 40,4 % | **51,2 / 48,8 %** |
+| **Zeitlimit / Draws** | 0,0 % | **0,0 %** |
+| **Pilze / Pflanzen / Bakterien** | 52,3 / 47,7 / 50,0 % | **50,7 / 51,7 / 47,7 %** |
+| **Siegart (Evo / K.O.)** | 52,9 / 47,1 % | **35,6 / 64,4 %** |
+| **Hüter-Evo A/B (Pil / Pfl / Bak)** | 55,8 / 60,8 / 60,8 % | **53,3 / 60,6 / 56,1 %** |
+| **Schwächste Evo (900 Sp.)** | `S. griseus` 81× | **`Mutterkorn` 54×** |
 
 ---
 
 ## 2. 900 Mono-Fraktions-Partien (100 / Paarung)
 
-- **Ø Züge:** **17,3** · **Startspieler:** P1 **59,6 %** / P2 **40,4 %**
-- **Siegart:** Evo 476 (**52,9 %**) · K.O. 424 (**47,1 %**) · Zeitlimit 0 (**0,0 %**)
-- **Events / Spiel:** Sporen-Pops **1,43** · Char-Evos **14,24** · Hüter-Evos **1,40** · Verdrängung **18,32**
-- **Gegenprobe (2. unabhängiger 900er-Seed):** Pilze **50,0 %** · Pflanzen **49,8 %** · Bakterien **50,2 %** · Ø **17,1 Züge** · Evo **54,1 %** / K.O. **45,9 %**
+- **Ø Züge:** **12,7** · **Startspieler:** P1 **51,2 %** / P2 **48,8 %**
+- **Siegart:** Evo 320 (**35,6 %**) · K.O. 580 (**64,4 %**) · Zeitlimit 0 (**0,0 %**)
+- **Events / Spiel:** Sporen-Pops **1,81** · Char-Evos **11,29** · Hüter-Evos **1,15** · Verdräng.-Sch. **9,69** · Direktangriffe **2,29**
 
 | Fraktion | Siegrate | Siege / Spiele |
 |---|---:|---:|
-| **Pilze** | **52,3 %** | 314 / 600 |
-| **Pflanzen** | **47,7 %** | 286 / 600 |
-| **Bakterien** | **50,0 %** | 300 / 600 |
+| **Pilze** | **50,7 %** | 304 / 600 |
+| **Pflanzen** | **51,7 %** | 310 / 600 |
+| **Bakterien** | **47,7 %** | 286 / 600 |
 
 | Paarung (P1 vs. P2) | P1–P2 | P1-Quote | Ø Züge | Evo % / K.O. % |
 |---|---:|---:|---:|---:|
-| Pilze vs. Pilze | 58–42 | 58,0 % | 19,4 | 45 % / 55 % |
-| Pilze vs. Pflanzen | 69–31 | 69,0 % | 17,8 | 75 % / 25 % |
-| Pilze vs. Bakterien | 53–47 | 53,0 % | 17,2 | 30 % / 70 % |
-| Pflanzen vs. Pilze | 50–50 | 50,0 % | 16,2 | 72 % / 28 % |
-| Pflanzen vs. Pflanzen | 66–34 | 66,0 % | 16,0 | 99 % / 1 % |
-| Pflanzen vs. Bakterien | 63–37 | 63,0 % | 17,3 | 58 % / 42 % |
-| Bakterien vs. Pilze | 58–42 | 58,0 % | 17,5 | 37 % / 63 % |
-| Bakterien vs. Pflanzen | 58–42 | 58,0 % | 18,7 | 55 % / 45 % |
-| Bakterien vs. Bakterien | 61–39 | 61,0 % | 15,6 | 5 % / 95 % |
+| Pilze vs. Pilze | 53–47 | 53,0 % | 13,3 | 15 % / 85 % |
+| Pilze vs. Pflanzen | 65–35 | 65,0 % | 13,7 | 42 % / 58 % |
+| Pilze vs. Bakterien | 39–61 | 39,0 % | 11,8 | 18 % / 82 % |
+| Pflanzen vs. Pilze | 46–54 | 46,0 % | 13,1 | 40 % / 60 % |
+| Pflanzen vs. Pflanzen | 58–42 | 58,0 % | 13,0 | 85 % / 15 % |
+| Pflanzen vs. Bakterien | 70–30 | 70,0 % | 12,7 | 43 % / 57 % |
+| Bakterien vs. Pilze | 54–46 | 54,0 % | 11,8 | 24 % / 76 % |
+| Bakterien vs. Pflanzen | 41–59 | 41,0 % | 13,8 | 47 % / 53 % |
+| Bakterien vs. Bakterien | 35–65 | 35,0 % | 11,2 | 6 % / 94 % |
 
 ---
 
-## 3. Sonder-Tests (Hüter-Evo A/B & Splash)
+## 3. Sonder-Tests (Hüter-Evo A/B, Splash & Triple-Ramp)
 
-- **360 gespiegelte Hüter-Evo A/B-Partien (mit vs. ohne Hüter-Evo):**
-  - **Gesamt:** **59,2 %** (213/360) — Hüter entwickeln lohnt sich jetzt für **alle 3 Fraktionen** stark!
-  - **Pilze (`Paulina`):** **55,8 %** (67/120) · **Pflanzen (`Bettina`):** **60,8 %** (73/120) · **Bakterien (`Staphylus`):** **60,8 %** (73/120)
+- **Hüter-Evo A/B (180 Partien / Fraktion, mit vs. ohne Hüter-Evo):**
+  - **Pilze (`Paulina`):** **53,3 %** · **Pflanzen (`Bettina`):** **60,6 %** · **Bakterien (`Staphylus`):** **56,1 %**
 - **297 zufällige Splash-Partien (P1 18+6 vs. P2 Mono):**
-  - Ø **17,9 Züge** · P1 Splash **44,4 %** vs. P2 Mono **55,6 %** · Evo **48,8 %** / K.O. **51,2 %** · Zeitlimit **0,0 %**
-  - Pilze **45,5 %** (90/198) · Pflanzen **47,5 %** (94/198) · Bakterien **57,1 %** (113/198)
+  - Ø **13,3 Züge** · P1 Splash **39,1 %** vs. P2 Mono **60,9 %** · Evo **30,0 %** / K.O. **70,0 %** · Zeitlimit **0,0 %**
+  - Pilze **43,9 %** · Pflanzen **50,5 %** · Bakterien **55,6 %**
+- **Triple-Ramp-Stresstest (`Pilze + 3× Tee + 3× Lactobacillus` vs. optimiertes Mono-Pilze, 120 Spiele):**
+  - Mit Cross-Faction-Ramp: `72,8 %` *(Exploit!)* → Mit Anti-Ramp-Regel (`gain_res` nur eigene Fraktion): **`44,2 %`** *(behoben!)*
 
 ---
 
 ## 4. Alle 30 Evolutionsbedingungen (Auslösungen in 900 Spielen)
 
-Spanne: **81× bis 1.021×** — alle 30 Karten lösen zuverlässig aus!
-- **Top 5:** `Lactobacillus rhamnosus` (**1.021**), `Chinarinde` (**981**), `Fliegenpilz` (**868**), `Mariendistel` (**776**), `Rauwolfia` (**735**)
-- **Bottom 5:** `Streptomyces griseus` (**81**), `Shiitake` (**94**), `Mutterkorn` (**102**), `Escherichia coli` (**105**), `Mycobacterium tuberculosis` (**122**)
+Spanne: **54× bis 757×** — alle 30 Karten lösen zuverlässig aus (0 tote Karten)!
+- **Top 5:** `Lactobacillus rhamnosus` (**757**), `Mariendistel` (**721**), `Weide` (**666**), `Fliegenpilz` (**600**), `Holunder` (**550**)
+- **Bottom 5:** `Mutterkorn` (**54**), `Akkermansia muciniphila` (**82**), `Escherichia coli` (**92**), `Chinarinde` (**99**), `Mycobacterium tuberculosis` (**100**)
 
 ## Reproduzieren
 ```powershell

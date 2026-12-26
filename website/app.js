@@ -1,4 +1,4 @@
-/* Primordia v5.1 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
+/* Primordia v6.0 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
 (() => {
   "use strict";
 
@@ -106,12 +106,13 @@
       const badges = [
         `<span class="stat-badge stat-hp">♥ ${lc.hp}/${lc.maxHp} HP</span>`,
       ];
-      if (lc.tempHp > 0) badges.push(`<span class="stat-badge">+${lc.tempHp} Temp-HP</span>`);
+      if (lc.shieldCards > 0) badges.push(`<span class="stat-badge stat-shield">🛡 ${lc.shieldCards} Schild</span>`);
       if (lc.spores > 0) badges.push(`<span class="stat-badge" style="border-color:#7f4e22;color:#7f4e22">● ${lc.spores}/3 Sporen</span>`);
       if (lc.symbiose > 0) badges.push(`<span class="stat-badge" style="border-color:var(--pflanzen);color:var(--pflanzen)">◆ ${lc.symbiose}/3 Symbiose</span>`);
       if (lc.infektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lc.infektion} Infektion</span>`);
-      if (lc.paralyzed) badges.push(`<span class="stat-badge" style="border-color:#6b3d8f;color:#6b3d8f">✕ Gelähmt</span>`);
-      if (lc.evoReady) badges.push(`<span class="stat-badge stat-ek">★ EVOLUTION BEREIT (+${lc.rarity === "Rare" ? 2 : 1} EK)</span>`);
+      if (lc.paralyzed) badges.push(`<span class="stat-badge" style="border-color:#6b3d8f;color:#6b3d8f">↻ Getappt (90°)</span>`);
+      if (lc.evolved) badges.push(`<span class="stat-badge stat-evo">🧬 Entw.</span>`);
+      else if (lc.evoReady) badges.push(`<span class="stat-badge stat-ek">★ EVOLUTION BEREIT (+${lc.rarity === "Rare" ? 2 : 1} EK)</span>`);
       let note = "";
       if (lc.isPassive) note = "Passive Fähigkeit — kein Aktivieren nötig.";
       else if (lc.paralyzed) note = "Aktive Fähigkeit in diesem Zug durch Lähmung blockiert.";
@@ -128,8 +129,7 @@
       ];
       if (lp.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTWICKELT</span>`);
       if (lp.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lp.guardianInfektion} Infektion</span>`);
-      if (lp.guardianPoisonImmune) badges.push(`<span class="stat-badge">Gift-Immun</span>`);
-      if (lp.guardianDmgReduce > 0) badges.push(`<span class="stat-badge">−${lp.guardianDmgReduce} Schaden</span>`);
+      if (lp.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield">🛡 ${lp.guardianShieldCards} Schild</span>`);
       liveEl.innerHTML = `<div class="zoom-live-title">Hüter-Status (${esc(lp.name)})</div><div class="zoom-live-badges">${badges.join("")}</div><div class="zoom-live-note">Deck: ${lp.deckCount} · Hand: ${lp.handCount} · Ablage: ${lp.discardCount}</div>`;
       liveEl.classList.remove("hidden");
     } else {
@@ -791,8 +791,7 @@
     if (pl.deckCount === 0) badges.push(`<span class="stat-badge stat-warn" title="Nächstes Ziehen mischt Ablage neu und kostet 2 HP">Deck leer (−2 HP)</span>`);
     if (pl.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
     if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf" title="1 Sch./Zug, dann −1">▲ ${pl.guardianInfektion} Inf.</span>`);
-    if (pl.guardianPoisonImmune) badges.push(`<span class="stat-badge">Immun</span>`);
-    if (pl.guardianDmgReduce > 0) badges.push(`<span class="stat-badge">−${pl.guardianDmgReduce} Sch.</span>`);
+    if (pl.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield" title="Verdeckte Schildkarte: fängt nächsten Schaden/Effekt ab">🛡 ${pl.guardianShieldCards} Schild</span>`);
     const gAbName = pl.guardianEvolved ? gc.evoAbilityName : gc.abilityName;
     const gAbText = pl.guardianEvolved ? gc.evoAbility : gc.ability;
     container.innerHTML = `
@@ -818,11 +817,12 @@
     const cardsHtml = pl.board.map(c => {
       const meta = CHAR_MAP[c.code];
       const marks = [`<span class="mk mk-hp" title="Lebenspunkte">♥ ${c.hp}/${c.maxHp}</span>`];
-      if (c.tempHp > 0) marks.push(`<span class="mk mk-th" title="Temporäre HP">+${c.tempHp}</span>`);
+      if (c.shieldCards > 0) marks.push(`<span class="mk mk-sh" title="Schildkarte: fängt nächsten Schaden/Effekt ab">🛡 ${c.shieldCards}</span>`);
       if (c.spores > 0) marks.push(`<span class="mk mk-sp" title="Sporen (3 = entfernt + 4 Sch. am Hüter)">● ${c.spores} Sp</span>`);
       if (c.symbiose > 0) marks.push(`<span class="mk mk-sy" title="Symbiose (blockt 1 Sch./neg. Marker)">◆ ${c.symbiose} Sy</span>`);
       if (c.infektion > 0) marks.push(`<span class="mk mk-in" title="Infektion (tickt 1 Sch./Zug, dann −1)">▲ ${c.infektion} In</span>`);
-      if (c.paralyzed) marks.push(`<span class="mk mk-pa" title="Gelähmt (keine aktive Fähigkeit)">✕ Gel.</span>`);
+      if (c.paralyzed) marks.push(`<span class="mk mk-pa" title="90° getappt (keine aktive Fähigkeit)">↻ Getappt</span>`);
+      if (c.evolved) marks.push(`<span class="mk mk-ev" title="Entwickelt (EK liegt sichtbar darunter)">🧬 Entw.</span>`);
       const side = isOpp ? "opp" : "self";
       let btns = "";
       if (!isOpp && isMyTurn && !pt) {
@@ -850,7 +850,7 @@
       const evoHint = c.evoReady && !isOpp
         ? `<div class="b-card-evo-hint ready">★ Evolution bereit (+${c.rarity === "Rare" ? "2" : "1"} EK)!</div>`
         : "";
-      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
+      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${c.evolved ? " evolved" : ""}${c.paralyzed ? " tapped" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
         ${isTargetSide ? '<div class="target-pill">ZIEL WÄHLEN</div>' : ""}
         <div class="b-card-top">
           <div class="card-thumb-wrap">
@@ -905,7 +905,7 @@
       html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sp" ${self.resPool < 1 || !opp.board.length ? "disabled" : ""}>1 MP: Sporen</button>`;
     } else if (self.faction === "Pflanzen") {
       html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sy" ${self.resPool < 2 || !self.board.length ? "disabled" : ""}>2 WP: Symb.</button>`;
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-dm" ${self.resPool < 2 || !opp.board.length ? "disabled" : ""}>2 WP: 1 Sch.</button>`;
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-dm" ${self.resPool < 2 ? "disabled" : ""}>${opp.board.length ? "2 WP: 1 Sch." : "2 WP: 1 Sch. (Hüter)"}</button>`;
     } else {
       html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-in" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>3 ATP: Inf.</button>`;
     }
@@ -952,12 +952,13 @@
     box.innerHTML = self.hand.map(c => {
       const m = CHAR_MAP[c.code];
       const boardFull = self.board.length >= DATA.meta.boardLimit;
-      const canPlay = isMyTurn && self.resPool >= c.summonCost && !boardFull;
+      const canPlay = isMyTurn && self.resPool >= c.summonCost;
       const isSp = c.faction !== self.faction;
       const rCls = m.role === "Kombo" ? "role-kombo" : "role-grundlage";
+      const playLbl = boardFull ? `Ersetzen (${c.summonCost})` : `Rufen (${c.summonCost})`;
       const playTip = !isMyTurn ? "Erst in deinem Zug rufbar"
-        : boardFull ? "Spielfeld voll (max. 5)"
         : self.resPool < c.summonCost ? `Braucht ${c.summonCost} ${self.resType} (Pool: ${self.resPool})`
+        : boardFull ? `Feld voll (5/5): ${c.name} rufen und 1 eigenen Charakter ersetzen`
         : `${c.name} rufen (${c.summonCost} ${self.resType})`;
       return `<div class="h-card ${canPlay ? "can-play" : "unaffordable"}" data-card-code="${c.code}" tabindex="0">
         <div class="card-thumb-wrap">
@@ -972,17 +973,24 @@
         <div class="h-card-ability" title="${esc(m.abilityName + ': ' + m.ability)}"><strong>${esc(m.abilityName)}:</strong> ${esc(m.ability)}</div>
         <div class="h-card-discard" title="${esc(m.immediate)}">⚡ ${esc(m.immediateShort)}</div>
         <div class="h-card-btns">
-          <button class="btn btn-primary" data-play="${c.uid}" title="${esc(playTip)}" ${canPlay ? "" : "disabled"}>Rufen (${c.summonCost})</button>
+          <button class="btn btn-primary" data-play="${c.uid}" data-full="${boardFull ? "1" : "0"}" title="${esc(playTip)}" ${canPlay ? "" : "disabled"}>${playLbl}</button>
           <button class="btn btn-cyan" data-disc="${c.uid}" title="${esc('Abwurf: ' + m.immediate)}">⚡ Abwurf</button>
         </div>
       </div>`;
     }).join("");
     box.querySelectorAll("[data-zoom]").forEach(el => el.addEventListener("click", () => openZoom(el.dataset.zoom)));
-    box.querySelectorAll("[data-play]").forEach(el => el.addEventListener("click", () => sendAction({ type: "play", cardUid: el.dataset.play })));
+    box.querySelectorAll("[data-play]").forEach(el => el.addEventListener("click", () => {
+      const uid = el.dataset.play;
+      if (el.dataset.full === "1") {
+        beginTarget("Feld voll (5/5): Wähle eigenen Charakter zum Ersetzen", true, false, tid => ({ type: "play", cardUid: uid, replaceUid: tid }));
+      } else {
+        sendAction({ type: "play", cardUid: uid });
+      }
+    }));
     box.querySelectorAll("[data-disc]").forEach(el => el.addEventListener("click", () => {
       const c = self.hand.find(x => x.uid === el.dataset.disc);
       if (!c) return;
-      const ownTgt = new Set(["PRM-C002", "PRM-C006", "PRM-C007", "PRM-C011", "PRM-C013", "PRM-C014", "PRM-C015", "PRM-C020", "PRM-C025", "PRM-C029"]);
+      const ownTgt = new Set(["PRM-C002", "PRM-C003", "PRM-C005", "PRM-C006", "PRM-C007", "PRM-C011", "PRM-C013", "PRM-C014", "PRM-C015", "PRM-C016", "PRM-C020", "PRM-C025", "PRM-C029"]);
       const oppTgt = new Set(["PRM-C001", "PRM-C004", "PRM-C008", "PRM-C010", "PRM-C012", "PRM-C017", "PRM-C021", "PRM-C022", "PRM-C024", "PRM-C026", "PRM-C028"]);
       if (ownTgt.has(c.code) && self.board.length > 0) beginTarget(`Abwurf ${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
       else if (oppTgt.has(c.code) && opp.board.length > 0) beginTarget(`Abwurf ${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
@@ -1160,8 +1168,7 @@
       const alt = DATA.pools.common.find(x => !used.has(x) && CHAR_MAP[x].faction !== only);
       if (alt) { used.delete(pack[0]); pack[0] = alt; used.add(alt); }
     }
-    const fres = ["PRM-R001", "PRM-R002", "PRM-R003"].sort(() => Math.random() - 0.5);
-    pack.push(fres[0], fres[1], Math.random() < 0.75 ? "PRM-R004" : fres[2]);
+    pack.push("PRM-R001", "PRM-R001", "PRM-R002");
     return pack;
   }
 
@@ -1212,9 +1219,9 @@
 
   function renderBoosterView(reveal = [], newly = new Set()) {
     const owned = Object.keys(state.collection.counts).length;
-    $("col-progress").textContent = `${owned} / 37`;
+    $("col-progress").textContent = `${owned} / 35`;
     $("packs-opened").textContent = `${state.collection.packs || 0} Booster geöffnet`;
-    $("col-bar").style.width = `${Math.round(owned / 37 * 100)}%`;
+    $("col-bar").style.width = `${Math.round(owned / 35 * 100)}%`;
     if (reveal.length) {
       $("pack-reveal").innerHTML = reveal.map((code, i) => {
         const c = ALL_CARDS[code];

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Primordia v5.1 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
+Primordia v6.0 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
 Prüft:
-  1. Alle Pflichtdateien & 37×2 WebP-Bilder + Regelheft-PDF existieren.
+  1. Alle Pflichtdateien & 35×2 WebP-Bilder + Regelheft-PDF existieren (keine alten R003/R004-Reste).
   2. Lokaler statischer HTTP-Server liefert überall HTTP 200 (0 fehlende Assets).
   3. Alle Pfade in website/data.js sind 100 % relativ (GitHub-Pages-kompatibel!).
   4. Keine alten /api/-Server-Aufrufe oder ../-Links in HTML/JS.
@@ -105,7 +105,7 @@ def check_js_delimiters(path: Path) -> None:
 
 
 def main() -> None:
-    print("=== Primordia v5.1 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
+    print("=== Primordia v6.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
 
     core_files = [
         "index.html", "style.css", "data.js", "engine.js", "p2p.js", "app.js",
@@ -121,7 +121,10 @@ def main() -> None:
     assert m, "window.PRIMORDIA_DATA nicht in website/data.js gefunden!"
     data = json.loads(m.group(1))
     all_items = data["guardians"] + data["characters"] + data["resources"]
-    assert len(all_items) == 37, f"Erwartete 37 Karten, fand {len(all_items)}"
+    assert len(all_items) == 35, f"Erwartete 35 Karten, fand {len(all_items)}"
+    for stale in ("PRM-R003.webp", "PRM-R004.webp"):
+        assert not (WEB / "cards" / stale).exists(), f"Veraltete Datei noch vorhanden: cards/{stale}"
+        assert not (WEB / "thumbnails" / stale).exists(), f"Veraltete Datei noch vorhanden: thumbnails/{stale}"
     for it in all_items:
         for key in ("img", "thumb"):
             val = it[key]
@@ -129,7 +132,7 @@ def main() -> None:
             assert (WEB / val).is_file(), f"Bild fehlt: website/{val}"
     pdf_rel = data["meta"]["rulebookPdf"]
     assert not pdf_rel.startswith("/") and ".." not in pdf_rel and (WEB / pdf_rel).is_file()
-    print("  OK data.js (37 Karten, 100 % relative WebP/PDF-Pfade)")
+    print("  OK data.js (35 Karten, 100 % relative WebP/PDF-Pfade, 0 Alt-Reste)")
 
     # 2. Keine Server-/API-Reste & gültige JS-Klammern
     for fname in ("index.html", "app.js", "engine.js", "p2p.js"):
@@ -177,7 +180,11 @@ def main() -> None:
         assert tok in css_txt, f"A11y-Regel fehlt in style.css: {tok}"
     for tok in ('addEventListener("contextmenu"', 'addEventListener("pointerdown"', "resolveCardContext", "hashchange", "host_ready", "Verdrängung −"):
         assert tok in app_txt, f"Feature fehlt in app.js: {tok}"
-    assert "gainRes(" in eng_txt and "firstActDiscountUsed" in eng_txt, "v5.1 gainRes / firstActDiscountUsed fehlt in engine.js"
+    assert "gainRes(" in eng_txt and "firstActDiscountUsed" in eng_txt, "gainRes / firstActDiscountUsed fehlt in engine.js"
+    for tok in ("p1StartingTakt", "shieldCards", "evolved", "replaceUid"):
+        assert tok in eng_txt, f"v6.0-Token fehlt in engine.js: {tok}"
+    for tok in ("tapped", "stat-shield", "Ersetzen"):
+        assert tok in app_txt, f"v6.0-Token fehlt in app.js: {tok}"
     p2p_txt = (WEB / "p2p.js").read_text(encoding="utf-8")
     for tok in ('dc.readyState === "open"', "PRM[012]-", "onconnectionstatechange"):
         assert tok in p2p_txt, f"P2P-Fix fehlt in p2p.js: {tok}"

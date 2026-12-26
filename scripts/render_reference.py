@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v4.0 — Beidseitige Spieler-Referenzkarte (816×1112 px @ 300 dpi, Dextrous-Botanik-Stil)."""
+"""Primordia v6.0 — Beidseitige Spieler-Referenzkarte (816×1112 px @ 300 dpi, Dextrous-Botanik-Stil)."""
 from __future__ import annotations
 
 import sys
@@ -51,9 +51,9 @@ def make_front() -> Image.Image:
     x, w = SL + 22, SW - 44
     for num, head, col, bh, body in [
         ("1", "START DES ZUGES", (102, 58, 138), 118, "Infektion tickt (1 Sch./Marker, dann −1). Passive Effekte. 1 Karte ziehen (P1 überspringt Zug 1)."),
-        ("2", "RESSOURCEN AUFDECKEN", GOLD, 118, "Gemäß Hüter aufdecken (1/2/3; ent. 2/4/6). Fremdfarbe = eigene Ressource. Kein Verfall!"),
-        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (max. 5) · Fähigk. (1×/Zug) · Hüter · Basisaktion · Abwurf (auch Gegnerzug) · Evolution (Rare = 2 EK) · Hüter entw. (5 EK, beendet Zug!)."),
-        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP/Überschuss (max. 2 HP/Zug). Handlimit 7. Lähmung endet."),
+        ("2", "RESSOURCEN AUFDECKEN", GOLD, 118, "Gemäß Hüter (1/2/3; ent. 2/4/6). Start: P1 1T / P2 2T. Kein Verfall!"),
+        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (5, 5/5 ersetzen) · Fähigk. · Hüter · Basis · Abwurf/Schild · Evo (bleibt! EK darunter) · Hüter entw. (5 EK)."),
+        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP (max. 1/Zug). Handlimit 7. Getappte (90°) aufrichten."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + bh], radius=14, fill=WHITE, outline=col, width=2)
         d.ellipse([x + 14, y + 14, x + 56, y + 56], fill=col)
@@ -69,7 +69,7 @@ def make_front() -> Image.Image:
     d.text((x, y), "1 Takt  =  1 MP (Pilze)  =  2 WP (Pflanzen)  =  3 ATP (Bakterien)", font=resolve_font("bold", 18), fill=INK); y += 30
     for cost, col, desc in [
         ("1 MP", FACTION_HEX["Pilze"], "1 Sporen-Marker auf gegnerischen Charakter."),
-        ("2 WP", FACTION_HEX["Pflanzen"], "1 Symbiose (eigen) ODER 1 Schaden (Gegner)."),
+        ("2 WP", FACTION_HEX["Pflanzen"], "1 Symbiose (eigen) ODER 1 Sch. (leer = Hüter)."),
         ("3 ATP", FACTION_HEX["Bakterien"], "1 Infektions-Marker auf gegnerischen Charakter."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + 42], radius=10, fill=WHITE, outline=col, width=2)
@@ -81,7 +81,7 @@ def make_front() -> Image.Image:
     y += 8
     d.rounded_rectangle([x, y, x + w, y + 64], radius=12, fill=PARCHMENT_DARK, outline=CYAN, width=2)
     d.text((FINAL_W // 2, y + 20), "SPLASH-KOSTEN (BIS 6 FREMDKARTEN IM 24ER-DECK)", font=resolve_font("bold", 15), fill=CYAN, anchor="mm")
-    d.text((FINAL_W // 2, y + 45), "(Fremdkosten / Fremd-Takt aufgerundet + 1) × eigener Takt", font=resolve_font("regular", 17), fill=INK, anchor="mm")
+    d.text((FINAL_W // 2, y + 45), "(Kosten / Fremd-Takt aufgerundet + 1) × Takt · kein Fremd-Ramp", font=resolve_font("regular", 16), fill=INK, anchor="mm")
     d.text((FINAL_W // 2, SB - 24), f"{GAME_META['players']} · {GAME_META['duration']} · {GAME_META['age']}", font=resolve_font("bold", 17), fill=MUTED, anchor="mm")
     return img
 
@@ -110,7 +110,7 @@ def make_back() -> Image.Image:
         evo_tot = g["res_per_round"] + g["evo_res_bonus"]
         d.rounded_rectangle([x, y, x + w, y + 54], radius=10, fill=WHITE, outline=col, width=2)
         d.text((x + 16, y + 18), f"{g['name']} ({g['faction']})", font=resolve_serif_font("bold", 18), fill=col, anchor="lm")
-        d.text((x + w - 16, y + 18), f"{g['hp']} HP · +{g['res_per_round']}->{evo_tot} {g['res_type']} · Burst +{g['evo_burst']}", font=resolve_font("bold", 15), fill=INK, anchor="rm")
+        d.text((x + w - 16, y + 18), f"{g['hp']} HP · +{g['res_per_round']}»{evo_tot} {g['res_type']} · Burst +{g['evo_burst']}", font=resolve_font("bold", 15), fill=INK, anchor="rm")
         d.text((x + 16, y + 40), f"{g['ability_name']}  |  Entw.: {g['evo_ability_name']}", font=resolve_font("regular", 15), fill=MUTED, anchor="lm")
         y += 60
 
@@ -118,7 +118,7 @@ def make_back() -> Image.Image:
     d.rounded_rectangle([x, y, x + w, y + 64], radius=12, fill=OLIVE, outline=GOLD, width=2)
     d.text((FINAL_W // 2, y + 21), "SIEG: 10 EK  ODER  HÜTER 0 HP", font=resolve_serif_font("bold", 20), fill=WHITE, anchor="mm")
     d.text((FINAL_W // 2, y + 46), "Deck 24 (max. 3×)  ·  Feld 5  ·  Hand 7  ·  Start 5 (1× Mulligan)", font=resolve_font("regular", 16), fill=PARCHMENT, anchor="mm")
-    d.text((FINAL_W // 2, SB - 24), "Deck leer -> Ablage neu mischen & −2 HP (Erschöpfung)", font=resolve_font("bold", 16), fill=MUTED, anchor="mm")
+    d.text((FINAL_W // 2, SB - 24), "Deck leer » Ablage neu mischen & −2 HP (Erschöpfung)", font=resolve_font("bold", 16), fill=MUTED, anchor="mm")
     return img
 
 

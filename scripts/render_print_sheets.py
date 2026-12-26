@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v4.0 — 5× A4-Heimdruckbögen (3×3, echte 63×88 mm @ 300 dpi) -> druck/heimdruck/."""
+"""Primordia v6.0 — 4× A4-Heimdruckbögen (3×3, echte 63×88 mm @ 300 dpi) -> druck/heimdruck/."""
 from __future__ import annotations
 
 import math

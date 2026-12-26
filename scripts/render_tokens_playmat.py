@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — Spielmaterial-Generator (@ 300 dpi, Dextrous-Botanik-Stil):
-  - druck/heimdruck/Primordia_Tokens_A4.png         (A4 Ausschneide-Marker: 12× Sporen, 12× Symbiose, 12× Infektion, 6× Lähmung, 6× Gift-Immun)
+Primordia v6.0 — Spielmaterial-Generator (@ 300 dpi, Dextrous-Botanik-Stil):
+  - druck/heimdruck/Primordia_Tokens_A4.png         (A4 Ausschneide-Marker: 16× Sporen, 16× Symbiose, 16× Infektion = 48 Marker)
   - druck/heimdruck/Primordia_Playmat_A3.png        (A3 1-Spieler-Spielmatte, 2× drucken für 2 Spieler)
   - druck/heimdruck/Primordia_Playtest_Sheet_A4.png (A4 Playtest-Protokollbogen für echte Tisch-Partien)
 """
@@ -48,13 +48,11 @@ def make_tokens_a4() -> Image.Image:
     d.text((96, 78), "PRIMORDIA — MARKER-BOGEN (48 STÜCK)", font=resolve_serif_font("bold", 58), fill=WHITE, anchor="lm")
     d.text((96, 138), f"Edition v{GAME_META['version']}  ·  A4 @ 300 dpi (100 % drucken, ideal auf 250–300 g/m² Karton)", font=resolve_font("regular", 25), fill=(242, 245, 224), anchor="lm")
 
-    # 6 Spalten × 8 Reihen = 48 runde Marker (Ø ≈ 26 mm = 307 px!)
+    # 6 Spalten × 8 Reihen = 48 runde Marker — Marker-Diät v6.0: nur 3 Marker-Typen!
     specs = (
-        [("SPOREN", (122, 78, 45), (198, 139, 89), draw_spore_icon)] * 12
-        + [("SYMBIOSE", (45, 110, 53), (107, 180, 111), draw_shield_icon)] * 12
-        + [("INFEKTION", (28, 92, 158), (96, 169, 232), draw_bio_icon)] * 12
-        + [("LÄHMUNG", (104, 58, 140), (186, 142, 224), draw_pause_icon)] * 6
-        + [("IMMUN", (34, 128, 118), (112, 208, 198), draw_droplet_icon)] * 6
+        [("SPOREN", (122, 78, 45), (198, 139, 89), draw_spore_icon)] * 16
+        + [("SYMBIOSE", (45, 110, 53), (107, 180, 111), draw_shield_icon)] * 16
+        + [("INFEKTION", (28, 92, 158), (96, 169, 232), draw_bio_icon)] * 16
     )
     cols, rows = 6, 8
     rad = 148
@@ -76,7 +74,7 @@ def make_tokens_a4() -> Image.Image:
     # Fußzeile mit Kurzlegende
     d.line([(96, H - 148), (W - 96, H - 148)], fill=OLIVE, width=3)
     d.text((W // 2, H - 104), "Sporen: 3 = Entfernen + 4 Sch.  ·  Symbiose: blockt 1 Sch./Marker  ·  Infektion: 1 Sch./Zug (-1); ab 2: +1 Takt", font=resolve_font("bold", 24), fill=INK, anchor="mm")
-    d.text((W // 2, H - 58), "Lähmung: nächste aktive Fähigk. aussetzen  ·  Immun: keine neuen Sporen/Infektion", font=resolve_font("regular", 23), fill=MUTED, anchor="mm")
+    d.text((W // 2, H - 58), "Marker-Diät v6.0: Tappen (90° drehen) = Lähmung  ·  Verdeckte Karte unterlegen = Schildkarte", font=resolve_font("regular", 23), fill=MUTED, anchor="mm")
     return img
 
 
@@ -121,8 +119,8 @@ def make_playmat_a3() -> Image.Image:
     d.text((2350, by + 60), "DEIN HÜTER  ·  HP-ZÄHLER", font=resolve_font("bold", 30), fill=WHITE, anchor="mm")
 
     # Rechts: Ressourcendeck & Persistenter Pool
-    slot(2920, by, 780, 1080, "RESSOURCENDECK", "30 Karten (MP / WP / ATP)", outline=OLIVE, fill=(232, 236, 216), accent=OLIVE)
-    slot(3760, by, 1040, 1080, "RESSOURCEN-POOL", "KEIN VERFALL AM ZUGENDE!\n1 Takt = 1 MP = 2 WP = 3 ATP", outline=GOLD, fill=(248, 244, 224), accent=OLIVE_DARK)
+    slot(2920, by, 780, 1080, "RESSOURCENDECK", "30× Ressourcenkarte (3 Zonen)", outline=OLIVE, fill=(232, 236, 216), accent=OLIVE)
+    slot(3760, by, 1040, 1080, "RESSOURCEN-POOL", "KEIN VERFALL AM ZUGENDE!\nP1: 1 Takt / P2: 2 Takte Start", outline=GOLD, fill=(248, 244, 224), accent=OLIVE_DARK)
 
     # ── EK-Fortschrittsleiste (1–10, mit Hervorhebung bei 5 = Hüter entwickeln!) ──
     ty, th = 2730, 300
@@ -144,9 +142,9 @@ def make_playmat_a3() -> Image.Image:
 
     # ── Kompakte Fuß-Referenz ──
     d.rounded_rectangle([160, 3090, W - 160, 3360], radius=22, fill=PARCHMENT_DARK, outline=LINE_LIGHT, width=3)
-    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken (Start: 1 Takt!)   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evolution)   »   4. Ende (Verdrängung max. 2, Hand 7)", font=resolve_font("bold", 28), fill=INK, anchor="lm")
-    d.text((220, 3234), "BASISAKTION:   Pilze 1 MP = 1 Sporen   |   Pflanzen 2 WP = 1 Symbiose ODER 1 Schaden   |   Bakterien 3 ATP = 1 Infektion", font=resolve_font("bold", 28), fill=OLIVE, anchor="lm")
-    d.text((220, 3304), "* Startspieler zieht in Zug 1 keine Karte  ·  Verdrängung erst ab Runde 2  ·  Hüter entwickeln (5 EK: 1 bleibt liegen, 4 zurück) beendet den Zug sofort", font=resolve_font("regular", 25), fill=MUTED, anchor="lm")
+    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evo unter Char.)   »   4. Ende (Verdrängung max. 1, Hand 7)", font=resolve_font("bold", 26), fill=INK, anchor="lm")
+    d.text((220, 3234), "BASISAKTION:   Pilze 1 MP = 1 Sporen   |   Pflanzen 2 WP = 1 Symbiose ODER 1 Sch. (leer = Hüter)   |   Bakterien 3 ATP = 1 Infektion", font=resolve_font("bold", 27), fill=OLIVE, anchor="lm")
+    d.text((220, 3304), "* P1 zieht in Zug 1 keine Karte  ·  Bleib-auf-Feld-Evo (1×/Char., EK darunter)  ·  90° drehen = gelähmt  ·  Verdeckt unterlegen = Schildkarte", font=resolve_font("regular", 24), fill=MUTED, anchor="lm")
     return img
 
 
@@ -202,9 +200,9 @@ def make_playtest_sheet() -> Image.Image:
     draw_star(d, m + 42, y + 48, 18, fill=GOLD)
     d.text((m + 78, y + 48), "BEOBACHTUNGS-SCHWERPUNKTE AUS DEM SIMULATOR (900 SPIELE)", font=resolve_serif_font("bold", 30), fill=OLIVE_DARK, anchor="lm")
     notes = [
-        "1. Unteres Feld bei Evolutionsbedingungen prüfen: Escherichia coli, Rauwolfia, Tee, Backhefe & Mariendistel — lassen sie sich am Tisch gut auslösen?",
-        "2. Fühlt sich der 2-HP-Erschöpfungsschaden beim Deck-Neumischen fair und spürbar genug an?",
-        "3. Wie verständlich ist die Takt-Umrechnung (1 MP = 2 WP = 3 ATP) bei Splash-Karten?",
+        "1. Fair-Start (P1 = 1 Takt / P2 = 2 Takte): Fühlt sich der Startvorteil am Tisch ausgeglichen an?",
+        "2. Marker-Diät: Funktionieren Schildkarten (verdeckt unterlegen) & 90° Tappen flüssig ohne Verwirrung?",
+        "3. Bleib-auf-Feld-Evolution (1×/Char., EK sichtbar darunter) & 5/5-Ersetzen — leicht nachzuhalten?",
         "4. Notizen für nächste Balancing-Runde:",
     ]
     ny = y + 106

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v4.0 — Collector's Binder (A4 @ 300 dpi, Dextrous-Botanik-Stil) -> druck/heimdruck/sammelordner/."""
+"""Primordia v6.0 — Collector's Binder (A4 @ 300 dpi, Dextrous-Botanik-Stil) -> druck/heimdruck/sammelordner/."""
 from __future__ import annotations
 
 import sys
@@ -50,7 +50,7 @@ def make_cover() -> Image.Image:
 
     bw, bh, gp = 460, 176, 42
     bx0 = (A4_W - (4 * bw + 3 * gp)) // 2
-    for i, (big, sub) in enumerate([("37", "Karten im Grundset"), ("12 / 9 / 9", "Common / Unc. / Rare"), ("3", "Hüter"), ("12+", "Empfohlenes Alter")]):
+    for i, (big, sub) in enumerate([("35", "Karten im Grundset"), ("12 / 9 / 9", "Common / Unc. / Rare"), ("3", "Hüter"), ("12+", "Empfohlenes Alter")]):
         bx = bx0 + i * (bw + gp)
         d.rounded_rectangle([bx, 1980, bx + bw, 1980 + bh], radius=22, fill=OLIVE, outline=WHITE, width=3)
         d.text((bx + bw // 2, 2048), big, font=resolve_serif_font("bold", 56), fill=(252, 232, 148), anchor="mm")
@@ -59,7 +59,7 @@ def make_cover() -> Image.Image:
     d.rounded_rectangle([260, 2500, A4_W - 260, 2720], radius=22, fill=(32, 40, 12), outline=GOLD, width=3)
     d.text((A4_W // 2, 2566), "SAMMLUNG VON:", font=resolve_serif_font("bold", 34), fill=GOLD, anchor="mm")
     d.line([(460, 2662), (A4_W - 460, 2662)], fill=PARCHMENT, width=3)
-    d.text((A4_W // 2, A4_H - 186), "20 Booster = Komplettset (37/37)  ·  40 Booster = Playset (alle 30 Charaktere 3×)", font=resolve_font("bold", 30), fill=PARCHMENT, anchor="mm")
+    d.text((A4_W // 2, A4_H - 186), "20 Booster = Komplettset (35/35)  ·  40 Booster = Playset (alle 30 Charaktere 3×)", font=resolve_font("bold", 30), fill=PARCHMENT, anchor="mm")
     d.text((A4_W // 2, A4_H - 126), f"Primordia v{GAME_META['version']}  ·  {GAME_META['players']}  ·  {GAME_META['duration']}  ·  {GAME_META['age']}", font=resolve_font("regular", 26), fill=(214, 222, 204), anchor="mm")
     return img
 
@@ -69,15 +69,15 @@ def make_checklist() -> Image.Image:
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, A4_W, 180], fill=OLIVE)
     d.rectangle([0, 180, A4_W, 192], fill=CYAN)
-    d.text((90, 74), "PRIMORDIA — SAMMELLISTE (37 KARTEN)", font=resolve_serif_font("bold", 62), fill=WHITE, anchor="lm")
-    d.text((90, 134), f"Edition v{GAME_META['version']}  ·  12 Common / 9 Uncommon / 9 Rare / 3 Hüter / 4 Ress. & EK  ·  Playset = 3× je Charakter", font=resolve_font("regular", 26), fill=PARCHMENT, anchor="lm")
+    d.text((90, 74), "PRIMORDIA — SAMMELLISTE (35 KARTEN)", font=resolve_serif_font("bold", 62), fill=WHITE, anchor="lm")
+    d.text((90, 134), f"Edition v{GAME_META['version']}  ·  12 Common / 9 Uncommon / 9 Rare / 3 Hüter / 2 Ress. & EK  ·  Playset = 3× je Charakter", font=resolve_font("regular", 26), fill=PARCHMENT, anchor="lm")
 
     y, m, tw = 228, 84, A4_W - 168
     groups = [
-        ("PILZE (MP) — 10 Charaktere + 1 Hüter + 1 Ressource", FACTION_HEX["Pilze"], [c for c in CHARACTERS if c["faction"] == "Pilze"] + [g for g in GUARDIANS if g["faction"] == "Pilze"] + [r for r in RESOURCES if r["faction"] == "Pilze"]),
-        ("PFLANZEN (WP) — 10 Charaktere + 1 Hüter + 1 Ressource", FACTION_HEX["Pflanzen"], [c for c in CHARACTERS if c["faction"] == "Pflanzen"] + [g for g in GUARDIANS if g["faction"] == "Pflanzen"] + [r for r in RESOURCES if r["faction"] == "Pflanzen"]),
-        ("BAKTERIEN (ATP) — 10 Charaktere + 1 Hüter + 1 Ressource", FACTION_HEX["Bakterien"], [c for c in CHARACTERS if c["faction"] == "Bakterien"] + [g for g in GUARDIANS if g["faction"] == "Bakterien"] + [r for r in RESOURCES if r["faction"] == "Bakterien"]),
-        ("ALLE FRAKTIONEN — Evolutionskarte", CYAN, [r for r in RESOURCES if r["faction"] == "Alle"]),
+        ("PILZE (MP) — 10 Charaktere + 1 Hüter", FACTION_HEX["Pilze"], [c for c in CHARACTERS if c["faction"] == "Pilze"] + [g for g in GUARDIANS if g["faction"] == "Pilze"]),
+        ("PFLANZEN (WP) — 10 Charaktere + 1 Hüter", FACTION_HEX["Pflanzen"], [c for c in CHARACTERS if c["faction"] == "Pflanzen"] + [g for g in GUARDIANS if g["faction"] == "Pflanzen"]),
+        ("BAKTERIEN (ATP) — 10 Charaktere + 1 Hüter", FACTION_HEX["Bakterien"], [c for c in CHARACTERS if c["faction"] == "Bakterien"] + [g for g in GUARDIANS if g["faction"] == "Bakterien"]),
+        ("ALLE FRAKTIONEN — Ressourcen- & Evolutionskarte", CYAN, list(RESOURCES)),
     ]
     for title, col, items in groups:
         d.rounded_rectangle([m, y, m + tw, y + 58], radius=12, fill=col)
@@ -136,7 +136,7 @@ def make_example_decks() -> Image.Image:
             d.text((x + 114, ly + 64), f"{it['code']} · {it['faction']} · Kosten {it['cost']} · HP {it['hp']}", font=resolve_font("regular", 19), fill=MUTED, anchor="lm")
             d.ellipse([x + cw - 66, ly + 35, x + cw - 44, ly + 57], fill=RARITY_COLORS[it["rarity"]], outline=(80, 80, 80), width=1)
             ly += 106
-        d.text((x + cw // 2, y + ch - 46), "Dazu: 30 Ressourcenkarten + 10 EK-Vorrat", font=resolve_font("bold", 20), fill=MUTED, anchor="mm")
+        d.text((x + cw // 2, y + ch - 46), "Dazu: 30× Ressourcenkarte + 10 EK-Vorrat", font=resolve_font("bold", 20), fill=MUTED, anchor="mm")
     d.text((A4_W // 2, A4_H - 60), "Splash-Kosten: (Fremdkosten / Fremd-Takt aufgerundet + 1) × eigener Takt", font=resolve_font("bold", 24), fill=OLIVE_DARK, anchor="mm")
     return img
 

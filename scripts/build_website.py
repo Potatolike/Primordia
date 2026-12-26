@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — Exportiert primordia_data.py nach website/data.js.
+Primordia v6.0 — Exportiert primordia_data.py nach website/data.js.
 Alle Pfade sind 100 % relativ (kein führender Slash!), damit die Web-App sowohl lokal
 als auch auf GitHub Pages (inkl. Unterpfaden wie https://<user>.github.io/<repo>/) funktioniert.
 """
@@ -107,7 +107,11 @@ def main() -> None:
             "boardLimit": GAME_META["board_limit"],
             "handLimit": GAME_META["hand_limit"],
             "openingHand": GAME_META["opening_hand"],
-            "startingTakt": GAME_META.get("starting_takt", 1),
+            "p1StartingTakt": GAME_META["p1_starting_takt"],
+            "p2StartingTakt": GAME_META["p2_starting_takt"],
+            "charEvoCostTakt": GAME_META["char_evo_cost_takt"],
+            "shieldCardCap": GAME_META["shield_card_cap"],
+            "cardCountTotal": GAME_META["card_count_total"],
             "sealedPacks": GAME_META["sealed_packs"],
             "boosterSize": GAME_META["booster_size"],
             "boosterPriceEur": GAME_META["booster_price_eur"],
@@ -123,18 +127,19 @@ def main() -> None:
         },
         "balance": {
             "monoGames": 900,
-            "avgTurns": 17.3,
-            "p1WinPct": 59.6,
-            "p2WinPct": 40.4,
-            "evoWinPct": 52.9,
-            "koWinPct": 47.1,
+            "avgTurns": 12.7,
+            "p1WinPct": 51.2,
+            "p2WinPct": 48.8,
+            "evoWinPct": 35.6,
+            "koWinPct": 64.4,
             "timeWinPct": 0.0,
-            "pilzePct": 52.3,
-            "pflanzenPct": 47.7,
-            "bakterienPct": 50.0,
+            "pilzePct": 50.7,
+            "pflanzenPct": 51.7,
+            "bakterienPct": 47.7,
             "splashGames": 297,
-            "splashWinPct": 44.4,
-            "monoVsSplashPct": 55.6,
+            "splashWinPct": 39.1,
+            "monoVsSplashPct": 60.9,
+            "directGuardianHitsAvg": 2.29,
         },
         "takt": TAKT_VALUE,
         "factionResource": FACTION_RESOURCE,
@@ -213,7 +218,7 @@ def main() -> None:
     js += f"window.PRIMORDIA_DATA = {json.dumps(payload, ensure_ascii=False, indent=2)};\n"
     out_file = out_dir / "data.js"
     out_file.write_text(js, encoding="utf-8")
-    print(f"OK website/data.js ({out_file.stat().st_size / 1024:.1f} KB, 37 Karten, relative Pfade)")
+    print(f"OK website/data.js ({out_file.stat().st_size / 1024:.1f} KB, 35 Karten, relative Pfade)")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v5.1 — Single Source of Truth.
+Primordia v6.0 — Single Source of Truth.
 Alle Kartendaten, Hüter, Ressourcen, Glossar, Spielregeln, Pfade und Font-Helper
 für Kartenrenderer, Druckpipeline, Spreadsheet, Dextrous-CSV, Simulator und Website.
 """
@@ -170,7 +170,7 @@ def resolve_font(weight: str = "regular", size: int = 24):
 GAME_META: Dict[str, Any] = {
     "title": "PRIMORDIA",
     "subtitle": "Das Evolutions-Kartenspiel",
-    "version": "5.1",
+    "version": "6.0",
     "players": "2 Spieler",
     "duration": "20–30 Minuten",
     "age": "Ab 12 Jahren",
@@ -184,12 +184,15 @@ GAME_META: Dict[str, Any] = {
     "board_limit": 5,
     "hand_limit": 7,
     "opening_hand": 5,
-    "starting_takt": 1,            # Start-Pool: 1 Takt (1 MP / 2 WP / 3 ATP) — kein leerer Zug 1!
+    "p1_starting_takt": 1,         # Fair-Start: P1 startet mit 1 Takt (+1 in Zug 1 = 2 Takte)
+    "p2_starting_takt": 2,         # Fair-Start: P2 startet mit 2 Takten (+1 in Zug 1 = 3 Takte)
+    "char_evo_cost_takt": 0,       # Bleib-auf-Feld-Evolution: 0 Takt (1x pro Charakter, EK darunter)
+    "shield_card_cap": 2,          # Max. 2 verdeckte Schildkarten unter einem Ziel
     "res_deck_size": 30,
-    "card_count_total": 37,
+    "card_count_total": 35,
     "card_count_characters": 30,
     "card_count_guardians": 3,
-    "card_count_resources": 4,
+    "card_count_resources": 2,
     "booster_price_eur": 1.99,
     "booster_size": 10,
     "sealed_packs": 6,
@@ -197,7 +200,7 @@ GAME_META: Dict[str, Any] = {
     "box_40_price_eur": 59.99,
     "binder_price_eur": 19.99,
     "crowd_damage_per_excess": 1,  # Verdrängungsschaden pro überschüssigem Charakter
-    "crowd_damage_cap": 2,         # Maximaler Verdrängungsschaden pro Zug
+    "crowd_damage_cap": 1,         # Maximaler Verdrängungsschaden pro Zug
     "spore_breakthrough_dmg": 4,   # Hüterschaden bei 3 Sporen (5 mit ent. Paulina)
     "rare_evo_ek": 2,              # Rare-Charaktere bringen 2 EK bei Evolution
     "guardian_inf_cap": 2,         # Max. Infektions-Marker gleichzeitig auf einem Hüter
@@ -334,27 +337,30 @@ GLOSSARY: List[Dict[str, str]] = [
         ),
     },
     {
-        "term": "Lähmung (Marker)",
-        "short": "Keine aktive Fähigkeit im nächsten Zug",
+        "term": "Tappen / Lähmung (90° drehen)",
+        "short": "Kein Marker nötig: 90° gedreht = keine aktive Fähigkeit",
         "detail": (
-            "Ein gelähmter Charakter kann in seinem nächsten Zug seine aktive Fähigkeit nicht "
-            "einsetzen (passive Effekte bleiben aktiv). Der Marker wird am Ende jenes Zuges entfernt."
+            "Ein getappter (gelähmter) Charakter wird um 90° gedreht — kein extra Marker nötig! "
+            "Er kann in seinem nächsten Zug seine aktive Fähigkeit nicht einsetzen (passive Effekte "
+            "bleiben aktiv) und wird am Ende jenes Zuges wieder aufrecht gedreht."
         ),
     },
     {
-        "term": "Gift-Immunität",
-        "short": "Immun gegen neue Sporen & Infektion",
+        "term": "Schildkarte (verdeckt unterlegen)",
+        "short": "Fängt nächsten Schaden oder neg. Effekt komplett ab (max. 2)",
         "detail": (
-            "Ein geschütztes Ziel kann bis zum angegebenen Zeitpunkt keine neuen Sporen- oder "
-            "Infektions-Marker erhalten (bereits liegende Marker bleiben davon unberührt)."
+            "Eine Karte wird verdeckt unter deinen Hüter oder einen Charakter geschoben (z. B. die "
+            "abgeworfene Handkarte oder 1 Karte vom Stapel). Trifft Schaden oder ein negativer Marker "
+            "bzw. Effekt, wird stattdessen 1 Schildkarte abgelegt (Ausnahme: Treponema pallidum ignoriert Schilde)."
         ),
     },
     {
-        "term": "Verdrängung",
-        "short": "Mehr Charaktere = 1 Sch./Überschuss (max. 2)",
+        "term": "Verdrängung & Direktangriff",
+        "short": "Leer = Direktangriff auf Hüter; Verdrängung max. 1 HP/Zug",
         "detail": (
-            "Am Ende deiner Aktionsphase (ab Runde 2): Hast du mehr Charaktere auf dem Feld als "
-            "dein Gegner, verliert der gegnerische Hüter 1 HP pro überschüssigem Charakter (höchstens 2 HP pro Zug)."
+            "Hat der Gegner 0 Charaktere auf dem Feld, treffen direkte Schadensfähigkeiten (und 2 WP: 1 Sch.) "
+            "sofort den gegnerischen Hüter. Am Ende deiner Aktionsphase (ab Runde 2): Hast du mehr Charaktere "
+            "auf dem Feld als dein Gegner, verliert der gegnerische Hüter 1 HP (höchstens 1 HP pro Zug)."
         ),
     },
 ]
@@ -369,7 +375,7 @@ GUARDIANS: List[Dict[str, Any]] = [
         "short_name": "Agarus",
         "faction": "Pilze",
         "rarity": "Guardian",
-        "hp": 25,
+        "hp": 24,
         "res_type": "MP",
         "res_per_round": 1,
         "evo_res_bonus": 1,       # Gesamt 2 MP/Runde nach Entwicklung
@@ -391,7 +397,7 @@ GUARDIANS: List[Dict[str, Any]] = [
         "short_name": "Oakus",
         "faction": "Pflanzen",
         "rarity": "Guardian",
-        "hp": 22,
+        "hp": 23,
         "res_type": "WP",
         "res_per_round": 2,
         "evo_res_bonus": 2,       # Gesamt 4 WP/Runde nach Entwicklung
@@ -413,7 +419,7 @@ GUARDIANS: List[Dict[str, Any]] = [
         "short_name": "Staphylus",
         "faction": "Bakterien",
         "rarity": "Guardian",
-        "hp": 18,
+        "hp": 19,
         "res_type": "ATP",
         "res_per_round": 3,
         "evo_res_bonus": 3,       # Gesamt 6 ATP/Runde nach Entwicklung
@@ -463,8 +469,8 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Mutterkorn", "scientific_name": "Claviceps purpurea",
         "faction": "Pilze", "rarity": "Common", "role": "Grundlage",
         "cost": 2, "hp": 4, "act_cost": 1, "is_passive": False,
-        "immediate_short": "Blocke nächste 2 Sch.",
-        "immediate": "Verhindere die nächsten 2 Schaden an einem eigenen Ziel bis zum Ende dieses Zuges.",
+        "immediate_short": "Schildkarte unterlegen",
+        "immediate": "Lege diese Karte verdeckt als Schildkarte unter ein eigenes Ziel (fängt nächsten Schaden/Effekt ab).",
         "ability_name": "Ergot-Alkaloid",
         "ability": "Füge einem gegnerischen Charakter 2 Schaden zu und heile 2 HP am eigenen Hüter.",
         "evo_condition": "2+ Schaden verursacht ODER Hüter geheilt mit 2+ Charakteren auf dem Feld.",
@@ -489,8 +495,8 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Aspergillus terreus", "scientific_name": "Aspergillus terreus",
         "faction": "Pilze", "rarity": "Uncommon", "role": "Kombo",
         "cost": 2, "hp": 3, "act_cost": 1, "is_passive": False,
-        "immediate_short": "Charakter +2 HP (Zug)",
-        "immediate": "Ein eigener Charakter erhält +2 HP bis zum Ende des Zuges.",
+        "immediate_short": "Heile 2 HP / Schild",
+        "immediate": "Heile 2 HP an einem eigenen Charakter (bei Voll-HP: lege diese Karte als Schildkarte darunter).",
         "ability_name": "Lovastatin-Schub",
         "ability": "Ein anderer eigener Charakter erhält +1 HP und darf seine Fähigkeit diesen Zug gratis erneut nutzen.",
         "evo_condition": "Du hast in diesem Zug 2+ Charakterfähigkeiten aktiviert.",
@@ -519,7 +525,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate": "Ziehe 1 Charakterkarte von deinem Deck.",
         "ability_name": "Vitalpilz",
         "ability": "Reishi +1 HP (max. 7) und +1 Symbiose; hat Reishi 5+ HP, ziehe zusätzlich 1 Karte.",
-        "evo_condition": "Reishi hat 5+ HP und mind. 1 gegnerischen Zug überlebt.",
+        "evo_condition": "Reishi hat 5+ HP und trägt 1+ Symbiose.",
         "flavour": "Als Pilz der Unsterblichkeit verehrt — reich an Triterpenen und Beta-Glucanen.",
         "res_icon": "MP.png", "art_file": "ganoderma_lucidum.png",
     },
@@ -554,11 +560,11 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Zauberpilz", "scientific_name": "Psilocybe cubensis",
         "faction": "Pilze", "rarity": "Rare", "role": "Kombo",
         "cost": 3, "hp": 3, "act_cost": 1, "is_passive": False,
-        "immediate_short": "1 Lähmung auf Gegner",
-        "immediate": "Lege 1 Lähmungs-Marker auf einen gegnerischen Charakter.",
+        "immediate_short": "Tappe (lähme) 1 Gegner",
+        "immediate": "Tappe (lähme) einen gegnerischen Charakter (90° drehen).",
         "ability_name": "Psilocybin-Rausch",
-        "ability": "Lähme 1 Gegner + 1 Sporen. War er schon gelähmt oder trug Sporen: ziehe 1 Karte & 1 Sch. am Hüter.",
-        "evo_condition": "Ein gegn. Charakter ist gelähmt und du hast 2+ Charaktere auf dem Feld.",
+        "ability": "Tappe 1 Gegner + 1 Sporen. War er getappt oder trug Sporen: ziehe 1 Karte & 1 Sch. am Hüter.",
+        "evo_condition": "Ein gegn. Charakter ist getappt und du hast 2+ Charaktere auf dem Feld.",
         "flavour": "Psilocybin wird im Körper zu Psilocin; erforscht gegen Depressionen und PTBS.",
         "res_icon": "MP.png", "art_file": "psilocybe_cubensis.png",
     },
@@ -594,7 +600,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C015", "dextrous_num": "C0015", "file_slug": "Chinarinde",
         "name": "Chinarinde", "scientific_name": "Cinchona officinalis",
         "faction": "Pflanzen", "rarity": "Common", "role": "Grundlage",
-        "cost": 4, "hp": 5, "act_cost": 1, "is_passive": False,
+        "cost": 3, "hp": 5, "act_cost": 1, "is_passive": False,
         "immediate_short": "+2 WP / Heile 2 HP",
         "immediate": "+2 WP (eigener Zug) ODER heile 2 HP an deinem Hüter.",
         "ability_name": "Chinin-Therapie",
@@ -611,7 +617,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "+2 WP (eigener Zug)",
         "immediate": "+2 WP (nur im eigenen Zug einsetzbar).",
         "ability_name": "Coffein-Kick",
-        "ability": "Erhalte +2 WP; ein eigener Charakter erhält +1 HP bis zum Ende des Zuges.",
+        "ability": "Erhalte +2 WP und heile 1 HP an eigenem Charakter (bei Voll-HP: lege 1 Schildkarte darunter).",
         "evo_condition": "Du hast in diesem Zug insgesamt 6+ WP ausgegeben.",
         "flavour": "Polyphenole schützen Zellen, Coffein hält den Stoffwechsel wach.",
         "res_icon": "WP.png", "art_file": "camellia_sinensis.png",
@@ -621,11 +627,11 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Rauwolfia", "scientific_name": "Rauvolfia serpentina",
         "faction": "Pflanzen", "rarity": "Uncommon", "role": "Kombo",
         "cost": 4, "hp": 4, "act_cost": 1, "is_passive": False,
-        "immediate_short": "Halbiere nächsten Sch.",
-        "immediate": "Halbiere den nächsten Schaden an einem eigenen Ziel (aufgerundet verhindert).",
+        "immediate_short": "Schildkarte unterlegen",
+        "immediate": "Lege diese Karte verdeckt als Schildkarte unter deinen Hüter oder einen eigenen Charakter.",
         "ability_name": "Reserpin-Ruhe",
-        "ability": "Hüterschaden −2 bis nächster Zug & lähme 1 Gegner; nahm Hüter 0 Sch. letzten Zug: ziehe 1 Karte.",
-        "evo_condition": "Ein gegn. Charakter ist gelähmt ODER dein Hüter nahm letzten Zug 0 Schaden.",
+        "ability": "Tappe (lähme) 1 Gegner & lege 1 Schildkarte unter deinen Hüter; trägt er 1+ Schildkarte: ziehe 1 Karte.",
+        "evo_condition": "Ein gegn. Charakter ist getappt ODER dein Hüter trägt eine Schildkarte.",
         "flavour": "Reserpin dämpft Überreaktionen — früher ein Mittel gegen Bluthochdruck.",
         "res_icon": "WP.png", "art_file": "rauvolfia_serpentina.png",
     },
@@ -647,11 +653,11 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Mariendistel", "scientific_name": "Silybum marianum",
         "faction": "Pflanzen", "rarity": "Uncommon", "role": "Kombo",
         "cost": 4, "hp": 5, "act_cost": 1, "is_passive": False,
-        "immediate_short": "Gift-Immun (Zug)",
-        "immediate": "1 eigenes Ziel erhält Gift-Immunität bis zum Ende dieses Zuges.",
+        "immediate_short": "1 Marker weg + Schild",
+        "immediate": "Entferne 1 negativen Marker von eigenem Ziel und lege diese Karte als Schildkarte darunter.",
         "ability_name": "Silymarin-Schild",
-        "ability": "Alle eigenen Ziele Gift-Immun + 1 Symbiose; 1 Sch. an 1 Gegner je 2 eigene Symbiose-Marker.",
-        "evo_condition": "Mariendistel hat 1 gegn. Zug überlebt ODER du hast 3+ Symbiose auf dem Feld.",
+        "ability": "1 Schildkarte unter deinen Hüter + 1 Symbiose auf eigenen Char.; 1 Sch. an Gegner je 2 eigene Symbiose.",
+        "evo_condition": "Du hast 3+ Symbiose auf dem Feld ODER dein Hüter trägt eine Schildkarte.",
         "flavour": "Silymarin stabilisiert Zellmembranen der Leber und blockiert Gifte.",
         "res_icon": "WP.png", "art_file": "silybum_marianum.png",
     },
@@ -676,8 +682,8 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "1 Karte + Heile 2 HP",
         "immediate": "Ziehe 1 Charakterkarte und heile 2 HP an deinem Hüter.",
         "ability_name": "Opioid-Betäubung",
-        "ability": "Hüter ignoriert Effekte & Verdrängung bis nächster Zug; lähme 1 Gegner und ziehe 1 Karte.",
-        "evo_condition": "Du kontrollierst 3+ Charaktere ODER 2+ Symbiose & 1 gelähmter Gegner.",
+        "ability": "Lege 1 Schildkarte unter deinen Hüter, tappe (lähme) 1 Gegner und ziehe 1 Karte.",
+        "evo_condition": "Du kontrollierst 3+ Charaktere ODER 2+ Symbiose & 1 getappter Gegner.",
         "flavour": "Morphin und Codein schalten Schmerzsignale aus — mächtige wie riskante Alkaloide.",
         "res_icon": "WP.png", "art_file": "papaver_somniferum.png",
     },
@@ -740,11 +746,11 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Akkermansia muciniphila", "scientific_name": "Akkermansia muciniphila",
         "faction": "Bakterien", "rarity": "Common", "role": "Grundlage",
         "cost": 5, "hp": 5, "act_cost": 1, "is_passive": False,
-        "immediate_short": "+2 HP & Gift-Immun",
-        "immediate": "1 eigener Charakter erhält +2 HP und Gift-Immunität bis zum Zugende.",
+        "immediate_short": "Heile 2 HP + Schild",
+        "immediate": "Heile 2 HP an einem eigenen Charakter und lege diese Karte als Schildkarte darunter.",
         "ability_name": "Schleimbarriere",
         "ability": "Eigenem Charakter +1 Symbiose & heile 2 HP; füge 1 gegn. Charakter 1 Schaden zu.",
-        "evo_condition": "Akkermansia hat 4+ HP und mind. 1 gegnerischen Zug überlebt.",
+        "evo_condition": "Akkermansia hat 4+ HP und trägt 1+ Symbiose oder eine Schildkarte.",
         "flavour": "Erneuert die schützende Schleimschicht der Darmwand und fördert die Stoffwechselgesundheit.",
         "res_icon": "ATP.png", "art_file": "akkermansia_muciniphila.png",
     },
@@ -770,7 +776,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate": "Füge dem gegnerischen Hüter sofort 2 direkten Schaden zu.",
         "ability_name": "Schleichende Gefahr",
         "ability": "Passiv: Zu Beginn jedes eigenen Zuges verliert der gegn. Hüter 1 HP und du erhältst +1 ATP.",
-        "evo_condition": "Helicobacter hat 2 volle eigene Runden auf dem Feld überlebt.",
+        "evo_condition": "Gegnerischer Hüter hat 15 oder weniger HP ODER trägt 1+ Infektion.",
         "flavour": "Überlebt in Magensäure und bleibt oft jahrelang unbemerkt, bis Geschwüre entstehen.",
         "res_icon": "ATP.png", "art_file": "helicobacter_pylori.png",
     },
@@ -792,11 +798,11 @@ CHARACTERS: List[Dict[str, Any]] = [
         "name": "Clostridium botulinum", "scientific_name": "Clostridium botulinum",
         "faction": "Bakterien", "rarity": "Rare", "role": "Kombo",
         "cost": 7, "hp": 3, "act_cost": 2, "is_passive": False,
-        "immediate_short": "1 Lähmung + 1 Karte",
-        "immediate": "1 Lähmungs-Marker auf einen gegnerischen Charakter und ziehe 1 Charakterkarte.",
+        "immediate_short": "Tappe 1 Gegner + 1 Karte",
+        "immediate": "Tappe (lähme) einen gegnerischen Charakter und ziehe 1 Charakterkarte.",
         "ability_name": "Botox-Lähmung",
-        "ability": "Bis zu 2 Gegner je 1 Lähmung & 1 Schaden; bei 2 getroffenen Zielen ziehe 1 Karte.",
-        "evo_condition": "Mind. 2 gegn. Charaktere sind gelähmt (oder Gegner hat 0 ungelähmte).",
+        "ability": "Bis zu 2 Gegner je tappen & 1 Schaden; bei 2 getroffenen Zielen ziehe 1 Karte.",
+        "evo_condition": "Mind. 2 gegn. Charaktere sind getappt (oder Gegner hat 0 ungetappte).",
         "flavour": "Sein Neurotoxin ist eines der stärksten Gifte — in Winzdosen hilft es in der Medizin.",
         "res_icon": "ATP.png", "art_file": "clostridium_botulinum.png",
     },
@@ -806,9 +812,9 @@ CHARACTERS: List[Dict[str, Any]] = [
         "faction": "Bakterien", "rarity": "Rare", "role": "Kombo",
         "cost": 7, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "2 Sch. (ign. Symbiose)",
-        "immediate": "2 Schaden an gegnerischem Ziel (ignoriert Symbiose-Marker).",
+        "immediate": "2 Schaden an gegnerischem Ziel (ignoriert Symbiose & Schilde).",
         "ability_name": "Gewebe-Penetration",
-        "ability": "Ignoriert Symbiose & Immunität: 3 Sch. + 1 Infektion an Gegner (oder am gegn. Hüter!).",
+        "ability": "Ignoriert Symbiose & Schilde: 3 Sch. + 1 Infektion an Gegner (oder direkt am gegn. Hüter!).",
         "evo_condition": "Gegnerisches Ziel hat durch Treponema Schaden erlitten und trägt 1+ Infektion.",
         "flavour": "Schraubt sich mit seiner charakteristischen Spiralform tief durch Gewebebarrieren.",
         "res_icon": "ATP.png", "art_file": "treponema_pallidum.png",
@@ -828,35 +834,21 @@ CHARACTERS: List[Dict[str, Any]] = [
     },
 ]
 
-# ── Ressourcen- & Evolutionskarten (4) ───────────────────────────────────────
+# ── Ressourcen- & Evolutionskarten (2 — 35-Karten-Grundset!) ─────────────────
 RESOURCES: List[Dict[str, Any]] = [
     {
-        "code": "PRM-R001", "file_slug": "MP", "symbol": "MP",
-        "name": "Myzelpunkte", "faction": "Pilze", "rarity": "Resource",
+        "code": "PRM-R001", "file_slug": "Ressource", "symbol": "MP · WP · ATP",
+        "name": "Ressourcenkarte", "faction": "Alle", "rarity": "Resource",
         "bg_file": "mushrooms.png", "icon_file": "MP.png",
-        "subtitle": "Basis-Takt: 1 MP",
-        "rule": "Bleiben im Pool, bis du sie ausgibst.\nBasis-Aktion (1 MP): Lege 1 Sporen-Marker auf einen gegnerischen Charakter.\nBei 3 Sporen: Charakter ablegen + 4 Schaden am Hüter.\nCross-Faction: Wird automatisch zu deiner Hüter-Ressource.",
+        "subtitle": "Universelle 3-Zonen-Ressourcenkarte",
+        "rule": "Zählt im Pool immer als +1 Ressource deines Hüters (kein Verfall am Zugende).\nPilze (1 MP): 1 Sporen auf Gegner.\nPflanzen (2 WP): 1 Symbiose (eigen) ODER 1 Schaden (Gegner/Hüter).\nBakterien (3 ATP): 1 Infektion auf Gegner.\nKann verdeckt unter ein Ziel als Schildkarte gelegt werden.",
     },
     {
-        "code": "PRM-R002", "file_slug": "WP", "symbol": "WP",
-        "name": "Wachstumspunkte", "faction": "Pflanzen", "rarity": "Resource",
-        "bg_file": "plants.png", "icon_file": "WP.png",
-        "subtitle": "Basis-Takt: 2 WP",
-        "rule": "Bleiben im Pool, bis du sie ausgibst.\nBasis-Aktion (2 WP): Lege 1 Symbiose-Marker auf einen eigenen Charakter ODER füge 1 Schaden an einem gegnerischen Charakter zu.\nSymbiose blockt 1 Schaden oder 1 neg. Marker.\nCross-Faction: Wird automatisch zu deiner Hüter-Ressource.",
-    },
-    {
-        "code": "PRM-R003", "file_slug": "ATP", "symbol": "ATP",
-        "name": "Adenosintriphosphat", "faction": "Bakterien", "rarity": "Resource",
-        "bg_file": "bacteria.png", "icon_file": "ATP.png",
-        "subtitle": "Basis-Takt: 3 ATP",
-        "rule": "Bleiben im Pool, bis du sie ausgibst.\nBasis-Aktion (3 ATP): Lege 1 Infektions-Marker auf einen gegnerischen Charakter.\nInfektion: 1 Sch./Zug (baut 1 ab); ab 2: +1 Takt Kosten.\nCross-Faction: Wird automatisch zu deiner Hüter-Ressource.",
-    },
-    {
-        "code": "PRM-R004", "file_slug": "EK", "symbol": "EK",
+        "code": "PRM-R002", "file_slug": "EK", "symbol": "EK",
         "name": "Evolutionskarte", "faction": "Alle", "rarity": "Resource",
         "bg_file": "evolutions.png", "icon_file": "EK.png",
         "subtitle": "10er-Vorrat (nicht im Ressourcendeck)",
-        "rule": "Gewinnziel: Sammle 10 Evolutionskarten, um sofort zu gewinnen! (Rare-Charaktere bringen 2 EK!)\nHüter entwickeln (1× pro Spiel): Gib 5 gesammelte EK aus — 1 bleibt unter deinem Hüter liegen (zählt weiter!), 4 gehen zurück. Dein Zug endet sofort.",
+        "rule": "Charakter-Evolution (1×/Charakter): Ist die Bedingung erfüllt, schiebe 1 EK sichtbar unter den Charakter — er bleibt auf dem Feld! (Rare bringt 2 EK!)\nGewinnziel: 10 EK = sofortiger Sieg!\nHüter entwickeln (5 EK): 1 EK bleibt liegen, 4 zurück. Dein Zug endet sofort.",
     },
 ]
 
@@ -865,7 +857,7 @@ COMMON_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Common"]       
 UNCOMMON_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Uncommon"]   # 9
 RARE_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Rare"]           # 9
 GUARDIAN_CODES = [g["code"] for g in GUARDIANS]                                 # 3
-RESOURCE_CODES = [r["code"] for r in RESOURCES]                                 # 4
+RESOURCE_CODES = [r["code"] for r in RESOURCES]                                 # 2
 
 
 def get_card_by_code(code: str) -> Dict[str, Any] | None:
@@ -905,4 +897,4 @@ if __name__ == "__main__":
     if missing:
         print("  FEHLENDE DATEIEN:", missing)
         raise SystemExit(1)
-    print("  Alle Artworks vorhanden (30 + 3 + 4).")
+    print("  Alle Artworks vorhanden (30 + 3 + 2).")

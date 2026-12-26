@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — Regelheft (8 Seiten A5, 1748×2480 px @ 300 dpi, Dextrous-Botanik-Stil).
+Primordia v6.0 — Regelheft (8 Seiten A5, 1748×2480 px @ 300 dpi, Dextrous-Botanik-Stil).
 Schreibt nach druck/heimdruck/regelheft/ und kopiert das PDF nach druck/heimdruck/ & website/downloads/.
 """
 from __future__ import annotations
@@ -187,9 +187,9 @@ def page_2() -> Image.Image:
     y += 18
     d.text((MARGIN, y), "Die 3 Fraktionen", font=resolve_serif_font("bold", 40), fill=OLIVE_DARK); y += 60
     for name, res, stats, desc in [
-        ("Pilze", "MP (Myzelpunkte)", "Basis-Takt: 1 MP/Rd  |  Kosten: 1–3 MP", "Paulina Agarim (25 HP) — 3 Sporen = 4 Sch. am Hüter. Entwickelt (Sporenwolke): 1. Charakter-Fähigkeit/Zug −1 MP, 5 Sch. & +1 MP."),
-        ("Pflanzen", "WP (Wachstumspunkte)", "Basis-Takt: 2 WP/Rd  |  Kosten: 2–5 WP", "Bettina Eichler (22 HP) — Passiv: +1 Symbiose auf 1. Beschwörung/Zug. Entwickelt (Wurzelgeflecht): reinigt, heilt 2 & 2 Schaden."),
-        ("Bakterien", "ATP (Adenosintriphosphat)", "Basis-Takt: 3 ATP/Rd  |  Kosten: 4–7 ATP", "Staphylus (18 HP) — Infektion tickt 1 Sch./Zug (baut 1 ab) & verteuert ab 2 Markern die Aktivierung. Entwickelt: Resistenz & AoE."),
+        ("Pilze", "MP (Myzelpunkte)", "Basis-Takt: 1 MP/Rd  |  Kosten: 1–3 MP", "Paulina Agarim (24 HP) — 3 Sporen = 4 Sch. am Hüter. Entwickelt (Sporenwolke): 1. Charakter-Fähigkeit/Zug −1 MP, 5 Sch. & +1 MP."),
+        ("Pflanzen", "WP (Wachstumspunkte)", "Basis-Takt: 2 WP/Rd  |  Kosten: 2–5 WP", "Bettina Eichler (23 HP) — Passiv: +1 Symbiose auf 1. Beschwörung/Zug. Entwickelt (Wurzelgeflecht): reinigt, heilt 2 & 2 Schaden."),
+        ("Bakterien", "ATP (Adenosintriphosphat)", "Basis-Takt: 3 ATP/Rd  |  Kosten: 4–7 ATP", "Staphylus (19 HP) — Infektion tickt 1 Sch./Zug (baut 1 ab) & verteuert ab 2 Markern die Aktivierung. Entwickelt: Resistenz & AoE."),
     ]:
         col = FACTION_HEX[name]
         box(d, MARGIN, y, CW, 290, fill=PARCHMENT_DARK, outline=col, width=4)
@@ -213,19 +213,19 @@ def page_3() -> Image.Image:
     bullets(d, MARGIN + 30, y + 26, [
         "1 Hüterkarte (weißer Rand) — bestimmt Fraktion, Start-HP & Ressource",
         "24 Charakterkarten (schwarzer Rand; max. 3× gleich, bis 6 Splash erlaubt)",
-        "30 Ressourcenkarten (olivgrüner Rand; gemischt aus MP, WP, ATP)",
+        "30× Ressourcenkarte (olivgrüner Rand, 3 Zonen für MP / WP / ATP)",
         "10 Evolutionskarten (EK) im offenen Vorrat (nicht im Ressourcendeck!)",
-        "Marker für Sporen, Symbiose, Infektion, Lähmung + HP-Zähler (s. Marker-Bogen)",
+        "Marker für Sporen, Symbiose, Infektion + HP-Zähler (Tappen 90° = Lähmung)",
     ], resolve_font("regular", 25), CW - 60, dot=OLIVE, gap=11)
     y += 296
 
     d.text((MARGIN, y), "Spielaufbau", font=resolve_serif_font("bold", 38), fill=OLIVE_DARK); y += 54
     for num, head, body in [
-        ("1", "Hüter & Vorrat auslegen", "Hüter offen auslegen, HP setzen (25 / 22 / 18), 10 EK-Vorrat & 1 Takt Start-Pool bereitlegen."),
+        ("1", "Hüter & Vorrat auslegen", "Hüter offen auslegen (24 / 23 / 19 HP), 10 EK-Vorrat & Start-Pool: P1 = 1 Takt, P2 = 2 Takte."),
         ("2", "Decks mischen", "24er-Charakterdeck und 30er-Ressourcendeck getrennt mischen."),
         ("3", "Startspieler bestimmen", "Los entscheidet. Der Startspieler überspringt in Zug 1 das Kartenziehen."),
         ("4", "Starthand & Mulligan", "5 Charakterkarten ziehen. 1× Mulligan: beliebig viele zurückmischen & auffüllen."),
-        ("5", "Limits beachten", "Max. 5 eigene Charaktere auf dem Feld. Handlimit am Zugende: 7 Karten."),
+        ("5", "Limits beachten", "Max. 5 Charaktere auf dem Feld (bei 5/5 darfst du 1 ersetzen!). Handlimit: 7."),
     ]:
         d.ellipse([MARGIN, y + 6, MARGIN + 56, y + 62], fill=OLIVE)
         d.text((MARGIN + 28, y + 34), num, font=resolve_serif_font("bold", 30), fill=WHITE, anchor="mm")
@@ -239,7 +239,7 @@ def page_3() -> Image.Image:
         "Bis zu 6 Charakterkarten fremder Fraktionen dürfen ins 24er-Deck.",
         "Beschwörungskosten: (Fremdkosten / Fremd-Takt aufgerundet + 1) × eigener Takt.",
         "Beispiel: Pilz (2 MP = 2 Takte) kostet für Pflanzen (2 WP/Takt): (2 + 1) × 2 = 6 WP.",
-        "Aktivierungskosten werden ohne Aufpreis im Takt umgerechnet.",
+        "Aktivierungskosten werden ohne Aufpreis im Takt umgerechnet. Fremde +MP/+WP/+ATP-Effekte erzeugen keine Ressourcen (Anti-Ramp).",
     ], resolve_font("regular", 24), CW - 60, dot=CYAN, gap=10)
     y += 276
 
@@ -263,18 +263,18 @@ def page_4() -> Image.Image:
             "Persistenter Pool: Nicht genutzte Punkte verfallen NICHT am Zugende!",
         ]),
         ("PHASE 3 — AKTIONSPHASE (BELIEBIGE REIHENFOLGE)", OLIVE, [
-            "Charakter beschwören (Kosten oben links bezahlen, max. 5 auf dem Feld).",
-            "Aktive Fähigkeit nutzen (1×/Charakter & Zug, nicht gelähmt).",
+            "Charakter beschwören (Kosten oben links, max. 5; bei 5/5: 1 eigenen ersetzen).",
+            "Aktive Fähigkeit nutzen (1×/Charakter & Zug, nicht 90° getappt).",
             "Hüter-Fähigkeit nutzen (1×/Zug, falls aktiv).",
             "Basis-Ressourcenaktion mit deinem Pool ausführen (beliebig oft).",
-            "Handkarte abwerfen für den blauen Soforteffekt (auch im Gegnerzug!).",
-            "Charakter entwickeln: Bedingung erfüllt — ablegen & 1 EK nehmen (Rare: 2 EK!).",
+            "Handkarte abwerfen für Soforteffekt / Schildkarte (auch im Gegnerzug!).",
+            "Charakter entwickeln (1×/Char.): EK darunter schieben — bleibt auf dem Feld!",
             "Hüter entwickeln (1×/Spiel für 5 EK — Zug endet sofort, s. Seite 5).",
         ]),
         ("PHASE 4 — ZUGENDE & VERDRÄNGUNG", CYAN, [
-            "Verdrängung (ab Rd. 2): Mehr Charaktere als Gegner = 1 HP/Überschuss (max. 2 HP/Zug).",
+            "Verdrängung (ab Rd. 2): Mehr Charaktere als Gegner = 1 HP (max. 1 HP/Zug).",
             "Handkarten über 7 ohne Soforteffekt abwerfen.",
-            "Lähmungs-Marker auf eigenen Charakteren & „bis Zugende“-Effekte enden.",
+            "Getappte (90° gedrehte) eigene Charaktere wieder aufrecht drehen.",
         ]),
     ]:
         ft = resolve_font("regular", 24)
@@ -289,7 +289,7 @@ def page_4() -> Image.Image:
     d.text((MARGIN, y), "Takt-Umrechnung & Basisaktion", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 52
     for fn, eq, act in [
         ("Pilze", "1 MP = 1 Takt", "1 Sporen-Marker auf einen gegnerischen Charakter."),
-        ("Pflanzen", "2 WP = 1 Takt", "1 Symbiose (eigen) ODER 1 Schaden (Gegner)."),
+        ("Pflanzen", "2 WP = 1 Takt", "1 Symbiose (eigen) ODER 1 Sch. (leer = Hüter)."),
         ("Bakterien", "3 ATP = 1 Takt", "1 Infektions-Marker auf einen gegnerischen Charakter."),
     ]:
         col = FACTION_HEX[fn]
@@ -317,9 +317,9 @@ def page_5() -> Image.Image:
     for title, col, desc in [
         ("Kostenkreis (oben links)", OLIVE, "Persistente Ressourcen bezahlen. Schwarzer Rand = Charakter."),
         ("Cyan-Reiter (Soforteffekt)", CYAN, "Von der Hand abwerfen — Reaktionen auch im Gegnerzug!"),
-        ("HP-Herz (oben rechts)", CRIMSON, "Bei 0 HP wandert der Charakter auf den Ablagestapel."),
+        ("HP-Blutkörperchen (oben rechts)", CRIMSON, "Bei 0 HP wandert der Charakter auf den Ablagestapel."),
         ("Oliv-Fähigkeitsband", OLIVE_DARK, "Aktivierungskosten-Pill (oder PASSIV). 1× pro Zug nutzbar."),
-        ("Goldene Evolutions-Box", GOLD, "Bedingung erfüllt? Ablegen für 1 EK (Rare: 2 EK!)."),
+        ("Blaue DNA-Evolutions-Box", CYAN, "Bedingung erfüllt? 1×/Char. EK darunter — bleibt! (Rare: 2 EK)."),
         ("Weiße Fuß-Plakette", MUTED, "Fraktion, Kartennummer und Seltenheit."),
     ]:
         d.rectangle([rx, cy + 4, rx + 10, cy + 74], fill=col)
@@ -339,7 +339,7 @@ def page_5() -> Image.Image:
 
     d.text((MARGIN, y), "Soforteffekte (auch im Gegnerzug)", font=resolve_serif_font("bold", 38), fill=OLIVE_DARK); y += 54
     box(d, MARGIN, y, CW, 210, fill=PARCHMENT_DARK, outline=OLIVE, width=3)
-    draw_p(d, MARGIN + 30, y + 28, "Jede Handkarte darf jederzeit für ihren blauen Soforteffekt abgeworfen werden. Reaktionen wie Mutterkorn (2 Sch. blocken), Rauwolfia (Schaden halbieren), Weide (alle neg. Marker weg) oder Zauberpilz (Lähmung) funktionieren auch im Gegnerzug! Effekte mit „(eigener Zug)“ sind nur in deiner Aktionsphase spielbar.", resolve_font("regular", 25), CW - 60, mult=1.30)
+    draw_p(d, MARGIN + 30, y + 28, "Jede Handkarte darf jederzeit für ihren blauen Soforteffekt abgeworfen werden. Mutterkorn und Rauwolfia können auch im Gegnerzug verdeckt als Schildkarte unterlegt werden, um den nächsten Schaden oder negativen Effekt komplett abzufangen! Effekte mit „(eigener Zug)“ sind nur in deiner Aktionsphase spielbar.", resolve_font("regular", 25), CW - 60, mult=1.30)
     return img
 
 
@@ -375,7 +375,7 @@ def page_7() -> Image.Image:
         ("Slot 1–4", "4 Common-Charaktere", "aus 12 (4 je Fraktion), keine Duplikate"),
         ("Slot 5–6", "2 Uncommon-Charaktere", "aus 9 (3 je Fraktion), keine Duplikate"),
         ("Slot 7", "1 Rare (2/3) oder Hüter (1/3)", "Rares bringen 2 EK bei Evolution!"),
-        ("Slot 8–10", "3 Ressourcen / EK", "2 Fraktionsressourcen + 3. oder EK"),
+        ("Slot 8–10", "3 Ressourcen / EK", "2× 3-Zonen-Ressource + 1× EK"),
     ]:
         d.text((MARGIN + 28, sy), slot, font=resolve_font("bold", 25), fill=OLIVE)
         d.text((MARGIN + 210, sy), main, font=resolve_font("bold", 25), fill=INK)
@@ -385,7 +385,7 @@ def page_7() -> Image.Image:
 
     box(d, MARGIN, y, CW, 134, fill=PARCHMENT_DARK, outline=GOLD, width=3)
     d.text((MARGIN + 28, y + 26), "GARANTIERTE VERTEILUNG (COLLATION-GEPRÜFT)", font=resolve_serif_font("bold", 25), fill=OLIVE_DARK)
-    draw_p(d, MARGIN + 28, y + 64, "20 Booster (€39,80) = Komplettset (37/37).  24er-Display (€39,99) = 240 Karten.  40 Booster = volles Playset (alle 30 Charaktere mind. 3×).  0 Duplikate & mind. 2 Fraktionen pro Booster.", resolve_font("regular", 23), CW - 56, mult=1.24)
+    draw_p(d, MARGIN + 28, y + 64, "20 Booster (€39,80) = Komplettset (35/35).  24er-Display (€39,99) = 240 Karten.  40 Booster = volles Playset (alle 30 Charaktere mind. 3×).  0 Duplikate in Slots 1–7 & mind. 2 Fraktionen pro Booster.", resolve_font("regular", 23), CW - 56, mult=1.24)
     y += 170
 
     d.text((MARGIN, y), "Sealed-Deck-Modus (6 Booster / Spieler)", font=resolve_serif_font("bold", 36), fill=CYAN); y += 54
@@ -426,7 +426,7 @@ def page_8() -> Image.Image:
         box(d, MARGIN, y, CW, 200, fill=WHITE, outline=col, width=3)
         d.rounded_rectangle([MARGIN, y, MARGIN + CW, y + 50], radius=12, fill=col)
         d.text((MARGIN + 24, y + 25), f"{g['name']} ({g['faction']})", font=resolve_serif_font("bold", 26), fill=WHITE, anchor="lm")
-        d.text((MARGIN + CW - 24, y + 25), f"{g['hp']} HP  |  +{g['res_per_round']} -> +{evo_tot} {g['res_type']}/Rd  |  Burst +{g['evo_burst']}", font=resolve_font("bold", 21), fill=PARCHMENT, anchor="rm")
+        d.text((MARGIN + CW - 24, y + 25), f"{g['hp']} HP  |  +{g['res_per_round']} » +{evo_tot} {g['res_type']}/Rd  |  Burst +{g['evo_burst']}", font=resolve_font("bold", 21), fill=PARCHMENT, anchor="rm")
         draw_p(d, MARGIN + 24, y + 66, f"Basis — {g['ability_name']}: {g['ability']}", resolve_font("regular", 22), CW - 48, mult=1.20)
         draw_p(d, MARGIN + 24, y + 126, f"Entwickelt — {g['evo_ability_name']}: {g['evo_ability']}", resolve_font("regular", 22), CW - 48, fill=OLIVE_DARK, mult=1.20)
         y += 220
@@ -436,10 +436,10 @@ def page_8() -> Image.Image:
     box(d, MARGIN, y, CW, 286, fill=WHITE, outline=OLIVE, width=3)
     bullets(d, MARGIN + 28, y + 24, [
         "1. Start: Infektion (dann −1) · Passive · 1 Karte ziehen (P1 überspringt Zug 1).",
-        "2. Ressourcen: 1/2/3 aufdecken (ent. 2/4/6). Fremdfarbe = eigene. Kein Verfall!",
-        "3. Aktionen: Beschwören (5) · Fähigk. · Hüter · Basisaktion · Abwurf · Evo (Rare = 2 EK).",
+        "2. Ressourcen: P1 Start 1T / P2 2T; +1/2/3 je Zug (ent. 2/4/6). Kein Verfall!",
+        "3. Aktionen: Rufen (5, 5/5 ersetzen) · Fähigk. · Abwurf/Schild · Evo (bleibt!).",
         "4. Hüter entw.: 5 EK (1 bleibt, 4 zurück) » Burst + 2× Einkommen » Zug endet.",
-        "5. Ende: Verdrängung (ab Rd. 2: max. 2 Sch.) · Handlimit 7 · Lähmung endet.",
+        "5. Ende: Verdrängung (ab Rd. 2: max. 1 Sch.) · Handlimit 7 · Getappte aufrichten.",
     ], resolve_font("regular", 24), CW - 56, dot=OLIVE, mult=1.24, gap=10)
     y += 322
 

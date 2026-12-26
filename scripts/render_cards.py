@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Primordia v5.0 — Einheitlicher Dextrous-Botanik-Kartenrenderer (@ 300 dpi).
+Primordia v6.0 — Einheitlicher Dextrous-Botanik-Kartenrenderer (@ 300 dpi).
 Rahmenlogik (identisch vorne & hinten):
   - Charakter:    Schwarzer Außenrand (#000000)
   - Hüter:        Weißer Außenrand (#FFFFFF)
-  - Ressource/EK: Olivgrüner Außenrand (#596918)
+  - Ressource/EK: Olivgrüner Außenrand (#596918) — PRM-R001 als universelle 3-Zonen-Ressourcenkarte!
 
 Erzeugt:
   - karten/einzelkarten/<file_slug>.png        (744×1040 px Nettoformat)
@@ -18,7 +18,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -121,10 +121,14 @@ def render_character(c: dict) -> Image.Image:
     d = ImageDraw.Draw(img)
     d.text((cx, cy - 1), str(c["cost"]), font=resolve_serif_font("bold", 54), fill=(255, 255, 255, 255), anchor="mm", stroke_width=3, stroke_fill=(0, 0, 0, 225))
 
-    # Karmesinrotes HP-Herz oben rechts
-    hx, hy = CARD_W - 76, 74
-    draw_heart(d, hx, hy + 2, 50, fill=(*CRIMSON, 252), outline=(*WHITE, 245), width=4)
-    d.text((hx, hy + 1), str(c["hp"]), font=resolve_serif_font("bold", 46), fill=(255, 255, 255, 255), anchor="mm", stroke_width=3, stroke_fill=(80, 0, 0, 230))
+    # Rundes HP-Emblem (rotes Blutkörperchen) oben rechts — symmetrisch zum Kostenkreis links!
+    hx, hy, hr = CARD_W - 74, 74, 52
+    d.ellipse([(hx - hr - 4, hy - hr - 4), (hx + hr + 4, hy + hr + 4)], fill=(*CRIMSON, 255), outline=(*WHITE, 245), width=4)
+    hp_im = load_circle_icon(PATHS["icons_art"] / "HP.png", hr * 2 - 10)
+    img.paste(hp_im, (hx - hr + 5, hy - hr + 5), hp_im)
+    img = composite_rounded_rect(img, (hx - 30, hy - 30, hx + 30, hy + 30), radius=30, fill=(55, 0, 8, 128))
+    d = ImageDraw.Draw(img)
+    d.text((hx, hy - 1), str(c["hp"]), font=resolve_serif_font("bold", 54), fill=(255, 255, 255, 255), anchor="mm", stroke_width=3, stroke_fill=(65, 0, 8, 235))
 
     # ── Mittleres halbtransparentes Oliv-Band (Signature Dextrous!) ──
     band_y, band_h = 532, 290
@@ -273,9 +277,14 @@ def render_guardian(g: dict) -> Image.Image:
     d = ImageDraw.Draw(img)
     d.line([(18, stat_y), (CARD_W - 18, stat_y)], fill=(*WHITE, 235), width=2)
 
-    # 1) HP-Herz
-    draw_heart(d, 78, stat_y + 44, 46, fill=(*CRIMSON, 255), outline=(*WHITE, 250), width=4)
-    d.text((78, stat_y + 43), str(g["hp"]), font=resolve_serif_font("bold", 38), fill=(255, 255, 255, 255), anchor="mm", stroke_width=3, stroke_fill=(80, 0, 0, 230))
+    # 1) Rundes HP-Emblem (rotes Blutkörperchen, exakt gleich groß wie Ressourcen- & EK-Kreis!)
+    hcx, hcy, hr = 78, stat_y + 44, 40
+    d.ellipse([(hcx - hr - 3, hcy - hr - 3), (hcx + hr + 3, hcy + hr + 3)], fill=(*CRIMSON, 255), outline=(*WHITE, 245), width=3)
+    hp_im = load_circle_icon(PATHS["icons_art"] / "HP.png", hr * 2 - 8)
+    img.paste(hp_im, (hcx - hr + 4, hcy - hr + 4), hp_im)
+    img = composite_rounded_rect(img, (hcx - 24, hcy - 24, hcx + 24, hcy + 24), radius=24, fill=(55, 0, 8, 130))
+    d = ImageDraw.Draw(img)
+    d.text((hcx, hcy - 1), str(g["hp"]), font=resolve_serif_font("bold", 40), fill=(255, 255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(65, 0, 8, 235))
 
     # 2) Basis-Ressourcenkreis (Oliv)
     rcx, rcy, rr = 176, stat_y + 44, 40
@@ -312,8 +321,114 @@ def render_guardian(g: dict) -> Image.Image:
     return Image.alpha_composite(img, outer)
 
 
+# ── Universelle 3-Zonen-Ressourcenkarte (PRM-R001, Dreiecksaufteilung) ──────
+def _rounded_mask(w: int, h: int, radius: int, ss: int = 2) -> Image.Image:
+    """Anti-aliased abgerundete Rechteck-Maske (2x Supersampling)."""
+    m = Image.new("L", (w * ss, h * ss), 0)
+    ImageDraw.Draw(m).rounded_rectangle(
+        [(0, 0), (w * ss - 1, h * ss - 1)], radius=radius * ss, fill=255
+    )
+    return m.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def _polygon_mask(w: int, h: int, pts: list[tuple[int, int]], ss: int = 2) -> Image.Image:
+    """Anti-aliased Polygon-Maske (2x Supersampling für glatte Diagonalen)."""
+    m = Image.new("L", (w * ss, h * ss), 0)
+    spts = [(x * ss, y * ss) for x, y in pts]
+    ImageDraw.Draw(m).polygon(spts, fill=255)
+    return m.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def render_resource_3zone(r: dict, round_outer: bool = True) -> Image.Image:
+    """Puristische Ressourcenkarte in Y-Dreiecksaufteilung (Pilze MP / Pflanzen WP / Bakterien ATP)."""
+    cx, cy = CARD_W // 2, 520  # (372, 520)
+    side_y = 305
+
+    img = Image.new("RGBA", (CARD_W, CARD_H), (*OLIVE, 255))
+
+    # 3 dreieckige Sektoren (2x supersampled Masken für gestochen scharfe Diagonalen)
+    sectors = [
+        (
+            [(0, 0), (CARD_W, 0), (CARD_W, side_y), (cx, cy), (0, side_y)],
+            "mushrooms.png", "MP.png", "MP", (cx, 162), (cx, 324), 96,
+            (222, 168, 102), (48, 28, 12),
+        ),
+        (
+            [(0, side_y), (cx, cy), (cx, CARD_H), (0, CARD_H)],
+            "plants.png", "WP.png", "WP", (192, 650), (192, 816), 96,
+            (124, 212, 130), (14, 46, 20),
+        ),
+        (
+            [(CARD_W, side_y), (CARD_W, CARD_H), (cx, CARD_H), (cx, cy)],
+            "bacteria.png", "ATP.png", "ATP", (552, 650), (552, 816), 90,
+            (112, 188, 252), (10, 32, 72),
+        ),
+    ]
+
+    for pts, bg_file, icon_file, abbr, logo_pos, txt_pos, font_sz, accent, stroke_col in sectors:
+        bg = load_cover(PATHS["backgrounds_art"] / bg_file, CARD_W, CARD_H, brightness=0.90)
+        # Ganz weichgezeichneter Kontrast-Verlauf hinter dem Kürzel (keine sichtbare Oval-Kante!)
+        scrim = Image.new("RGBA", (CARD_W, CARD_H), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(scrim)
+        tx, ty = txt_pos
+        sd.ellipse([(tx - 125, ty - 62), (tx + 125, ty + 62)], fill=(stroke_col[0], stroke_col[1], stroke_col[2], 95))
+        scrim = scrim.filter(ImageFilter.GaussianBlur(34))
+        bg = Image.alpha_composite(bg, scrim)
+        pmask = _polygon_mask(CARD_W, CARD_H, pts, ss=2)
+        img.paste(bg, (0, 0), pmask)
+
+    # Klare olivgrüne Y-Trennlinien (ohne Gold, 2x supersampled für glatte Diagonalen)
+    ss = 2
+    div = Image.new("RGBA", (CARD_W * ss, CARD_H * ss), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(div)
+    scx, scy = cx * ss, cy * ss
+    targets = [(0, side_y * ss), (CARD_W * ss, side_y * ss), (cx * ss, CARD_H * ss)]
+    for tx2, ty2 in targets:
+        dd.line([(scx, scy), (tx2, ty2)], fill=(*OLIVE, 255), width=12 * ss)
+    img = Image.alpha_composite(img, div.resize((CARD_W, CARD_H), Image.Resampling.LANCZOS))
+
+    # Sauberer olivgrüner Rahmen mit runden Innenecken (18 px Wandstärke, ohne goldene Innenlinie)
+    inner_w, inner_h = CARD_W - 36, CARD_H - 36
+    inner_mask = _rounded_mask(inner_w, inner_h, radius=26, ss=2)
+    full_inner_mask = Image.new("L", (CARD_W, CARD_H), 0)
+    full_inner_mask.paste(inner_mask, (18, 18))
+    framed = Image.new("RGBA", (CARD_W, CARD_H), (*OLIVE, 255))
+    framed.paste(img, (0, 0), full_inner_mask)
+    img = framed
+
+    # Embleme & Kürzel oben drauf (über den Trennlinien, klar & zentral in jedem Dreieck)
+    ir = 88
+    for _pts, _bg, icon_file, abbr, logo_pos, txt_pos, font_sz, accent, stroke_col in sectors:
+        lx, ly = logo_pos
+        shadow = Image.new("RGBA", (CARD_W, CARD_H), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).ellipse(
+            [(lx - ir - 7, ly - ir - 2), (lx + ir + 7, ly + ir + 12)], fill=(0, 0, 0, 100)
+        )
+        img = Image.alpha_composite(img, shadow)
+        d = ImageDraw.Draw(img)
+        d.ellipse(
+            [(lx - ir - 8, ly - ir - 8), (lx + ir + 8, ly + ir + 8)],
+            fill=(*accent, 255), outline=(*WHITE, 250), width=4,
+        )
+        ic_im = load_circle_icon(PATHS["icons_art"] / icon_file, ir * 2)
+        img.paste(ic_im, (lx - ir, ly - ir), ic_im)
+
+        af = resolve_serif_font("bold", font_sz)
+        tx, ty = txt_pos
+        d.text((tx, ty + 4), abbr, font=af, fill=(0, 0, 0, 130), anchor="mm", stroke_width=6, stroke_fill=(0, 0, 0, 115))
+        d.text((tx, ty), abbr, font=af, fill=(255, 255, 255, 255), anchor="mm", stroke_width=4, stroke_fill=(*stroke_col, 245))
+
+    # Echte abgerundete Außenecken für Einzelkarte & Web-Ansicht (Bleed behält volle Ecken!)
+    if round_outer:
+        out_mask = _rounded_mask(CARD_W, CARD_H, radius=36, ss=2)
+        img.putalpha(out_mask)
+    return img
+
+
 # ── Ressourcen- & Evolutionskarte (Olivgrüner Dextrous-Rahmen) ───────────────
-def render_resource(r: dict) -> Image.Image:
+def render_resource(r: dict, round_outer: bool = True) -> Image.Image:
+    if r["code"] == "PRM-R001":
+        return render_resource_3zone(r, round_outer=round_outer)
     faction = r["faction"]
     bg = load_cover(PATHS["backgrounds_art"] / r["bg_file"], CARD_W, CARD_H, brightness=0.96)
     img = bg
@@ -388,21 +503,23 @@ def main() -> None:
         + [(g, render_guardian) for g in GUARDIANS]
         + [(r, render_resource) for r in RESOURCES]
     )
+    total_cards = len(jobs)
     for idx, (item, fn) in enumerate(jobs, 1):
         card = fn(item)
+        bleed_src = render_resource(item, round_outer=False) if item["code"] == "PRM-R001" else card
         card.save(PATHS["cards_out"] / f"{item['file_slug']}.png", dpi=(300, 300))
-        add_bleed_mirror(card, BLEED).save(PATHS["cards_bleed"] / card_production_filename(item), dpi=(300, 300))
-        rgb = card.convert("RGB")
-        rgb.resize((THUMB_W, THUMB_H), Image.Resampling.LANCZOS).save(
+        add_bleed_mirror(bleed_src, BLEED).save(PATHS["cards_bleed"] / card_production_filename(item), dpi=(300, 300))
+        web_im = card if item["code"] == "PRM-R001" else card.convert("RGB")
+        web_im.resize((THUMB_W, THUMB_H), Image.Resampling.LANCZOS).save(
             PATHS["website_thumbs"] / f"{item['code']}.webp", "WEBP", quality=85, method=4
         )
-        rgb.resize((560, 783), Image.Resampling.LANCZOS).save(
+        web_im.resize((560, 783), Image.Resampling.LANCZOS).save(
             PATHS["website_cards"] / f"{item['code']}.webp", "WEBP", quality=88, method=4
         )
-        print(f"  [{idx:2d}/37] {item['code']}  {item['name']}")
+        print(f"  [{idx:2d}/{total_cards}] {item['code']}  {item['name']}")
 
     render_cardbacks()
-    print(f"Fertig: 37 Karten + 3 Rückseiten (Netto {CARD_W}×{CARD_H}, Bleed {FINAL_W}×{FINAL_H}, WebP Thumbs {THUMB_W}×{THUMB_H} & Cards 560×783)")
+    print(f"Fertig: {total_cards} Karten + 3 Rückseiten (Netto {CARD_W}×{CARD_H}, Bleed {FINAL_W}×{FINAL_H}, WebP Thumbs {THUMB_W}×{THUMB_H} & Cards 560×783)")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v4.0 — Verpackungs-Generator (Dextrous-Botanik-Stil) -> druck/druckerei/verpackung/."""
+"""Primordia v6.0 — Verpackungs-Generator (Dextrous-Botanik-Stil) -> druck/druckerei/verpackung/."""
 from __future__ import annotations
 
 import sys
@@ -38,7 +38,7 @@ def make_front() -> Image.Image:
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, BW, 86], fill=OLIVE); d.rectangle([0, 86, BW, 94], fill=CYAN)
     d.rectangle([0, BH - 86, BW, BH], fill=OLIVE); d.rectangle([0, BH - 94, BW, BH - 86], fill=CYAN)
-    d.text((BW // 2, 43), f"GRUNDSET v{GAME_META['version']}  ·  37 KARTEN", font=resolve_font("bold", 26), fill=WHITE, anchor="mm")
+    d.text((BW // 2, 43), f"GRUNDSET v{GAME_META['version']}  ·  35 KARTEN", font=resolve_font("bold", 26), fill=WHITE, anchor="mm")
     d.text((BW // 2, 198), "PRIMORDIA", font=resolve_serif_font("bold", 126), fill=WHITE, anchor="mm")
     d.text((BW // 2, 282), "Das Evolutions-Kartenspiel", font=resolve_serif_font("italic", 39), fill=(248, 224, 132), anchor="mm")
 
@@ -59,7 +59,7 @@ def make_front() -> Image.Image:
     d.rounded_rectangle([130, 888, BW - 130, 1082], radius=24, fill=WHITE, outline=CYAN, width=5)
     d.text((BW // 2, 946), "BOOSTER PACK", font=resolve_serif_font("bold", 50), fill=OLIVE_DARK, anchor="mm")
     d.text((BW // 2, 1004), "10 ZUFÄLLIGE KARTEN", font=resolve_font("bold", 30), fill=CYAN, anchor="mm")
-    d.text((BW // 2, 1048), "4 Common · 2 Uncommon · 1 Rare/Hüter · 3 Ress./EK", font=resolve_font("regular", 20), fill=INK, anchor="mm")
+    d.text((BW // 2, 1048), "4 Common · 2 Uncommon · 1 Rare/Hüter · 2 Ress. + 1 EK", font=resolve_font("regular", 20), fill=INK, anchor="mm")
 
     bx0 = (BW - (3 * 220 + 68)) // 2
     for i, (lbl, val) in enumerate([("AB", "12+"), ("SPIELER", "2"), ("UVP", "€1,99")]):
@@ -83,7 +83,7 @@ def make_back() -> Image.Image:
 
     d.rounded_rectangle([76, 260, BW - 76, 608], radius=20, fill=WHITE, outline=OLIVE, width=4)
     ry = 298
-    for qty, nm, nt in [("4×", "Common-Charakter", "(Pool: 12 Karten, 4 je Fraktion)"), ("2×", "Uncommon-Charakter", "(Pool: 9 Karten, 3 je Fraktion)"), ("1×", "Rare (2/3) oder Hüter (1/3)", "(Rares bringen 2 EK!)"), ("3×", "Ressourcen / EK", "(2 Fraktionen + 3. oder EK)")]:
+    for qty, nm, nt in [("4×", "Common-Charakter", "(Pool: 12 Karten, 4 je Fraktion)"), ("2×", "Uncommon-Charakter", "(Pool: 9 Karten, 3 je Fraktion)"), ("1×", "Rare (2/3) oder Hüter (1/3)", "(Rares bringen 2 EK!)"), ("3×", "Ressourcen / EK", "(2× 3-Zonen-Ressource + 1× EK)")]:
         d.text((124, ry + 18), qty, font=resolve_serif_font("bold", 36), fill=CYAN, anchor="lm")
         d.text((204, ry + 18), nm, font=resolve_font("bold", 26), fill=INK, anchor="lm")
         d.text((204, ry + 50), nt, font=resolve_font("regular", 21), fill=(94, 100, 86), anchor="lm")
@@ -92,7 +92,7 @@ def make_back() -> Image.Image:
     d.rounded_rectangle([76, 646, BW - 76, 916], radius=20, fill=OLIVE_DARK, outline=GOLD, width=3)
     d.text((BW // 2, 692), "SPIELMODI & GARANTIEN", font=resolve_serif_font("bold", 30), fill=GOLD, anchor="mm")
     ly = 738
-    for ln in ["• Keine doppelten Karten im selben Booster.", "• Mindestens 2 Fraktionen pro Booster.", "• 20 Booster = Komplettset (37/37).", "• 40 Booster = Playset (alle 30 Char. mind. 3×).", "• Sealed-Deck: 6 Booster pro Spieler = 24er Deck!"]:
+    for ln in ["• Keine doppelten Karten im selben Booster.", "• Mindestens 2 Fraktionen pro Booster.", "• 20 Booster = Komplettset (35/35).", "• 40 Booster = Playset (alle 30 Char. mind. 3×).", "• Sealed-Deck: 6 Booster pro Spieler = 24er Deck!"]:
         d.text((116, ly), ln, font=resolve_font("regular", 23), fill=WHITE); ly += 34
 
     d.rounded_rectangle([76, 956, BW - 76, 1086], radius=16, fill=WHITE, outline=(193, 2, 12), width=3)
@@ -113,7 +113,7 @@ def make_box() -> Image.Image:
     d.rectangle([bx, by - fh, bx + bw, by], fill=OLIVE_DARK, outline=GOLD, width=4)
     d.text((bx + bw // 2, by - fh // 2 - 44), "PRIMORDIA", font=resolve_serif_font("bold", 122), fill=WHITE, anchor="mm")
     d.text((bx + bw // 2, by - fh // 2 + 54), "DISPLAY · 24 BOOSTER (240 KARTEN)", font=resolve_font("bold", 34), fill=GOLD, anchor="mm")
-    d.text((bx + bw // 2, by - fh // 2 + 112), "Grundset: 37 Karten · UVP €39,99 · Ab 12 Jahren", font=resolve_font("regular", 26), fill=PARCHMENT, anchor="mm")
+    d.text((bx + bw // 2, by - fh // 2 + 112), "Grundset: 35 Karten · UVP €39,99 · Ab 12 Jahren", font=resolve_font("regular", 26), fill=PARCHMENT, anchor="mm")
 
     d.rectangle([bx, by, bx + bw, by + bh], fill=OLIVE, outline=WHITE, width=4)
     d.text((bx + bw // 2, by + 180), "PRIMORDIA — DAS EVOLUTIONS-KARTENSPIEL", font=resolve_serif_font("bold", 50), fill=WHITE, anchor="mm")
@@ -126,7 +126,7 @@ def make_box() -> Image.Image:
     d.rectangle([bx, by + bh, bx + bw, by + bh + fh], fill=WHITE, outline=CYAN, width=5)
     d.text((bx + bw // 2, by + bh + 150), "PRIMORDIA", font=resolve_serif_font("bold", 112), fill=OLIVE_DARK, anchor="mm")
     d.text((bx + bw // 2, by + bh + 260), "24 × 10 Karten · €1,99 / Pack · Display €39,99", font=resolve_font("bold", 34), fill=CYAN, anchor="mm")
-    d.text((bx + bw // 2, by + bh + 340), "20 Booster = Komplettset (37/37) · 40 Booster = Playset", font=resolve_font("regular", 26), fill=INK, anchor="mm")
+    d.text((bx + bw // 2, by + bh + 340), "20 Booster = Komplettset (35/35) · 40 Booster = Playset", font=resolve_font("regular", 26), fill=INK, anchor="mm")
 
     for sx, lbl, col in [(bx - sw, "PILZE · PFLANZEN", FACTION_HEX["Pilze"]), (bx + bw, "BAKTERIEN · EVOLUTION", FACTION_HEX["Bakterien"])]:
         d.rectangle([sx, by, sx + sw, by + bh], fill=col, outline=WHITE, width=4)

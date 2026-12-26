@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """
-Primordia v3.0 — Regelgetreuer Playtest-Simulator.
+Primordia v6.0 — Regelgetreuer Playtest-Simulator.
 Importiert sämtliche Daten direkt aus primordia_data.py.
 Implementiert:
-- Persistenter Ressourcenpool (kein Verfall am Zugende)
+- Fair-Start: P1 startet mit 0 Takt, P2 mit 1 Takt (Persistenter Ressourcenpool)
 - 24-Karten-Deck (Mono-Fraktion oder Splash mit bis zu 6 Fremdkarten)
-- Alle 30 aktiven Fähigkeiten (0% Platzhalter)
-- Alle 30 individuellen Abwurf-/Soforteffekte (inkl. reaktiv im Gegnerzug)
-- Alle 30 Evolutionsbedingungen (0% Zufalls-Fallback)
+- Alle 30 aktiven Fähigkeiten (0% Platzhalter) + Direktangriff auf Hüter bei leerem Feld
+- Alle 30 individuellen Abwurf-/Soforteffekte (inkl. reaktive Schildkarten im Gegnerzug)
+- Alle 30 Evolutionsbedingungen (0% Zufalls-Fallback, 0 Gedächtnis-Bedingungen)
+- Bleib-auf-Feld-Evolution (1 Takt, 1x pro Charakter) & Vollfeld-Ersetzen (5/5)
 - Alle 3 Hüter (Basis + entwickelte Fähigkeit + 5-EK-Entwicklung mit 1 bleibt / 4 zurück)
-- Alle 6 Glossar-Mechaniken (Sporen, Symbiose, Infektion, Lähmung, Gift-Immunität, Verdrängung)
+- Alle 6 v6.0-Glossar-Mechaniken (Sporen, Symbiose, Infektion, Tappen 90°, Schildkarte, Verdrängung max. 1 & Direktangriff)
 """
 from __future__ import annotations
 
@@ -52,13 +53,11 @@ class CardInst:
     spores: int = 0
     symbiose: int = 0
     infektion: int = 0
-    paralyzed: bool = False
-    poison_immune_until_turn: int = -1   # immun solange gegn. bzw. globaler Zähler <= Wert
-    temp_hp: int = 0
+    paralyzed: bool = False              # 90° getappt (kein extra Marker)
+    shield_cards: int = 0                # verdeckt unterlegte Schildkarten (max. 2)
+    evolved: bool = False                # Bleib-auf-Feld-Evolution bereits genutzt (1x/Char)
     activated_this_turn: bool = False
     free_activation_ready: bool = False
-    turns_survived_opp: int = 0
-    own_turns_on_board: int = 0
     dealt_dmg_with_inf: bool = False     # für Treponema PRM-C026
     played_turn: int = 0
     uid: int = 0
@@ -77,11 +76,7 @@ class PlayerState:
     ek_collected: int = 0                # inkl. 1 liegender EK unter Hüter nach Entwicklung
     ek_under_guardian: int = 0
     guardian_infektion: int = 0
-    guardian_poison_immune: bool = False # bis Beginn eigener nächster Zug
-    guardian_dmg_reduce: int = 0         # Rauwolfia -2 bis nächster eigener Zug
-    guardian_ignore_effects: bool = False # Schlafmohn bis nächster eigener Zug
-    damage_shield_next: int = 0          # Mutterkorn: verhindert nächste 2 Schaden (auf Ziel/Hüter)
-    halve_next_damage: bool = False      # Rauwolfia-Abwurf
+    guardian_shield_cards: int = 0       # verdeckt unterlegte Schildkarten (max. 2)
     bonus_next_damage: int = 0           # Purpur-Sonnenhut-Abwurf (+2)
     dmg_boost_all_this_turn: int = 0     # Purpur-Sonnenhut-Fähigkeit (+1)
     first_summon_done: bool = False      # Bettina Eichler Symbiose-Ring
@@ -102,8 +97,6 @@ class PlayerState:
     dmg_dealt_this_turn: int = 0
     opp_killed_this_turn: bool = False
     opp_spore_popped_this_turn: bool = False
-    opp_dmg_taken_last_turn: int = 0     # Schaden den DIESER Spieler im letzten Gegnerzug nahm
-    current_turn_dmg_taken: int = 0
     turn_count: int = 0
     evo_triggered_log: Counter = field(default_factory=Counter)
 
@@ -168,21 +161,20 @@ def build_deck(faction: str, splash: bool = False, rng: random.Random | None = N
 
 
 def build_res_deck() -> List[str]:
-    """30-Karten-Ressourcendeck (10 MP, 10 WP, 10 ATP — Cross-Faction wandelt immer um)."""
-    d = ["MP"] * 10 + ["WP"] * 10 + ["ATP"] * 10
-    random.shuffle(d)
-    return d
+    """30-Karten-Ressourcendeck (30x universelle Ressourcenkarte PRM-R001)."""
+    return ["RES"] * GAME_META["res_deck_size"]
 
 
-def create_player(label: str, faction: str, splash: bool = False, rng: random.Random | None = None) -> PlayerState:
+def create_player(label: str, faction: str, splash: bool = False, rng: random.Random | None = None, is_p1: bool = True) -> PlayerState:
     g = GUARD_BY_FACTION[faction]
+    start_takt = GAME_META["p1_starting_takt"] if is_p1 else GAME_META["p2_starting_takt"]
     return PlayerState(
         label=label,
         faction=faction,
         guardian=g,
         guardian_hp=g["hp"],
         guardian_max_hp=g["hp"],
-        res_pool=TAKT_VALUE[faction] * GAME_META.get("starting_takt", 0),
+        res_pool=TAKT_VALUE[faction] * start_takt,
         deck=build_deck(faction, splash=splash, rng=rng),
         res_deck=build_res_deck(),
     )
@@ -197,13 +189,11 @@ def summon_cost(p: PlayerState, c: CardInst) -> int:
 
 
 def gain_res(p: PlayerState, source_faction: str, raw_amt: int) -> int:
-    """Rechnet Fremdfraktions-Ressourcengewinne fair im Einheits-Takt um (1 MP = 2 WP = 3 ATP)."""
-    if p.faction == source_faction:
-        amt = raw_amt
-    else:
-        amt = max(1, round(raw_amt * TAKT_VALUE[p.faction] / TAKT_VALUE[source_faction]))
-    p.res_pool += amt
-    return amt
+    """Splash-Anti-Ramp: Ressourcen-Effekte (+MP/+WP/+ATP) wirken nur für die eigene Fraktion."""
+    if p.faction != source_faction:
+        return 0
+    p.res_pool += raw_amt
+    return raw_amt
 
 
 def effective_act_cost(p: PlayerState, c: CardInst) -> int:
@@ -217,7 +207,21 @@ def effective_act_cost(p: PlayerState, c: CardInst) -> int:
 
 
 def total_char_hp(c: CardInst) -> int:
-    return c.hp + c.temp_hp
+    return c.hp
+
+
+def add_shield_to_guardian(p: PlayerState, count: int = 1) -> int:
+    cap = GAME_META["shield_card_cap"]
+    before = p.guardian_shield_cards
+    p.guardian_shield_cards = min(cap, p.guardian_shield_cards + count)
+    return p.guardian_shield_cards - before
+
+
+def add_shield_to_char(c: CardInst, count: int = 1) -> int:
+    cap = GAME_META["shield_card_cap"]
+    before = c.shield_cards
+    c.shield_cards = min(cap, c.shield_cards + count)
+    return c.shield_cards - before
 
 
 def draw_cards(p: PlayerState, n: int = 1) -> None:
@@ -227,16 +231,14 @@ def draw_cards(p: PlayerState, n: int = 1) -> None:
             p.discard.clear()
             for x in p.deck:
                 x.hp = x.max_hp
-                x.temp_hp = 0
                 x.spores = 0
                 x.symbiose = 0
                 x.infektion = 0
                 x.paralyzed = False
-                x.poison_immune_until_turn = -1
+                x.shield_cards = 0
+                x.evolved = False
                 x.activated_this_turn = False
                 x.free_activation_ready = False
-                x.turns_survived_opp = 0
-                x.own_turns_on_board = 0
                 x.dealt_dmg_with_inf = False
             random.shuffle(p.deck)
             p.guardian_hp -= GAME_META["deck_reshuffle_penalty"]
@@ -261,48 +263,31 @@ def reveal_resources(p: PlayerState) -> int:
     return amount
 
 
-# ── Schadens- & Marker-Engine (mit Reaktionen!) ──────────────────────────────
+# ── Schadens- & Marker-Engine (Schildkarten + Reaktionen!) ───────────────────
 def try_reactive_discard_protect(defender: PlayerState, incoming: int, is_guardian: bool, target: Optional[CardInst], log: Optional[List[str]] = None) -> int:
-    """Prüft, ob der Verteidiger eine Handkarte im Gegnerzug abwerfen will, um Schaden abzumildern."""
+    """Prüft, ob der Verteidiger Mutterkorn/Rauwolfia als Schildkarte reaktiv abwerfen will."""
     if incoming <= 0:
         return 0
-    # Mutterkorn (PRM-C003): blockt 2 Schaden
-    if incoming >= 2:
+    for code, name, threshold in (("PRM-C003", "Mutterkorn", 10), ("PRM-C016", "Rauwolfia", 12)):
         for i, hc in enumerate(defender.hand):
-            if hc.code == "PRM-C003":
-                # Nur abwerfen, wenn es wirklich lohnt (Hüter <=12 HP oder Charakter stirbt sonst)
-                worth = (is_guardian and (defender.guardian_hp - incoming <= 10 or incoming >= 3)) or (
+            if hc.code == code:
+                worth = (is_guardian and (defender.guardian_hp - incoming <= threshold or incoming >= 3)) or (
                     target is not None and total_char_hp(target) <= incoming
                 )
                 if worth:
                     defender.hand.pop(i)
                     defender.discard.append(hc)
-                    blocked = min(2, incoming)
-                    incoming -= blocked
                     if log is not None:
-                        log.append(f"    [Reaktion] {defender.label} wirft Mutterkorn ab (-{blocked} Sch.)")
-                    break
-    # Rauwolfia (PRM-C016): halbiert nächsten Schaden (aufgerundet verhindert)
-    if incoming >= 2:
-        for i, hc in enumerate(defender.hand):
-            if hc.code == "PRM-C016":
-                worth = (is_guardian and (defender.guardian_hp - incoming <= 12 or incoming >= 3)) or (
-                    target is not None and total_char_hp(target) <= incoming
-                )
-                if worth:
-                    defender.hand.pop(i)
-                    defender.discard.append(hc)
-                    prevented = (incoming + 1) // 2
-                    incoming -= prevented
-                    if log is not None:
-                        log.append(f"    [Reaktion] {defender.label} wirft Rauwolfia ab (-{prevented} Sch.)")
-                    break
+                        log.append(f"    [Reaktion] {defender.label} legt {name} als Schildkarte ab (blockt {incoming} Sch.)")
+                    return 0
     return incoming
 
 
 def remove_character(owner: PlayerState, c: CardInst, attacker: Optional[PlayerState], reason: str, stats: dict) -> None:
     if c in owner.board:
         owner.board.remove(c)
+        c.shield_cards = 0
+        c.evolved = False
         owner.discard.append(c)
         if attacker is not None:
             attacker.opp_killed_this_turn = True
@@ -319,10 +304,9 @@ def apply_damage_to_guardian(
     ignore_effects: bool = False,
     is_dot: bool = False,
     stats: dict | None = None,
+    is_direct_attack: bool = False,
 ) -> int:
     if amount <= 0:
-        return 0
-    if not ignore_effects and defender.guardian_ignore_effects and not is_dot:
         return 0
     if attacker is not None and not is_dot:
         if attacker.bonus_next_damage > 0:
@@ -330,25 +314,19 @@ def apply_damage_to_guardian(
             attacker.bonus_next_damage = 0
         if attacker.dmg_boost_all_this_turn > 0:
             amount += attacker.dmg_boost_all_this_turn
-    # Verteidigung: Rauwolfia-Fähigkeit, Mutterkorn-Schild, Halve
-    if not ignore_effects:
-        if defender.guardian_dmg_reduce > 0:
-            amount = max(0, amount - defender.guardian_dmg_reduce)
-        if defender.damage_shield_next > 0 and amount > 0:
-            blk = min(defender.damage_shield_next, amount)
-            defender.damage_shield_next -= blk
-            amount -= blk
-        if defender.halve_next_damage and amount > 0:
-            defender.halve_next_damage = False
-            amount -= (amount + 1) // 2
+    # Schildkarte fängt nächsten Schaden komplett ab (außer DoT / ignore_effects z. B. Treponema)
+    if not is_dot and not ignore_effects and defender.guardian_shield_cards > 0:
+        defender.guardian_shield_cards -= 1
+        return 0
     if not is_dot and not ignore_effects:
         amount = try_reactive_discard_protect(defender, amount, is_guardian=True, target=None)
     if amount <= 0:
         return 0
     defender.guardian_hp -= amount
-    defender.current_turn_dmg_taken += amount
     if attacker is not None:
         attacker.dmg_dealt_this_turn += amount
+    if is_direct_attack and stats is not None:
+        stats["direct_guardian_hits"] = stats.get("direct_guardian_hits", 0) + 1
     return amount
 
 
@@ -371,6 +349,10 @@ def apply_damage_to_char(
             attacker.bonus_next_damage = 0
         if attacker.dmg_boost_all_this_turn > 0:
             amount += attacker.dmg_boost_all_this_turn
+    # Schildkarte fängt den gesamten Schaden komplett ab (vor Symbiose!)
+    if not is_dot and not ignore_symbiose and target.shield_cards > 0:
+        target.shield_cards -= 1
+        return 0
     # Symbiose-Schild
     if not ignore_symbiose and target.symbiose > 0:
         blk = min(target.symbiose, amount)
@@ -380,30 +362,16 @@ def apply_damage_to_char(
         amount = try_reactive_discard_protect(defender, amount, is_guardian=False, target=target)
     if amount <= 0:
         return 0
-    hp_before = total_char_hp(target)
-    # Erst temp_hp verbrauchen
-    rem = amount
-    if target.temp_hp > 0:
-        t_blk = min(target.temp_hp, rem)
-        target.temp_hp -= t_blk
-        rem -= t_blk
-    target.hp -= rem
+    hp_before = target.hp
+    target.hp -= amount
     if attacker is not None:
         attacker.dmg_dealt_this_turn += amount
-        if source_code == "PRM-C026" and target.infektion > 0:
-            pass
-    if total_char_hp(target) <= 0:
+    if target.hp <= 0:
         overflow = max(0, amount - hp_before)
         remove_character(defender, target, attacker, "damage", stats or {"spore_pops": 0})
         if overflow_to_guardian and overflow > 0 and attacker is not None:
             apply_damage_to_guardian(attacker, defender, overflow, stats=stats)
     return amount
-
-
-def is_poison_immune(defender: PlayerState, target: Optional[CardInst], global_turn: int) -> bool:
-    if target is None:
-        return defender.guardian_poison_immune
-    return target.poison_immune_until_turn >= global_turn or defender.guardian_poison_immune
 
 
 def apply_marker_to_char(
@@ -419,7 +387,9 @@ def apply_marker_to_char(
 ) -> int:
     if target not in defender.board or count <= 0:
         return 0
-    if marker in ("spores", "infektion") and not ignore_immunity and is_poison_immune(defender, target, global_turn):
+    # Schildkarte fängt gesamten negativen Marker-Effekt ab (außer Treponema)
+    if marker in ("spores", "infektion", "paralyzed") and not ignore_symbiose and not ignore_immunity and target.shield_cards > 0:
+        target.shield_cards -= 1
         return 0
     applied = 0
     for _ in range(count):
@@ -466,7 +436,8 @@ def apply_marker_to_guardian(
     global_turn: int = 0,
 ) -> int:
     if marker == "infektion":
-        if not ignore_immunity and (defender.guardian_poison_immune or defender.guardian_ignore_effects):
+        if not ignore_immunity and defender.guardian_shield_cards > 0:
+            defender.guardian_shield_cards -= 1
             return 0
         cap = GAME_META["guardian_inf_cap"]
         add = min(count, max(0, cap - defender.guardian_infektion))
@@ -585,8 +556,8 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
         return p.abilities_used_this_turn >= 2
     if code == "PRM-C006":  # Shiitake
         return len(p.board) >= 3
-    if code == "PRM-C007":  # Reishi
-        return total_char_hp(c) >= 5 and c.turns_survived_opp >= 1
+    if code == "PRM-C007":  # Reishi (sichtbare Bedingung!)
+        return c.hp >= 5 and c.symbiose >= 1
     if code == "PRM-C008":  # Cordyceps sinensis
         return sum(o.spores for o in opp.board) >= 3 or p.opp_spore_popped_this_turn
     if code == "PRM-C009":  # Backhefe
@@ -604,7 +575,7 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
     if code == "PRM-C015":  # Chinarinde
         return (p.guardian_hp >= 18 or p.hp_healed_this_turn >= 3) and len(p.board) >= 2
     if code == "PRM-C016":  # Rauwolfia
-        return any(o.paralyzed for o in opp.board) or (c.turns_survived_opp >= 1 and p.opp_dmg_taken_last_turn == 0)
+        return any(o.paralyzed for o in opp.board) or p.guardian_shield_cards >= 1
     if code == "PRM-C017":  # Purpur-Sonnenhut
         return p.dmg_dealt_this_turn >= 3
     if code == "PRM-C018":  # Gemeiner Bärlapp (wird direkt bei Explosion geprüft)
@@ -612,7 +583,7 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
     if code == "PRM-C019":  # Tee
         return p.res_spent_this_turn >= 6
     if code == "PRM-C020":  # Mariendistel
-        return c.turns_survived_opp >= 1 or sum(x.symbiose for x in p.board) >= 3
+        return sum(x.symbiose for x in p.board) >= 3 or p.guardian_shield_cards >= 1
     if code == "PRM-C021":  # Staphylococcus aureus
         return any(o.infektion >= 2 for o in opp.board) or p.opp_killed_this_turn
     if code == "PRM-C022":  # Streptomyces griseus
@@ -625,12 +596,12 @@ def check_evo_condition(p: PlayerState, opp: PlayerState, c: CardInst) -> bool:
         return sum(1 for x in p.board if x.faction == "Bakterien") >= 2
     if code == "PRM-C026":  # Treponema pallidum
         return c.dealt_dmg_with_inf
-    if code == "PRM-C027":  # Helicobacter pylori
-        return c.own_turns_on_board >= 2
+    if code == "PRM-C027":  # Helicobacter pylori (sichtbare Bedingung!)
+        return opp.guardian_hp <= 15 or opp.guardian_infektion >= 1
     if code == "PRM-C028":  # Salmonella enterica
         return p.opp_killed_this_turn or any(o.infektion >= 2 for o in opp.board)
-    if code == "PRM-C029":  # Akkermansia muciniphila
-        return total_char_hp(c) >= 4 and c.turns_survived_opp >= 1
+    if code == "PRM-C029":  # Akkermansia muciniphila (sichtbare Bedingung!)
+        return c.hp >= 4 and (c.symbiose >= 1 or c.shield_cards >= 1)
     if code == "PRM-C030":  # Mycobacterium tuberculosis
         return opp.guardian_infektion >= 2
     return False
@@ -647,14 +618,16 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
     code = c.code
     did = False
 
-    if code == "PRM-C001":  # Fliegenpilz: 2 Sporen + 1 Schaden
+    if code == "PRM-C001":  # Fliegenpilz: 2 Sporen + 1 Schaden (leer = 1 Sch. Hüter)
         t = best_opp_spore_target(opp)
+        did = True
+        _spend(p, c, cost)
         if t:
-            did = True
-            _spend(p, c, cost)
             apply_damage_to_char(p, opp, t, 1, stats=stats)
             if t in opp.board:
                 apply_marker_to_char(p, opp, t, "spores", 2, global_turn=global_turn, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C002":  # Schimmel (0 MP): alle neg Marker weg + 1 HP ODER heile 2 HP Hüter
         t = most_neg_marked_own_char(p)
         if t:
@@ -677,14 +650,15 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                 did = True
                 _spend(p, c, cost)
                 heal_char(p, dm, 2)
-    elif code == "PRM-C003":  # Mutterkorn: 2 Schaden gegn. Charakter + Heile 2 HP Hüter
+    elif code == "PRM-C003":  # Mutterkorn: 2 Schaden (leer = Hüter) + Heile 2 HP Hüter
         t = best_opp_damage_target(opp, 2)
-        if t or p.guardian_hp < p.guardian_max_hp:
-            did = True
-            _spend(p, c, cost)
-            heal_guardian(p, 2)
-            if t:
-                apply_damage_to_char(p, opp, t, 2, stats=stats)
+        did = True
+        _spend(p, c, cost)
+        heal_guardian(p, 2)
+        if t:
+            apply_damage_to_char(p, opp, t, 2, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 2, stats=stats, is_direct_attack=True)
     elif code == "PRM-C009":  # Backhefe (0 MP): +1 MP & 1 neg Marker weg
         did = True
         _spend(p, c, cost)
@@ -722,10 +696,10 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             c.symbiose = min(3, c.symbiose + 1)
             if total_char_hp(c) >= 5:
                 draw_cards(p, 1)
-    elif code == "PRM-C004":  # Tolypocladium: alle Symbiose weg + 1 Sporen + 1 Sch. auf bis zu 2 Gegner
+    elif code == "PRM-C004":  # Tolypocladium: alle Symbiose weg + 1 Sporen + 1 Sch. (leer = 1 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         if opp.board:
-            did = True
-            _spend(p, c, cost)
             targets = sorted(opp.board, key=lambda x: (x.spores * 5 + x.symbiose * 4, x.cost), reverse=True)[:2]
             for t in list(targets):
                 if t in opp.board:
@@ -733,15 +707,19 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                     apply_damage_to_char(p, opp, t, 1, stats=stats)
                     if t in opp.board:
                         apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C008":  # Cordyceps: 1 Sporen + 1 Sch. auf JEDEN Gegner (+1 extra Sporen bei 2+ Sporen)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C008":  # Cordyceps: 1 Sporen + 1 Sch. an JEDEN Gegner (leer = 1 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         if opp.board:
-            did = True
-            _spend(p, c, cost)
             for t in list(opp.board):
                 extra = 1 if t.spores >= 2 else 0
                 apply_damage_to_char(p, opp, t, 1, stats=stats)
                 if t in opp.board:
                     apply_marker_to_char(p, opp, t, "spores", 1 + extra, global_turn=global_turn, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C010":  # Zauberpilz: Lähmung + 1 Sporen; Kombo: 1 Karte + 1 Sch. am Hüter
         t = best_opp_paralyze_target(opp) or best_opp_spore_target(opp)
         if t:
@@ -762,10 +740,12 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             cands.sort(key=lambda x: (x.spores * 3 - x.symbiose * 2, x.cost), reverse=True)
             for t in cands[:2]:
                 t.symbiose = min(3, t.symbiose + 1)
-            if sum(x.symbiose for x in p.board) >= 3 and opp.board:
+            if sum(x.symbiose for x in p.board) >= 3:
                 dt = best_opp_damage_target(opp, 1)
                 if dt:
                     apply_damage_to_char(p, opp, dt, 1, stats=stats)
+                else:
+                    apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C013":  # Weide (0 WP): 2 neg Marker weg + 1 HP/Marker; sonst +1 WP
         did = True
         _spend(p, c, cost)
@@ -797,58 +777,67 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             dt = best_opp_damage_target(opp, 1)
             if dt:
                 apply_damage_to_char(p, opp, dt, 1, stats=stats)
-    elif code == "PRM-C019":  # Tee (0 WP): +2 WP & +1 temp HP
+            else:
+                apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C019":  # Tee (0 WP): +2 WP & heile 1 HP (Voll-HP: 1 Schildkarte darunter)
         did = True
         _spend(p, c, cost)
         gain_res(p, "Pflanzen", 2)
-        t = max(p.board, key=lambda x: (x.spores > 0, -total_char_hp(x)))
-        t.temp_hp += 1
-    elif code == "PRM-C016":  # Rauwolfia: Hüter -2 Schaden + 1 Lähmung; bei 0 Sch. letzten Zug +1 Karte
-        if opp.board or p.guardian_hp < p.guardian_max_hp - 2:
+        dm = most_damaged_own_char(p)
+        if dm:
+            heal_char(p, dm, 1)
+        else:
+            st = max(p.board, key=lambda x: (-x.shield_cards, x.rarity == "Rare", x.cost))
+            add_shield_to_char(st, 1)
+    elif code == "PRM-C016":  # Rauwolfia: 1 Schildkarte unter Hüter + tappe 1 Gegner; hat Hüter Schild: ziehe 1 Karte
+        if opp.board or p.guardian_shield_cards < GAME_META["shield_card_cap"]:
             did = True
             _spend(p, c, cost)
-            p.guardian_dmg_reduce = max(p.guardian_dmg_reduce, 2)
+            add_shield_to_guardian(p, 1)
             t = best_opp_paralyze_target(opp)
             if t:
                 apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
-            if p.opp_dmg_taken_last_turn == 0:
+            if p.guardian_shield_cards >= 1:
                 draw_cards(p, 1)
-    elif code == "PRM-C017":  # Purpur-Sonnenhut: 2 Schaden + +1 auf alle weiteren diesen Zug
-        t = best_opp_damage_target(opp, 2)
-        if t:
-            did = True
-            _spend(p, c, cost)
-            apply_damage_to_char(p, opp, t, 2, stats=stats)
-            p.dmg_boost_all_this_turn += 1
-    elif code == "PRM-C020":  # Mariendistel: Gift-Immunität + 1 Symbiose + 1 Sch. je 2 eigene Symbiose
+    elif code == "PRM-C017":  # Purpur-Sonnenhut: 2 Schaden (leer = Hüter) + +1 auf alle weiteren diesen Zug
         did = True
         _spend(p, c, cost)
-        p.guardian_poison_immune = True
-        for x in p.board:
-            x.poison_immune_until_turn = global_turn + 1
+        t = best_opp_damage_target(opp, 2)
+        if t:
+            apply_damage_to_char(p, opp, t, 2, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 2, stats=stats, is_direct_attack=True)
+        p.dmg_boost_all_this_turn += 1
+    elif code == "PRM-C020":  # Mariendistel: 1 Schildkarte unter Hüter + 1 Symbiose + 1 Sch. je 2 eigene Symbiose
+        did = True
+        _spend(p, c, cost)
+        add_shield_to_guardian(p, 1)
         st = best_symbiose_target(p)
         if st:
             st.symbiose = min(3, st.symbiose + 1)
         bonus_dmg = sum(x.symbiose for x in p.board) // 2
-        if bonus_dmg > 0 and opp.board:
+        if bonus_dmg > 0:
             dt = best_opp_damage_target(opp, bonus_dmg)
             if dt:
                 apply_damage_to_char(p, opp, dt, bonus_dmg, stats=stats)
-    elif code == "PRM-C012":  # Fingerhut: 4 Schaden + Übertrag auf Hüter
+            else:
+                apply_damage_to_guardian(p, opp, bonus_dmg, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C012":  # Fingerhut: 4 Schaden + Übertrag (leer = 4 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         t = best_opp_damage_target(opp, 4)
         if t:
-            did = True
-            _spend(p, c, cost)
             apply_damage_to_char(p, opp, t, 4, overflow_to_guardian=True, stats=stats)
-    elif code == "PRM-C014":  # Schlafmohn: Hüter ignoriert Effekte + 1 Lähmung + 1 Karte
-        if opp.board:
-            did = True
-            _spend(p, c, cost)
-            p.guardian_ignore_effects = True
-            t = best_opp_paralyze_target(opp)
-            if t:
-                apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
-            draw_cards(p, 1)
+        else:
+            apply_damage_to_guardian(p, opp, 4, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C014":  # Schlafmohn: 1 Schildkarte unter Hüter + tappe 1 Gegner + 1 Karte
+        did = True
+        _spend(p, c, cost)
+        add_shield_to_guardian(p, 1)
+        t = best_opp_paralyze_target(opp)
+        if t:
+            apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
+        draw_cards(p, 1)
     elif code == "PRM-C018":  # Gemeiner Bärlapp: opfere → 3 Sch. an ALLE Gegner + 3 an Hüter
         if len(opp.board) >= 2 or opp.guardian_hp <= 6:
             did = True
@@ -864,14 +853,16 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                 p.evo_triggered_log[c.code] += 1
                 stats["char_evolutions"] += 1
             return True
-    elif code == "PRM-C021":  # Staphylococcus aureus: 1 Infektion + 1 Schaden
+    elif code == "PRM-C021":  # Staphylococcus aureus: 1 Infektion + 1 Schaden (leer = 1 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         t = best_opp_infection_target(opp)
         if t:
-            did = True
-            _spend(p, c, cost)
             apply_damage_to_char(p, opp, t, 1, stats=stats)
             if t in opp.board:
                 apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C023":  # E. coli (0 ATP): Heile 2 HP Hüter + Ziehe 1 Karte (bei 7 Hand: +2 ATP)
         did = True
         _spend(p, c, cost)
@@ -902,28 +893,34 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
             dt = best_opp_damage_target(opp, 1)
             if dt:
                 apply_damage_to_char(p, opp, dt, 1, stats=stats)
-    elif code == "PRM-C022":  # Streptomyces griseus: Symbiose weg + 1 Infektion + 1 Sch. auf bis zu 2 Gegner
+            else:
+                apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C022":  # Streptomyces griseus: Symbiose weg + 1 Infektion + 1 Sch. (leer = 1 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         if opp.board:
-            did = True
-            _spend(p, c, cost)
             targets = sorted(opp.board, key=lambda x: (x.symbiose * 5, x.cost), reverse=True)[:2]
             for t in list(targets):
                 t.symbiose = 0
                 apply_damage_to_char(p, opp, t, 1, stats=stats)
                 if t in opp.board:
                     apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C028":  # Salmonella enterica: 3 Sch + 1 Infektion
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C028":  # Salmonella enterica: 3 Sch + 1 Infektion (leer = 3 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         t = best_opp_damage_target(opp, 3)
         if t:
-            did = True
-            _spend(p, c, cost)
             apply_damage_to_char(p, opp, t, 3, stats=stats)
             if t in opp.board:
                 apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
-    elif code == "PRM-C024":  # Clostridium botulinum: bis zu 2 Gegner Lähmung + 1 Sch.; bei 2 Zielen +1 Karte
+        else:
+            apply_damage_to_guardian(p, opp, 3, stats=stats, is_direct_attack=True)
+    elif code == "PRM-C024":  # Clostridium botulinum: bis zu 2 Gegner tappen + 1 Sch. (leer = 1 Sch. Hüter)
+        did = True
+        _spend(p, c, cost)
         if opp.board:
-            did = True
-            _spend(p, c, cost)
             targets = sorted(opp.board, key=lambda x: (not x.paralyzed and not x.is_passive, x.cost), reverse=True)[:2]
             for t in list(targets):
                 apply_marker_to_char(p, opp, t, "paralyzed", 1, global_turn=global_turn, stats=stats)
@@ -931,6 +928,8 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                     apply_damage_to_char(p, opp, t, 1, stats=stats)
             if len(targets) >= 2:
                 draw_cards(p, 1)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C026":  # Treponema pallidum: ignoriert Symbiose & Gift-Immun!
         did = True
         _spend(p, c, cost)
@@ -1017,22 +1016,29 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
         else:
             gain_res(p, "Pilze", 1)
     elif code == "PRM-C003":
-        p.damage_shield_next += 2
+        add_shield_to_guardian(p, 1)
     elif code == "PRM-C009":
         gain_res(p, "Pilze", 2)
     elif code == "PRM-C005" and p.board:
-        p.board[0].temp_hp += 2
+        dm = most_damaged_own_char(p)
+        if dm:
+            heal_char(p, dm, 2)
+        else:
+            add_shield_to_char(p.board[0], 1)
     elif code == "PRM-C006":
         heal_guardian(p, 2)
     elif code == "PRM-C007":
         draw_cards(p, 1)
     elif code == "PRM-C004":
         gain_res(p, "Pilze", 1)
-    elif code == "PRM-C008" and opp.board:
-        t = best_opp_spore_target(opp)
-        apply_damage_to_char(p, opp, t, 1, stats=stats)
-        if t in opp.board:
-            apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
+    elif code == "PRM-C008":
+        if opp.board:
+            t = best_opp_spore_target(opp)
+            apply_damage_to_char(p, opp, t, 1, stats=stats)
+            if t in opp.board:
+                apply_marker_to_char(p, opp, t, "spores", 1, global_turn=global_turn, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C010":
         t = best_opp_paralyze_target(opp)
         if t:
@@ -1053,21 +1059,31 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
     elif code == "PRM-C019":
         gain_res(p, "Pflanzen", 2)
     elif code == "PRM-C016":
-        p.halve_next_damage = True
+        add_shield_to_guardian(p, 1)
     elif code == "PRM-C017":
         p.bonus_next_damage += 2
     elif code == "PRM-C020":
-        p.guardian_poison_immune = True
+        t = most_neg_marked_own_char(p)
+        if t:
+            remove_neg_markers_from_char(p, t, 1)
+            add_shield_to_char(t, 1)
+        else:
+            add_shield_to_guardian(p, 1)
     elif code == "PRM-C012":
         t = best_opp_damage_target(opp, 2)
         if t:
             apply_damage_to_char(p, opp, t, 2, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 2, stats=stats, is_direct_attack=True)
     elif code == "PRM-C014":
         draw_cards(p, 1)
         heal_guardian(p, 2)
     elif code == "PRM-C018":
-        for t in list(opp.board):
-            apply_damage_to_char(p, opp, t, 1, stats=stats)
+        if opp.board:
+            for t in list(opp.board):
+                apply_damage_to_char(p, opp, t, 1, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
     elif code == "PRM-C021":
         t = best_opp_infection_target(opp)
         if t and len(opp.board) >= 1:
@@ -1081,8 +1097,9 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
         if t:
             remove_neg_markers_from_char(p, t, 2)
     elif code == "PRM-C029" and p.board:
-        p.board[0].temp_hp += 2
-        p.board[0].poison_immune_until_turn = global_turn + 1
+        dm = most_damaged_own_char(p) or p.board[0]
+        heal_char(p, dm, 2)
+        add_shield_to_char(dm, 1)
     elif code == "PRM-C022" and opp.board:
         t = max(opp.board, key=lambda x: x.symbiose)
         t.symbiose = 0
@@ -1094,6 +1111,8 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
             apply_damage_to_char(p, opp, t, 2, stats=stats)
             if t in opp.board:
                 apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
+        else:
+            apply_damage_to_guardian(p, opp, 2, stats=stats, is_direct_attack=True)
     elif code == "PRM-C024":
         t = best_opp_paralyze_target(opp)
         if t:
@@ -1144,6 +1163,8 @@ def run_guardian_active(p: PlayerState, opp: PlayerState, global_turn: int, stat
             dt = best_opp_damage_target(opp, 2)
             if dt:
                 apply_damage_to_char(p, opp, dt, 2, stats=stats)
+            else:
+                apply_damage_to_guardian(p, opp, 2, stats=stats, is_direct_attack=True)
     elif p.faction == "Bakterien":
         if p.guardian_evolved and p.res_pool >= 3 and opp.board:  # Resistenz AoE (3 ATP)
             p.res_pool -= 3
@@ -1175,7 +1196,11 @@ def run_basic_resource_action(p: PlayerState, opp: PlayerState, global_turn: int
         elif p.faction == "Pflanzen":
             t = best_opp_damage_target(opp, 1)
             st = best_symbiose_target(p)
-            if t and (total_char_hp(t) == 1 or not st):
+            if not opp.board and opp.guardian_hp > 0:
+                p.res_pool -= 2
+                p.res_spent_this_turn += 2
+                apply_damage_to_guardian(p, opp, 1, stats=stats, is_direct_attack=True)
+            elif t and (total_char_hp(t) == 1 or not st):
                 p.res_pool -= 2
                 p.res_spent_this_turn += 2
                 apply_damage_to_char(p, opp, t, 1, stats=stats)
@@ -1211,21 +1236,12 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
     p.first_summon_done = False
     p.first_act_discount_used = False
 
-    # Effekte "bis Beginn deines nächsten Zuges" enden
-    p.guardian_poison_immune = False
-    p.guardian_dmg_reduce = 0
-    p.guardian_ignore_effects = False
-    p.damage_shield_next = 0
-    p.halve_next_damage = False
+    # Temporäre Zug-Effekte zurücksetzen
     p.bonus_next_damage = 0
-    p.opp_dmg_taken_last_turn = p.current_turn_dmg_taken
-    p.current_turn_dmg_taken = 0
 
     for c in p.board:
         c.activated_this_turn = False
         c.free_activation_ready = False
-        c.temp_hp = 0
-        c.own_turns_on_board += 1
 
     # 1. Start-of-Turn-Effekte: Infektion-DoT (danach wird 1 Marker abgebaut!) + Passive
     if p.guardian_infektion > 0:
@@ -1259,33 +1275,27 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
     # 3. Ressourcen aufdecken (persistenter Pool!)
     reveal_resources(p)
 
-    # 4. Optionale Hüter-Entwicklung (5 EK → 1 bleibt liegen, Zug endet sofort!)
-    if (
-        not p.guardian_evolved
-        and p.ek_collected >= GAME_META["evo_guardian_cost"]
-        and p.ek_collected < 8
-        and opp.ek_collected < 8
-        and opp.guardian_hp > 4
-    ):
-        p.ek_collected = p.ek_collected - GAME_META["evo_guardian_cost"] + GAME_META["evo_guardian_keep"]
-        p.ek_under_guardian = 1
-        p.guardian_evolved = True
-        p.res_pool += p.guardian["evo_burst"]
-        stats["guardian_evolutions"] += 1
-        _end_of_turn_cleanup(p)
-        return
-
-    # 5. Proaktive Handkarten-Abwürfe (Ressourcen-Boost / Finisher)
+    # 4. Proaktive Handkarten-Abwürfe (Ressourcen-Boost / Finisher)
     use_proactive_discard(p, opp, global_turn, stats)
 
-    # 6. Charaktere beschwören (bis Feldlimit 5)
-    while len(p.board) < GAME_META["board_limit"]:
+    # 6. Charaktere beschwören (bei vollem Feld 5/5: freiwilliges Ersetzen eines schwächeren/entw. Char.)
+    while True:
         affordable = [c for c in p.hand if summon_cost(p, c) <= p.res_pool]
         if not affordable:
             break
-        # Bevorzuge effiziente Karten mit geringstem Risiko
         affordable.sort(key=lambda c: (c.rarity == "Rare", c.cost, -c.hp), reverse=True)
         pick = affordable[0]
+        if len(p.board) >= GAME_META["board_limit"]:
+            # Ersetze nur, wenn eine stärkere Karte (oder frische Rare/Evolvierte Karte wegräumen) sinnvoll ist
+            victims = sorted(p.board, key=lambda x: (not x.evolved, x.rarity == "Rare", x.cost, x.hp))
+            worst = victims[0]
+            worth = (pick.rarity == "Rare" and worst.rarity != "Rare") or (worst.evolved and pick.cost >= worst.cost) or (pick.cost >= worst.cost + TAKT_VALUE[p.faction])
+            if not worth:
+                break
+            p.board.remove(worst)
+            worst.shield_cards = 0
+            worst.evolved = False
+            p.discard.append(worst)
         p.res_pool -= summon_cost(p, pick)
         p.res_spent_this_turn += summon_cost(p, pick)
         p.hand.remove(pick)
@@ -1315,28 +1325,45 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
     if opp.guardian_hp <= 0:
         return
 
-    # 9. Basis-Ressourcenaktion mit Überschuss
+    # 9. Charakter-Evolution (BLEIBT AUF DEM FELD! Kostet 1 Takt, 1x pro Charakter!)
+    # WICHTIG: Vor Basis-Ressourcenaktion prüfen, damit 1 Takt nicht sinnlos verbrannt wird!
+    evo_cost = TAKT_VALUE[p.faction] * GAME_META["char_evo_cost_takt"]
+    for c in sorted(list(p.board), key=lambda x: (x.rarity == "Rare", x.cost), reverse=True):
+        if p.ek_collected >= GAME_META["evo_to_win"] or p.res_pool < evo_cost:
+            break
+        if c in p.board and not c.evolved and check_evo_condition(p, opp, c):
+            p.res_pool -= evo_cost
+            p.res_spent_this_turn += evo_cost
+            c.evolved = True
+            ek_gain = GAME_META["rare_evo_ek"] if c.rarity == "Rare" else 1
+            p.ek_collected += ek_gain
+            p.evo_triggered_log[c.code] += 1
+            stats["char_evolutions"] += 1
+    if p.ek_collected >= GAME_META["evo_to_win"]:
+        return
+
+    # 10. Basis-Ressourcenaktion mit Überschuss
     run_basic_resource_action(p, opp, global_turn, stats)
     if opp.guardian_hp <= 0:
         return
 
-    # 10. Charakter-Evolution prüfen (Rare = 2 EK, Common/Uncommon = 1 EK)
-    for c in list(p.board):
-        if p.ek_collected >= GAME_META["evo_to_win"]:
-            break
-        if c in p.board and check_evo_condition(p, opp, c):
-            # Opfere nicht den einzigen Charakter, falls Gegner stark führt und es nicht zum Sieg reicht
-            win_soon = p.ek_collected >= 7 or (not p.guardian_evolved and p.ek_collected == 4)
-            safe_to_sac = len(p.board) >= 2 or (opp.guardian_hp > 8 and len(opp.board) <= 2) or c.hp <= 2
-            if win_soon or safe_to_sac:
-                p.board.remove(c)
-                p.discard.append(c)
-                ek_gain = GAME_META["rare_evo_ek"] if c.rarity == "Rare" else 1
-                p.ek_collected += ek_gain
-                p.evo_triggered_log[c.code] += 1
-                stats["char_evolutions"] += 1
+    # 10b. Optionale Hüter-Entwicklung am Ende der Aktionsphase (5 EK -> 1 bleibt, Zug endet sofort!)
+    if (
+        not p.guardian_evolved
+        and p.ek_collected >= GAME_META["evo_guardian_cost"]
+        and p.ek_collected <= GAME_META["evo_to_win"] - 2
+        and opp.ek_collected <= GAME_META["evo_to_win"] - 2
+        and opp.guardian_hp > 3
+    ):
+        p.ek_collected = p.ek_collected - GAME_META["evo_guardian_cost"] + GAME_META["evo_guardian_keep"]
+        p.ek_under_guardian = 1
+        p.guardian_evolved = True
+        p.res_pool += p.guardian["evo_burst"]
+        stats["guardian_evolutions"] += 1
+        _end_of_turn_cleanup(p)
+        return
 
-    # 11. Verdrängung (ab Runde 2: 1 Hüterschaden je Überschuss, gedeckelt auf max. 2 HP/Zug)
+    # 11. Verdrängung (ab Runde 2: 1 Hüterschaden je Überschuss, gedeckelt auf max. 1 HP/Zug)
     if global_turn >= 2 and len(p.board) > len(opp.board):
         excess = len(p.board) - len(opp.board)
         dmg = min(GAME_META["crowd_damage_cap"], excess * GAME_META["crowd_damage_per_excess"])
@@ -1348,29 +1375,26 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
         hc = p.hand.pop()
         p.discard.append(hc)
 
-    # 13. Aufräumen (Lähmung endet, Überlebenszähler hoch)
+    # 13. Aufräumen (90° getappte Charaktere wieder aufrecht drehen)
     _end_of_turn_cleanup(p)
-    for c in opp.board:
-        c.turns_survived_opp += 1
 
 
 def _end_of_turn_cleanup(p: PlayerState) -> None:
     for c in p.board:
         if c.paralyzed:
             c.paralyzed = False
-        c.temp_hp = 0
 
 
 # ── Einzelpartie ─────────────────────────────────────────────────────────────
 def play_game(fa: str, fb: str, seed: int, max_turns: int = 35, splash_a: bool = False, splash_b: bool = False) -> dict:
     rng = random.Random(seed)
     random.seed(seed)
-    p1 = create_player("P1", fa, splash=splash_a, rng=rng)
-    p2 = create_player("P2", fb, splash=splash_b, rng=rng)
+    p1 = create_player("P1", fa, splash=splash_a, rng=rng, is_p1=True)
+    p2 = create_player("P2", fb, splash=splash_b, rng=rng, is_p1=False)
     draw_cards(p1, GAME_META["opening_hand"])
     draw_cards(p2, GAME_META["opening_hand"])
 
-    stats = {"spore_pops": 0, "char_evolutions": 0, "guardian_evolutions": 0, "crowd_damage": 0}
+    stats = {"spore_pops": 0, "char_evolutions": 0, "guardian_evolutions": 0, "crowd_damage": 0, "direct_guardian_hits": 0}
     winner = None
     win_method = "Time"
     turn = 0
@@ -1437,6 +1461,7 @@ def run_tournament(games_per_matchup: int = 100, splash_test: bool = False) -> d
     total_char_evos = sum(r["stats"]["char_evolutions"] for r in results)
     total_g_evos = sum(r["stats"]["guardian_evolutions"] for r in results)
     total_crowd = sum(r["stats"]["crowd_damage"] for r in results)
+    total_direct = sum(r["stats"].get("direct_guardian_hits", 0) for r in results)
     evo_all = Counter()
 
     for r in results:
@@ -1455,7 +1480,7 @@ def run_tournament(games_per_matchup: int = 100, splash_test: bool = False) -> d
     print(f"  Spiele gesamt: {total} ({games_per_matchup}/Paarung)  |  Ø Züge: {avg_turns:.1f}")
     print(f"  Startspieler:  P1 {p1_wins/total*100:.1f}%  |  P2 {p2_wins/total*100:.1f}%")
     print(f"  Siegart:       Evo {methods['Evo']} ({methods['Evo']/total*100:.1f}%)  |  K.O. {methods['KO']} ({methods['KO']/total*100:.1f}%)  |  Zeitlimit {methods['Time']} ({methods['Time']/total*100:.1f}%)")
-    print(f"  Events/Spiel:  Sporen-Pops {total_spore_pops/total:.2f} | Char-Evos {total_char_evos/total:.2f} | Hüter-Evos {total_g_evos/total:.2f} | Verdräng.-Sch. {total_crowd/total:.2f}")
+    print(f"  Events/Spiel:  Sporen-Pops {total_spore_pops/total:.2f} | Char-Evos {total_char_evos/total:.2f} | Hüter-Evos {total_g_evos/total:.2f} | Verdräng.-Sch. {total_crowd/total:.2f} | Direkt {total_direct/total:.2f}")
 
     print("\n  FRAKTIONS-SIEGRATEN:")
     for f in factions:

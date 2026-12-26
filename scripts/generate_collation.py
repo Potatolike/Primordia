@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Primordia v4.0 — Booster-Collation-Generator -> karten/daten/booster_collation/packs_{20,24,40}.json."""
+"""Primordia v6.0 — Booster-Collation-Generator -> karten/daten/booster_collation/packs_{20,24,40}.json."""
 from __future__ import annotations
 
 import argparse
@@ -23,8 +23,8 @@ from primordia_data import (
     get_card_by_code,
 )
 
-FACTION_RES_CODES = ["PRM-R001", "PRM-R002", "PRM-R003"]
-EK_CODE = "PRM-R004"
+RES_CODE = "PRM-R001"
+EK_CODE = "PRM-R002"
 
 
 def _draw_unique(pool: list[str], cycle: list[str], used: set[str], rng: random.Random) -> str:
@@ -72,21 +72,21 @@ def generate(num_packs: int, seed: int = 42) -> list[list[str]]:
             alts = [x for x in COMMON_CODES if x not in used and get_card_by_code(x)["faction"] != existing]
             old = pack[0]; used.remove(old); com_c.append(old)
             nw = rng.choice(alts); pack[0] = nw; used.add(nw)
-        fres = FACTION_RES_CODES.copy(); rng.shuffle(fres)
-        pack.extend(fres[:2] + ([EK_CODE] if i % 4 != 3 else [fres[2]]))
-        assert len(pack) == 10 and len(set(pack)) == 10 and len(_char_factions(pack)) >= 2
+        # Slots 8-10: 2x universelle 3-Zonen-Ressourcenkarte + 1x Evolutionskarte
+        pack.extend([RES_CODE, RES_CODE, EK_CODE])
+        assert len(pack) == 10 and len(set(pack[:7])) == 7 and len(_char_factions(pack)) >= 2
         packs.append(pack)
     return packs
 
 
 def verify(packs: list[list[str]], label: str) -> None:
     cnt = Counter(c for p in packs for c in p)
-    print(f"=== {label}: {len(packs)} Packs ({len(packs)*10} Karten), Unique {len(cnt)}/37 ===")
+    print(f"=== {label}: {len(packs)} Packs ({len(packs)*10} Karten), Unique {len(cnt)}/35 ===")
     for nm, pool in [("Commons", COMMON_CODES), ("Uncommons", UNCOMMON_CODES), ("Rares", RARE_CODES), ("Hüter", GUARDIAN_CODES), ("Ress./EK", RESOURCE_CODES)]:
         vals = [cnt.get(x, 0) for x in pool]
         print(f"  {nm:<10}: min={min(vals):2d} max={max(vals):2d} seen={sum(1 for v in vals if v>0)}/{len(pool)}")
     if len(packs) >= 20:
-        assert len(cnt) == 37
+        assert len(cnt) == 35
     if len(packs) >= 40:
         assert all(cnt.get(x, 0) >= 3 for x in COMMON_CODES + UNCOMMON_CODES + RARE_CODES)
         print("  Playset-Check: BESTANDEN (alle 30 Charaktere mind. 3x)")
