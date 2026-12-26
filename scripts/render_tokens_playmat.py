@@ -144,7 +144,7 @@ def make_playmat_a3() -> Image.Image:
 
     # ── Kompakte Fuß-Referenz ──
     d.rounded_rectangle([160, 3090, W - 160, 3360], radius=22, fill=PARCHMENT_DARK, outline=LINE_LIGHT, width=3)
-    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken (Start: 1 Takt!)   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evolution)   »   4. Ende (Verdrängung max. 3, Hand 7)", font=resolve_font("bold", 28), fill=INK, anchor="lm")
+    d.text((220, 3156), "ZUG:  1. Start (Infektion -1, Passive, Ziehen*)   »   2. Ressourcen aufdecken (Start: 1 Takt!)   »   3. Aktionen (Beschwören, Fähigk., Abwurf, Evolution)   »   4. Ende (Verdrängung max. 2, Hand 7)", font=resolve_font("bold", 28), fill=INK, anchor="lm")
     d.text((220, 3234), "BASISAKTION:   Pilze 1 MP = 1 Sporen   |   Pflanzen 2 WP = 1 Symbiose ODER 1 Schaden   |   Bakterien 3 ATP = 1 Infektion", font=resolve_font("bold", 28), fill=OLIVE, anchor="lm")
     d.text((220, 3304), "* Startspieler zieht in Zug 1 keine Karte  ·  Verdrängung erst ab Runde 2  ·  Hüter entwickeln (5 EK: 1 bleibt liegen, 4 zurück) beendet den Zug sofort", font=resolve_font("regular", 25), fill=MUTED, anchor="lm")
     return img

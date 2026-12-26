@@ -187,9 +187,9 @@ def page_2() -> Image.Image:
     y += 18
     d.text((MARGIN, y), "Die 3 Fraktionen", font=resolve_serif_font("bold", 40), fill=OLIVE_DARK); y += 60
     for name, res, stats, desc in [
-        ("Pilze", "MP (Myzelpunkte)", "Basis-Takt: 1 MP/Rd  |  Kosten: 1–3 MP", "Paulina Agarim (26 HP) — Schnell, günstig, Sporen-Kontrolle. 3 Sporen entfernen einen Charakter und verursachen sofort 4 Schaden am Hüter (5 Sch. + 1 MP entwickelt)."),
-        ("Pflanzen", "WP (Wachstumspunkte)", "Basis-Takt: 2 WP/Rd  |  Kosten: 2–5 WP", "Bettina Eichler (22 HP) — Robust, Symbiose-Schutz & Heilung. Jede Heilung ab 2 HP am Hüter entfernt zusätzlich 1 Infektions-Marker."),
-        ("Bakterien", "ATP (Adenosintriphosphat)", "Basis-Takt: 3 ATP/Rd  |  Kosten: 4–7 ATP", "Staphylus (18 HP) — Schlagkräftige Spezialisten. Infektion tickt zu Beginn des Gegnerzuges (baut 1 Marker ab) und verteuert ab 2 Markern die Aktivierung."),
+        ("Pilze", "MP (Myzelpunkte)", "Basis-Takt: 1 MP/Rd  |  Kosten: 1–3 MP", "Paulina Agarim (25 HP) — 3 Sporen = 4 Sch. am Hüter. Entwickelt (Sporenwolke): 1. Charakter-Fähigkeit/Zug −1 MP, 5 Sch. & +1 MP."),
+        ("Pflanzen", "WP (Wachstumspunkte)", "Basis-Takt: 2 WP/Rd  |  Kosten: 2–5 WP", "Bettina Eichler (22 HP) — Passiv: +1 Symbiose auf 1. Beschwörung/Zug. Entwickelt (Wurzelgeflecht): reinigt, heilt 2 & 2 Schaden."),
+        ("Bakterien", "ATP (Adenosintriphosphat)", "Basis-Takt: 3 ATP/Rd  |  Kosten: 4–7 ATP", "Staphylus (18 HP) — Infektion tickt 1 Sch./Zug (baut 1 ab) & verteuert ab 2 Markern die Aktivierung. Entwickelt: Resistenz & AoE."),
     ]:
         col = FACTION_HEX[name]
         box(d, MARGIN, y, CW, 290, fill=PARCHMENT_DARK, outline=col, width=4)
@@ -221,7 +221,7 @@ def page_3() -> Image.Image:
 
     d.text((MARGIN, y), "Spielaufbau", font=resolve_serif_font("bold", 38), fill=OLIVE_DARK); y += 54
     for num, head, body in [
-        ("1", "Hüter & Vorrat auslegen", "Hüter offen auslegen, HP setzen (26 / 22 / 18), 10 EK-Vorrat & 1 Takt Start-Pool bereitlegen."),
+        ("1", "Hüter & Vorrat auslegen", "Hüter offen auslegen, HP setzen (25 / 22 / 18), 10 EK-Vorrat & 1 Takt Start-Pool bereitlegen."),
         ("2", "Decks mischen", "24er-Charakterdeck und 30er-Ressourcendeck getrennt mischen."),
         ("3", "Startspieler bestimmen", "Los entscheidet. Der Startspieler überspringt in Zug 1 das Kartenziehen."),
         ("4", "Starthand & Mulligan", "5 Charakterkarten ziehen. 1× Mulligan: beliebig viele zurückmischen & auffüllen."),
@@ -272,7 +272,7 @@ def page_4() -> Image.Image:
             "Hüter entwickeln (1×/Spiel für 5 EK — Zug endet sofort, s. Seite 5).",
         ]),
         ("PHASE 4 — ZUGENDE & VERDRÄNGUNG", CYAN, [
-            "Verdrängung (ab Rd. 2): Mehr Charaktere als Gegner = 1 HP/Überschuss (max. 3 HP/Zug).",
+            "Verdrängung (ab Rd. 2): Mehr Charaktere als Gegner = 1 HP/Überschuss (max. 2 HP/Zug).",
             "Handkarten über 7 ohne Soforteffekt abwerfen.",
             "Lähmungs-Marker auf eigenen Charakteren & „bis Zugende“-Effekte enden.",
         ]),
@@ -439,7 +439,7 @@ def page_8() -> Image.Image:
         "2. Ressourcen: 1/2/3 aufdecken (ent. 2/4/6). Fremdfarbe = eigene. Kein Verfall!",
         "3. Aktionen: Beschwören (5) · Fähigk. · Hüter · Basisaktion · Abwurf · Evo (Rare = 2 EK).",
         "4. Hüter entw.: 5 EK (1 bleibt, 4 zurück) » Burst + 2× Einkommen » Zug endet.",
-        "5. Ende: Verdrängung (ab Rd. 2: max. 3 Sch.) · Handlimit 7 · Lähmung endet.",
+        "5. Ende: Verdrängung (ab Rd. 2: max. 2 Sch.) · Handlimit 7 · Lähmung endet.",
     ], resolve_font("regular", 24), CW - 56, dot=OLIVE, mult=1.24, gap=10)
     y += 322
 

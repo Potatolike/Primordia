@@ -85,6 +85,7 @@ class PlayerState:
     bonus_next_damage: int = 0           # Purpur-Sonnenhut-Abwurf (+2)
     dmg_boost_all_this_turn: int = 0     # Purpur-Sonnenhut-Fähigkeit (+1)
     first_summon_done: bool = False      # Bettina Eichler Symbiose-Ring
+    first_act_discount_used: bool = False # Paulina Agarim -1 MP auf 1. Charakterfähigkeit/Zug
 
     deck: List[CardInst] = field(default_factory=list)
     hand: List[CardInst] = field(default_factory=list)
@@ -195,13 +196,24 @@ def summon_cost(p: PlayerState, c: CardInst) -> int:
     return takts * TAKT_VALUE[p.faction]
 
 
+def gain_res(p: PlayerState, source_faction: str, raw_amt: int) -> int:
+    """Rechnet Fremdfraktions-Ressourcengewinne fair im Einheits-Takt um (1 MP = 2 WP = 3 ATP)."""
+    if p.faction == source_faction:
+        amt = raw_amt
+    else:
+        amt = max(1, round(raw_amt * TAKT_VALUE[p.faction] / TAKT_VALUE[source_faction]))
+    p.res_pool += amt
+    return amt
+
+
 def effective_act_cost(p: PlayerState, c: CardInst) -> int:
-    """Berechnet Aktivierungskosten inkl. Infektions-Malus (ab 2 Infektions-Markern: +1 Takt)."""
+    """Berechnet Aktivierungskosten inkl. entw. Paulina-Passiv (−1 MP 1×/Zug) & Infektions-Malus."""
     if c.free_activation_ready:
         return 0
     base = c.act_cost if c.faction == p.faction else math.ceil(c.act_cost / TAKT_VALUE[c.faction]) * TAKT_VALUE[p.faction]
+    discount = 1 if (p.faction == "Pilze" and p.guardian_evolved and not p.first_act_discount_used and base > 0) else 0
     tax = TAKT_VALUE[p.faction] if c.infektion >= 2 else 0
-    return base + tax
+    return max(0, base - discount) + tax
 
 
 def total_char_hp(c: CardInst) -> int:
@@ -676,7 +688,7 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
     elif code == "PRM-C009":  # Backhefe (0 MP): +1 MP & 1 neg Marker weg
         did = True
         _spend(p, c, cost)
-        p.res_pool += 1
+        gain_res(p, "Pilze", 1)
         t = most_neg_marked_own_char(p)
         if t:
             remove_neg_markers_from_char(p, t, 1)
@@ -771,7 +783,7 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
                 heal_guardian(p, r)
                 rem += r
         if rem == 0:
-            p.res_pool += 1
+            gain_res(p, "Pflanzen", 1)
     elif code == "PRM-C015":  # Chinarinde: Heile 3 HP + 1 neg Marker + 1 Sch. am Gegner
         if p.guardian_hp < p.guardian_max_hp or most_neg_marked_own_char(p) or p.guardian_infektion > 0 or opp.board:
             did = True
@@ -788,7 +800,7 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
     elif code == "PRM-C019":  # Tee (0 WP): +2 WP & +1 temp HP
         did = True
         _spend(p, c, cost)
-        p.res_pool += 2
+        gain_res(p, "Pflanzen", 2)
         t = max(p.board, key=lambda x: (x.spores > 0, -total_char_hp(x)))
         t.temp_hp += 1
     elif code == "PRM-C016":  # Rauwolfia: Hüter -2 Schaden + 1 Lähmung; bei 0 Sch. letzten Zug +1 Karte
@@ -867,11 +879,11 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
         if len(p.hand) < GAME_META["hand_limit"]:
             draw_cards(p, 1)
         else:
-            p.res_pool += 2
+            gain_res(p, "Bakterien", 2)
     elif code == "PRM-C025":  # Lactobacillus rhamnosus (0 ATP): +3 ATP & 1 neg Marker weg
         did = True
         _spend(p, c, cost)
-        p.res_pool += 3
+        gain_res(p, "Bakterien", 3)
         bact_neg = [x for x in p.board if x.faction == "Bakterien" and (x.spores + x.infektion + (1 if x.paralyzed else 0)) > 0]
         if bact_neg:
             remove_neg_markers_from_char(p, bact_neg[0], 1)
@@ -950,6 +962,8 @@ def activate_character_ability(p: PlayerState, opp: PlayerState, c: CardInst, gl
 
 
 def _spend(p: PlayerState, c: CardInst, cost: int) -> None:
+    if p.faction == "Pilze" and p.guardian_evolved and not p.first_act_discount_used and not c.free_activation_ready and c.act_cost > 0:
+        p.first_act_discount_used = True
     p.res_pool -= cost
     p.res_spent_this_turn += cost
     c.activated_this_turn = True
@@ -976,7 +990,7 @@ def use_proactive_discard(p: PlayerState, opp: PlayerState, global_turn: int, st
             if hc.code in ("PRM-C009", "PRM-C019", "PRM-C023") and len(p.hand) >= 3:
                 p.hand.pop(i)
                 p.discard.append(hc)
-                p.res_pool += 2 if hc.faction in ("Pilze", "Pflanzen") else 3
+                gain_res(p, hc.faction, 2 if hc.faction in ("Pilze", "Pflanzen") else 3)
                 return True
             if hc.code == "PRM-C007" and len(p.hand) <= 4:
                 p.hand.pop(i)
@@ -995,17 +1009,17 @@ def use_proactive_discard(p: PlayerState, opp: PlayerState, global_turn: int, st
 def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, global_turn: int, stats: dict) -> None:
     code = hc.code
     if code == "PRM-C001":
-        p.res_pool += 1
+        gain_res(p, "Pilze", 1)
     elif code == "PRM-C002":
         t = most_neg_marked_own_char(p)
         if t:
             remove_neg_markers_from_char(p, t, 1)
         else:
-            p.res_pool += 1
+            gain_res(p, "Pilze", 1)
     elif code == "PRM-C003":
         p.damage_shield_next += 2
     elif code == "PRM-C009":
-        p.res_pool += 2
+        gain_res(p, "Pilze", 2)
     elif code == "PRM-C005" and p.board:
         p.board[0].temp_hp += 2
     elif code == "PRM-C006":
@@ -1013,7 +1027,7 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
     elif code == "PRM-C007":
         draw_cards(p, 1)
     elif code == "PRM-C004":
-        p.res_pool += 1
+        gain_res(p, "Pilze", 1)
     elif code == "PRM-C008" and opp.board:
         t = best_opp_spore_target(opp)
         apply_damage_to_char(p, opp, t, 1, stats=stats)
@@ -1035,9 +1049,9 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
         if p.guardian_hp < p.guardian_max_hp - 3:
             heal_guardian(p, 2)
         else:
-            p.res_pool += 2
+            gain_res(p, "Pflanzen", 2)
     elif code == "PRM-C019":
-        p.res_pool += 2
+        gain_res(p, "Pflanzen", 2)
     elif code == "PRM-C016":
         p.halve_next_damage = True
     elif code == "PRM-C017":
@@ -1059,9 +1073,9 @@ def _resolve_generic_discard(p: PlayerState, opp: PlayerState, hc: CardInst, glo
         if t and len(opp.board) >= 1:
             apply_marker_to_char(p, opp, t, "infektion", 1, global_turn=global_turn, stats=stats)
         else:
-            p.res_pool += 3
+            gain_res(p, "Bakterien", 3)
     elif code == "PRM-C023":
-        p.res_pool += 3
+        gain_res(p, "Bakterien", 3)
     elif code == "PRM-C025":
         t = most_neg_marked_own_char(p)
         if t:
@@ -1103,7 +1117,7 @@ def run_guardian_start_of_turn(p: PlayerState, opp: PlayerState, global_turn: in
 def run_guardian_active(p: PlayerState, opp: PlayerState, global_turn: int, stats: dict) -> None:
     if p.guardian_used_this_turn:
         return
-    if p.faction == "Pilze":  # Myzel-Netzwerk (1 MP)
+    if p.faction == "Pilze":  # Myzel-Netzwerk / Sporenwolke (1 MP)
         if p.res_pool >= 1:
             if opp.board:
                 p.res_pool -= 1
@@ -1116,8 +1130,8 @@ def run_guardian_active(p: PlayerState, opp: PlayerState, global_turn: int, stat
                 p.res_spent_this_turn += 1
                 p.guardian_used_this_turn = True
                 draw_cards(p, 1)
-    elif p.faction == "Pflanzen" and p.guardian_evolved:  # Wurzelgeflecht (2 WP)
-        if p.res_pool >= 2 and (most_neg_marked_own_char(p) or p.guardian_infektion > 0 or p.guardian_hp < p.guardian_max_hp):
+    elif p.faction == "Pflanzen" and p.guardian_evolved:  # Wurzelgeflecht (2 WP): Cleanse + Heile 2 + 2 Schaden
+        if p.res_pool >= 2 and (opp.board or most_neg_marked_own_char(p) or p.guardian_infektion > 0 or p.guardian_hp < p.guardian_max_hp):
             p.res_pool -= 2
             p.res_spent_this_turn += 2
             p.guardian_used_this_turn = True
@@ -1127,6 +1141,9 @@ def run_guardian_active(p: PlayerState, opp: PlayerState, global_turn: int, stat
             elif p.guardian_infektion > 0:
                 remove_neg_markers_from_guardian(p)
             heal_guardian(p, 2)
+            dt = best_opp_damage_target(opp, 2)
+            if dt:
+                apply_damage_to_char(p, opp, dt, 2, stats=stats)
     elif p.faction == "Bakterien":
         if p.guardian_evolved and p.res_pool >= 3 and opp.board:  # Resistenz AoE (3 ATP)
             p.res_pool -= 3
@@ -1192,6 +1209,7 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
     p.dmg_boost_all_this_turn = 0
     p.guardian_used_this_turn = False
     p.first_summon_done = False
+    p.first_act_discount_used = False
 
     # Effekte "bis Beginn deines nächsten Zuges" enden
     p.guardian_poison_immune = False
@@ -1228,7 +1246,7 @@ def take_turn(p: PlayerState, opp: PlayerState, global_turn: int, is_p1: bool, s
     for c in list(p.board):
         if c.code == "PRM-C027":
             apply_damage_to_guardian(p, opp, 1, stats=stats)
-            p.res_pool += 1
+            gain_res(p, "Bakterien", 1)
     if opp.guardian_hp <= 0:
         return
 

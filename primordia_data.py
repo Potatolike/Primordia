@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — Single Source of Truth.
+Primordia v5.1 — Single Source of Truth.
 Alle Kartendaten, Hüter, Ressourcen, Glossar, Spielregeln, Pfade und Font-Helper
 für Kartenrenderer, Druckpipeline, Spreadsheet, Dextrous-CSV, Simulator und Website.
 """
@@ -170,7 +170,7 @@ def resolve_font(weight: str = "regular", size: int = 24):
 GAME_META: Dict[str, Any] = {
     "title": "PRIMORDIA",
     "subtitle": "Das Evolutions-Kartenspiel",
-    "version": "5.0",
+    "version": "5.1",
     "players": "2 Spieler",
     "duration": "20–30 Minuten",
     "age": "Ab 12 Jahren",
@@ -197,7 +197,7 @@ GAME_META: Dict[str, Any] = {
     "box_40_price_eur": 59.99,
     "binder_price_eur": 19.99,
     "crowd_damage_per_excess": 1,  # Verdrängungsschaden pro überschüssigem Charakter
-    "crowd_damage_cap": 3,         # Maximaler Verdrängungsschaden pro Zug
+    "crowd_damage_cap": 2,         # Maximaler Verdrängungsschaden pro Zug
     "spore_breakthrough_dmg": 4,   # Hüterschaden bei 3 Sporen (5 mit ent. Paulina)
     "rare_evo_ek": 2,              # Rare-Charaktere bringen 2 EK bei Evolution
     "guardian_inf_cap": 2,         # Max. Infektions-Marker gleichzeitig auf einem Hüter
@@ -351,10 +351,10 @@ GLOSSARY: List[Dict[str, str]] = [
     },
     {
         "term": "Verdrängung",
-        "short": "Mehr Charaktere = 1 Sch./Überschuss (max. 3)",
+        "short": "Mehr Charaktere = 1 Sch./Überschuss (max. 2)",
         "detail": (
             "Am Ende deiner Aktionsphase (ab Runde 2): Hast du mehr Charaktere auf dem Feld als "
-            "dein Gegner, verliert der gegnerische Hüter 1 HP pro überschüssigem Charakter (höchstens 3 HP pro Zug)."
+            "dein Gegner, verliert der gegnerische Hüter 1 HP pro überschüssigem Charakter (höchstens 2 HP pro Zug)."
         ),
     },
 ]
@@ -369,16 +369,16 @@ GUARDIANS: List[Dict[str, Any]] = [
         "short_name": "Agarus",
         "faction": "Pilze",
         "rarity": "Guardian",
-        "hp": 26,
+        "hp": 25,
         "res_type": "MP",
         "res_per_round": 1,
         "evo_res_bonus": 1,       # Gesamt 2 MP/Runde nach Entwicklung
         "evo_burst": 2,           # Sofort +2 MP bei Entwicklung
         "ability_cost": 1,
         "ability_name": "Myzel-Netzwerk",
-        "ability": "1×/Zug (1 MP): Lege 1 Sporen-Marker auf einen gegnerischen Charakter ODER ziehe 1 Karte, falls du 3+ Charaktere kontrollierst.",
+        "ability": "1×/Zug (1 MP): Lege 1 Sporen-Marker auf einen gegn. Charakter ODER ziehe 1 Karte (ab 3 Char.).",
         "evo_ability_name": "Sporenwolke",
-        "evo_ability": "Passiv: Immer wenn ein gegnerischer Charakter durch 3 Sporen entfernt wird, verliert der gegnerische Hüter +1 zusätzlichen HP (gesamt 5) und du erhältst +1 MP.",
+        "evo_ability": "Passiv: 1. Charakter-Fähigkeit/Zug kostet −1 MP (mind. 0). Bei 3 Sporen: 5 HP am Hüter & +1 MP.",
         "art_file": "agarus.png",
         "res_icon": "MP.png",
         "flavour": "Forscherin des uralten Myzels. Ihr Sporennetzwerk durchdringt den gesamten Waldboden.",
@@ -400,7 +400,7 @@ GUARDIANS: List[Dict[str, Any]] = [
         "ability_name": "Symbiose-Ring",
         "ability": "Passiv: Der erste eigene Charakter, den du pro Zug beschwörst, kommt mit 1 Symbiose-Marker ins Spiel.",
         "evo_ability_name": "Wurzelgeflecht",
-        "evo_ability": "1×/Zug (2 WP): Entferne alle negativen Marker von einem eigenen Ziel und heile 2 HP an deinem Hüter oder einem eigenen Charakter.",
+        "evo_ability": "1×/Zug (2 WP): Entferne alle neg. Marker von eigenem Ziel, heile 2 HP (Hüter/Char.) und füge einem Gegner 2 Schaden zu.",
         "art_file": "oakus.png",
         "res_icon": "WP.png",
         "flavour": "Hüterin der Waldsymbiose. Wo ihre Wurzeln reichen, schützt das Ökosystem sich selbst.",
@@ -436,7 +436,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C001", "dextrous_num": "C0001", "file_slug": "Fliegenpilz",
         "name": "Fliegenpilz", "scientific_name": "Amanita muscaria",
         "faction": "Pilze", "rarity": "Common", "role": "Grundlage",
-        "cost": 1, "hp": 4, "act_cost": 1, "is_passive": False,
+        "cost": 2, "hp": 3, "act_cost": 1, "is_passive": False,
         "immediate_short": "+1 MP / GZ: 1 Sporen",
         "immediate": "+1 MP im eigenen Zug; im Gegnerzug: 1 Sporen-Marker auf einen gegnerischen Charakter.",
         "ability_name": "Muscimol-Gift",
@@ -475,7 +475,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C009", "dextrous_num": "C0009", "file_slug": "Backhefe",
         "name": "Backhefe", "scientific_name": "Saccharomyces cerevisiae",
         "faction": "Pilze", "rarity": "Common", "role": "Grundlage",
-        "cost": 1, "hp": 4, "act_cost": 0, "is_passive": False,
+        "cost": 1, "hp": 3, "act_cost": 0, "is_passive": False,
         "immediate_short": "+2 MP (eigener Zug)",
         "immediate": "+2 MP (nur im eigenen Zug einsetzbar).",
         "ability_name": "Gärung",
@@ -553,7 +553,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C010", "dextrous_num": "C0010", "file_slug": "Zauberpilz",
         "name": "Zauberpilz", "scientific_name": "Psilocybe cubensis",
         "faction": "Pilze", "rarity": "Rare", "role": "Kombo",
-        "cost": 2, "hp": 4, "act_cost": 1, "is_passive": False,
+        "cost": 3, "hp": 3, "act_cost": 1, "is_passive": False,
         "immediate_short": "1 Lähmung auf Gegner",
         "immediate": "Lege 1 Lähmungs-Marker auf einen gegnerischen Charakter.",
         "ability_name": "Psilocybin-Rausch",
@@ -633,7 +633,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C017", "dextrous_num": "C0017", "file_slug": "Purpur-Sonnenhut",
         "name": "Purpur-Sonnenhut", "scientific_name": "Echinacea purpurea",
         "faction": "Pflanzen", "rarity": "Uncommon", "role": "Grundlage",
-        "cost": 4, "hp": 4, "act_cost": 1, "is_passive": False,
+        "cost": 3, "hp": 3, "act_cost": 1, "is_passive": False,
         "immediate_short": "+2 auf nächsten Sch.",
         "immediate": "Dein nächster Schaden in diesem Zug wird um +2 erhöht.",
         "ability_name": "Immunboost",
@@ -659,7 +659,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C012", "dextrous_num": "C0012", "file_slug": "Fingerhut",
         "name": "Fingerhut", "scientific_name": "Digitalis purpurea",
         "faction": "Pflanzen", "rarity": "Rare", "role": "Grundlage",
-        "cost": 5, "hp": 4, "act_cost": 2, "is_passive": False,
+        "cost": 5, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "2 Schaden an Gegner",
         "immediate": "Füge einem gegnerischen Charakter 2 Schaden zu.",
         "ability_name": "Digoxin-Gift",
@@ -685,7 +685,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C018", "dextrous_num": "C0018", "file_slug": "Gemeiner_Bärlapp",
         "name": "Gemeiner Bärlapp", "scientific_name": "Lycopodium clavatum",
         "faction": "Pflanzen", "rarity": "Rare", "role": "Kombo",
-        "cost": 4, "hp": 4, "act_cost": 2, "is_passive": False,
+        "cost": 4, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "1 Sch. an ALLE Gegner",
         "immediate": "Füge ALLEN gegnerischen Charakteren 1 Schaden zu.",
         "ability_name": "Sporenexplosion",
@@ -726,7 +726,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C025", "dextrous_num": "C0025", "file_slug": "Lactobacillus_rhamnosus",
         "name": "Lactobacillus rhamnosus", "scientific_name": "Lactobacillus rhamnosus",
         "faction": "Bakterien", "rarity": "Common", "role": "Grundlage",
-        "cost": 4, "hp": 4, "act_cost": 0, "is_passive": False,
+        "cost": 4, "hp": 3, "act_cost": 0, "is_passive": False,
         "immediate_short": "2 neg. Marker weg",
         "immediate": "Entferne bis zu 2 negative Marker von einem eigenen Ziel.",
         "ability_name": "Darmflora-Boost",
@@ -778,7 +778,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C028", "dextrous_num": "C0028", "file_slug": "Salmonella_enterica",
         "name": "Salmonella enterica", "scientific_name": "Salmonella enterica",
         "faction": "Bakterien", "rarity": "Uncommon", "role": "Grundlage",
-        "cost": 6, "hp": 4, "act_cost": 2, "is_passive": False,
+        "cost": 6, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "2 Sch. + 1 Infektion",
         "immediate": "Füge einem gegn. Charakter 2 Schaden zu und lege 1 Infektions-Marker auf ihn.",
         "ability_name": "Lebensmittelvergiftung",
@@ -791,7 +791,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C024", "dextrous_num": "C0024", "file_slug": "Clostridium_botulinum",
         "name": "Clostridium botulinum", "scientific_name": "Clostridium botulinum",
         "faction": "Bakterien", "rarity": "Rare", "role": "Kombo",
-        "cost": 7, "hp": 4, "act_cost": 2, "is_passive": False,
+        "cost": 7, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "1 Lähmung + 1 Karte",
         "immediate": "1 Lähmungs-Marker auf einen gegnerischen Charakter und ziehe 1 Charakterkarte.",
         "ability_name": "Botox-Lähmung",
@@ -804,7 +804,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C026", "dextrous_num": "C0026", "file_slug": "Treponema_pallidum",
         "name": "Treponema pallidum", "scientific_name": "Treponema pallidum",
         "faction": "Bakterien", "rarity": "Rare", "role": "Kombo",
-        "cost": 7, "hp": 4, "act_cost": 2, "is_passive": False,
+        "cost": 7, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "2 Sch. (ign. Symbiose)",
         "immediate": "2 Schaden an gegnerischem Ziel (ignoriert Symbiose-Marker).",
         "ability_name": "Gewebe-Penetration",

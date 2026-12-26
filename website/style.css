@@ -1,4 +1,4 @@
-/* Primordia v5.0 — Unified Dextrous-Botanik Design System (Mobile-First) */
+/* Primordia v5.1 — Unified Dextrous-Botanik Design System (Mobile-First) */
 :root {
   --bg: #f6f2e8;
   --bg-dark: #ebe4d2;
@@ -388,6 +388,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
   text-align: center; box-shadow: 0 18px 48px rgba(0,0,0,.35);
 }
 .modal-wide { max-width: 920px; }
+#handoff-curtain { z-index: 95; }
 .mulligan-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 .mul-card img { width: 100%; aspect-ratio: 320/448; display: block; object-fit: cover; }
 body.modal-open { overflow: hidden; }

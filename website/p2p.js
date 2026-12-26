@@ -1,4 +1,4 @@
-/* Primordia v5.0 — Serverloses WebRTC Direct-P2P Modul
+/* Primordia v5.1 — Serverloses WebRTC Direct-P2P Modul
  * Verbindet zwei Browser direkt über einen verschlüsselten RTCDataChannel (ohne eigenen Server!).
  * Nutzt öffentliche STUN-Server + kompakte base64url/deflate-Signaling-Codes (per Link/WhatsApp/Discord teilbar).
  */
@@ -46,13 +46,19 @@
   }
 
   async function decodeSignal(rawInput) {
-    const trimmed = String(rawInput || "").trim().replace(/\s+/g, "");
-    // Falls kompletter Link mit #offer=... eingefügt wurde, Code extrahieren
-    let code = trimmed;
-    const hashIdx = trimmed.indexOf("#offer=");
+    const rawStr = String(rawInput || "").trim();
+    // 1. Falls kompletter Link mit #offer=... eingefügt wurde, Code extrahieren
+    let candidate = rawStr;
+    const hashIdx = rawStr.indexOf("#offer=");
     if (hashIdx >= 0) {
-      code = decodeURIComponent(trimmed.slice(hashIdx + 7).split("&")[0]);
+      const part = rawStr.slice(hashIdx + 7).split(/[&\s]/)[0];
+      try { candidate = decodeURIComponent(part); } catch { candidate = part; }
     }
+    // 2. PRM0/1/2-Code auch aus umschließendem Messenger-/Share-Text extrahieren
+    const cleaned = candidate.replace(/\s+/g, "");
+    const prmMatch = cleaned.match(/(PRM[012]-[A-Za-z0-9_-]+)/);
+    const code = prmMatch ? prmMatch[1] : cleaned;
+
     if (code.startsWith("PRM1-") || code.startsWith("PRM2-")) {
       if (typeof DecompressionStream === "undefined") {
         throw new Error("Dieser Browser unterstützt keine deflate-Codes. Bitte aktuellen Chrome/Safari/Firefox nutzen.");
@@ -69,7 +75,7 @@
       const bytes = b64UrlToBytes(code.slice(5));
       return JSON.parse(new TextDecoder().decode(bytes));
     }
-    // Abwärtskompatibilität für rohes RTCSessionDescription-JSON
+    // 3. Abwärtskompatibilität für rohes RTCSessionDescription-JSON
     if (code.startsWith("{")) {
       const obj = JSON.parse(code);
       if (obj && obj.sdp && obj.type) return { t: obj.type === "offer" ? "o" : "a", s: obj.sdp };
@@ -77,18 +83,42 @@
     throw new Error("Ungültiger Einladungs- oder Antwort-Code.");
   }
 
-  function waitIceComplete(pc, timeoutMs = 3500) {
-    if (pc.iceGatheringState === "complete") return Promise.resolve();
+  function waitIceComplete(pc, timeoutMs = 6000) {
+    let candidateCount = 0;
+    let hasPublic = false;
     return new Promise(resolve => {
-      const timer = setTimeout(() => { cleanup(); resolve(); }, timeoutMs);
-      const onChange = () => {
-        if (pc.iceGatheringState === "complete") { cleanup(); resolve(); }
+      if (pc.iceGatheringState === "complete") {
+        resolve({ hasPublic: (pc.localDescription?.sdp || "").includes(" typ srflx "), candidateCount: 0 });
+        return;
+      }
+      let settled = false;
+      let srflxTimer = null;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(maxTimer);
+        clearTimeout(srflxTimer);
+        pc.removeEventListener("icegatheringstatechange", onState);
+        pc.removeEventListener("icecandidate", onCand);
+        const sdp = pc.localDescription?.sdp || "";
+        if (!hasPublic && (sdp.includes(" typ srflx ") || sdp.includes(" typ relay "))) hasPublic = true;
+        resolve({ hasPublic, candidateCount });
       };
-      const cleanup = () => {
-        clearTimeout(timer);
-        pc.removeEventListener("icegatheringstatechange", onChange);
+      const maxTimer = setTimeout(finish, timeoutMs);
+      const onState = () => {
+        if (pc.iceGatheringState === "complete") finish();
       };
-      pc.addEventListener("icegatheringstatechange", onChange);
+      const onCand = ev => {
+        if (!ev.candidate) { finish(); return; }
+        candidateCount += 1;
+        const c = ev.candidate.candidate || "";
+        if (c.includes(" typ srflx") || c.includes(" typ relay")) {
+          hasPublic = true;
+          if (!srflxTimer) srflxTimer = setTimeout(finish, 700);
+        }
+      };
+      pc.addEventListener("icegatheringstatechange", onState);
+      pc.addEventListener("icecandidate", onCand);
     });
   }
 
@@ -99,6 +129,7 @@
       this.pc = null;
       this.dc = null;
       this.role = null; // "host" | "guest"
+      this._opened = false;
     }
 
     _ensureSupported() {
@@ -117,16 +148,30 @@
         if (s === "connected" || s === "completed") this.onStatus("connected", "Direkt verbunden (P2P)");
         else if (s === "checking") this.onStatus("connecting", "Verbindung wird aufgebaut…");
         else if (s === "disconnected") this.onStatus("warn", "Verbindung unterbrochen…");
-        else if (s === "failed") this.onStatus("error", "NAT-Blockade: Bitte WLAN wechseln oder neu verbinden.");
+        else if (s === "failed") this.onStatus("error", "NAT-Blockade: Bitte beide ins WLAN wechseln oder neu verbinden.");
         else if (s === "closed") this.onStatus("closed", "Getrennt");
+      };
+      pc.onconnectionstatechange = () => {
+        const s = pc.connectionState;
+        if (s === "connected") this.onStatus("connected", "Direkt verbunden (P2P)");
+        else if (s === "failed") this.onStatus("error", "Direktverbindung fehlgeschlagen (evtl. Mobilfunk-NAT).");
       };
       return pc;
     }
 
     _bindChannel(dc) {
       this.dc = dc;
-      dc.onopen = () => this.onStatus("open", "Datenkanal offen — bereit!");
-      dc.onclose = () => this.onStatus("closed", "Datenkanal geschlossen");
+      this._opened = false;
+      const fireOpen = () => {
+        if (this._opened) return;
+        this._opened = true;
+        this.onStatus("open", "Datenkanal offen — bereit!");
+      };
+      dc.onopen = fireOpen;
+      dc.onclose = () => {
+        this._opened = false;
+        this.onStatus("closed", "Datenkanal geschlossen");
+      };
       dc.onerror = () => this.onStatus("error", "Fehler im P2P-Datenkanal");
       dc.onmessage = ev => {
         try {
@@ -135,6 +180,8 @@
           // Ungültiges Paket ignorieren
         }
       };
+      // Race-Condition-Schutz: Kanal kann auf Gast-Seite bereits offen sein
+      if (dc.readyState === "open") fireOpen();
     }
 
     async createOffer() {
@@ -145,12 +192,13 @@
       this.onStatus("gathering", "Sammle Netzwerk-Infos (STUN)…");
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await waitIceComplete(pc);
+      const { hasPublic, candidateCount } = await waitIceComplete(pc);
       const code = await encodeSignal("o", pc.localDescription.sdp);
-      const base = `${location.origin}${location.pathname}`;
-      const shareUrl = `${base}#offer=${encodeURIComponent(code)}`;
-      this.onStatus("waiting_answer", "Einladung bereit — warte auf Antwort-Code");
-      return { code, shareUrl };
+      const isHttp = location.protocol === "http:" || location.protocol === "https:";
+      const shareUrl = isHttp ? `${location.origin}${location.pathname}#offer=${encodeURIComponent(code)}` : code;
+      const note = hasPublic ? "" : " (nur lokales Netz erkannt — STUN ggf. blockiert)";
+      this.onStatus("waiting_answer", `Einladung bereit — warte auf Antwort-Code${note}`);
+      return { code, shareUrl, hasPublic, candidateCount };
     }
 
     async acceptOffer(offerInput) {
@@ -163,10 +211,11 @@
       await pc.setRemoteDescription({ type: "offer", sdp: parsed.s });
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      await waitIceComplete(pc);
+      const { hasPublic, candidateCount } = await waitIceComplete(pc);
       const answerCode = await encodeSignal("a", pc.localDescription.sdp);
-      this.onStatus("waiting_host", "Antwort bereit — bitte an Host zurücksenden");
-      return { answerCode };
+      const note = hasPublic ? "" : " (nur lokales Netz erkannt — STUN ggf. blockiert)";
+      this.onStatus("waiting_host", `Antwort bereit — bitte an Host zurücksenden${note}`);
+      return { answerCode, hasPublic, candidateCount };
     }
 
     async acceptAnswer(answerInput) {
@@ -192,6 +241,7 @@
     }
 
     close() {
+      this._opened = false;
       try { if (this.dc) this.dc.close(); } catch {}
       try { if (this.pc) this.pc.close(); } catch {}
       this.dc = null;

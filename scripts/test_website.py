@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v5.0 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
+Primordia v5.1 — E2E-Prüfung der einheitlichen, serverlosen Web-App (website/).
 Prüft:
   1. Alle Pflichtdateien & 37×2 WebP-Bilder + Regelheft-PDF existieren.
   2. Lokaler statischer HTTP-Server liefert überall HTTP 200 (0 fehlende Assets).
@@ -105,7 +105,7 @@ def check_js_delimiters(path: Path) -> None:
 
 
 def main() -> None:
-    print("=== Primordia v5.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
+    print("=== Primordia v5.1 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
 
     core_files = [
         "index.html", "style.css", "data.js", "engine.js", "p2p.js", "app.js",
@@ -175,9 +175,13 @@ def main() -> None:
         assert tok in html_txt, f"A11y-Element fehlt in index.html: {tok}"
     for tok in (":focus-visible", "body.large-text", "prefers-reduced-motion", ".card-zoom-btn"):
         assert tok in css_txt, f"A11y-Regel fehlt in style.css: {tok}"
-    for tok in ('addEventListener("contextmenu"', 'addEventListener("pointerdown"', "resolveCardContext"):
-        assert tok in app_txt, f"Card-Inspector fehlt in app.js: {tok}"
-    print("  OK Accessibility & Card-Inspector (Rechtsklick, Langdruck, Aa, Hilfe, ARIA)")
+    for tok in ('addEventListener("contextmenu"', 'addEventListener("pointerdown"', "resolveCardContext", "hashchange", "host_ready", "Verdrängung −"):
+        assert tok in app_txt, f"Feature fehlt in app.js: {tok}"
+    assert "gainRes(" in eng_txt and "firstActDiscountUsed" in eng_txt, "v5.1 gainRes / firstActDiscountUsed fehlt in engine.js"
+    p2p_txt = (WEB / "p2p.js").read_text(encoding="utf-8")
+    for tok in ('dc.readyState === "open"', "PRM[012]-", "onconnectionstatechange"):
+        assert tok in p2p_txt, f"P2P-Fix fehlt in p2p.js: {tok}"
+    print("  OK Accessibility, Card-Inspector & Multiplayer-Checks (Lokal 2P & WebRTC-P2P)")
 
     # 6. Gesamtgröße prüfen
     total_mb = sum(p.stat().st_size for p in WEB.rglob("*") if p.is_file()) / (1024 * 1024)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v4.0 — Einheitlicher Dextrous-Botanik-Kartenrenderer (@ 300 dpi).
+Primordia v5.0 — Einheitlicher Dextrous-Botanik-Kartenrenderer (@ 300 dpi).
 Rahmenlogik (identisch vorne & hinten):
   - Charakter:    Schwarzer Außenrand (#000000)
   - Hüter:        Weißer Außenrand (#FFFFFF)
@@ -87,7 +87,7 @@ def render_character(c: dict) -> Image.Image:
 
     # Schwarzer 18-px Außenrand (wie Dextrous Character + Character_Cardback!)
     border_layer = Image.new("RGBA", (CARD_W, CARD_H), (0, 0, 0, 0))
-    ImageDraw.Draw(border_layer).rounded_rectangle([(0, 0), (CARD_W - 1, CARD_H - 1)], radius=30, outline=(*BLACK, 255), width=36)
+    ImageDraw.Draw(border_layer).rounded_rectangle([(0, 0), (CARD_W - 1, CARD_H - 1)], radius=28, outline=(*BLACK, 255), width=18)
     img = Image.alpha_composite(img, border_layer)
 
     # Artwork-Fenster oben (gerundete obere Ecken, Cover-Crop ohne Balken)
@@ -159,20 +159,24 @@ def render_character(c: dict) -> Image.Image:
         d.text((tx, y), ln, font=af, fill=(255, 255, 255, 255))
         y += alh
 
-    # Gold/Creme Evolutions-Box innerhalb des Oliv-Bands
+    # Dunkelblaue DNA-Evolutions-Box innerhalb des Oliv-Bands (passend zu EK.png & Hüter-Evo)
     evo_y, evo_h = band_y + 186, 86
     img = composite_rounded_rect(
         img, (tx - 6, evo_y, tx + tw + 6, evo_y + evo_h), radius=12,
-        fill=(38, 46, 12, 205), outline=(*GOLD, 240), width=2,
+        fill=(12, 28, 54, 226), outline=(*CYAN, 245), width=2,
     )
     d = ImageDraw.Draw(img)
-    draw_star(d, tx + 22, evo_y + evo_h // 2, 16, fill=(*GOLD, 255))
+    ecx, ecy, er = tx + 29, evo_y + evo_h // 2, 28
+    d.ellipse([(ecx - er, ecy - er), (ecx + er, ecy + er)], fill=(12, 28, 54, 255), outline=(140, 225, 255, 235), width=2)
+    ek_icon = load_circle_icon(PATHS["icons_art"] / "EK.png", 54)
+    img.paste(ek_icon, (ecx - 27, ecy - 27), ek_icon)
+    d = ImageDraw.Draw(img)
     evo_head = "EVOLUTION  ·  2 EK (RARE)" if c["rarity"] == "Rare" else "EVOLUTION  ·  1 EK"
-    d.text((tx + 46, evo_y + 10), evo_head, font=resolve_font("bold", 17), fill=(255, 224, 110, 255))
-    ef, elines, elh = fit_text(d, c["evo_condition"], resolve_font, "regular", 20, 17, tw - 50, 50, line_mult=1.18)
+    d.text((tx + 68, evo_y + 10), evo_head, font=resolve_font("bold", 17), fill=(138, 224, 255, 255))
+    ef, elines, elh = fit_text(d, c["evo_condition"], resolve_font, "regular", 20, 16, tw - 70, 50, line_mult=1.18)
     ey = evo_y + 32
     for ln in elines:
-        d.text((tx + 46, ey), ln, font=ef, fill=(252, 248, 232, 255))
+        d.text((tx + 68, ey), ln, font=ef, fill=(238, 248, 255, 255))
         ey += elh
 
     # ── Signature Dextrous: Weißes rechts-abgerundetes Namensbanner mit Cyan-Glow ──
@@ -184,29 +188,25 @@ def render_character(c: dict) -> Image.Image:
     d.text((42, 858), c["name"], font=nf, fill=INK, anchor="lm")
     d.text((42, 892), c["scientific_name"], font=resolve_serif_font("italic", 21), fill=MUTED, anchor="lm")
 
-    # ── Untere Leiste: Oliv Flavour-Box links + Weiße Fraktions/Code-Plakette rechts ──
-    img = composite_rounded_rect(img, (26, 926, 540, 1010), radius=14, fill=OLIVE_DEEP, outline=(*OLIVE_LIGHT, 200), width=2)
+    # ── Untere Leiste: Breite Flavour-/Beschreibungsbox + schlanke Mikro-Fußzeile ──
+    img = composite_rounded_rect(img, (26, 922, CARD_W - 26, 989), radius=14, fill=OLIVE_DEEP, outline=(*OLIVE_LIGHT, 200), width=2)
     d = ImageDraw.Draw(img)
-    ff, flines, flh = fit_text(d, f"„{c['flavour']}“", resolve_serif_font, "italic", 19, 16, 486, 68, line_mult=1.16)
-    fy = 936 + max(0, (66 - len(flines) * flh) // 2)
+    ff, flines, flh = fit_text(d, f"„{c['flavour']}“", resolve_serif_font, "italic", 20, 16, CARD_W - 84, 56, line_mult=1.16)
+    fy = 928 + max(0, (56 - len(flines) * flh) // 2)
     for ln in flines:
         d.text((40, fy), ln, font=ff, fill=(246, 242, 228, 255))
         fy += flh
 
-    # Weiße Plakette unten rechts (Fraktion, Kartennummer, Seltenheit)
-    img = composite_rounded_rect(img, (552, 926, CARD_W - 26, 1010), radius=14, fill=(255, 255, 255, 246), outline=(*CYAN, 180), width=2)
+    # Kompakte Mikro-Fußzeile (Fraktion · Code links, reines Seltenheits-Symbol rechts)
+    img = composite_rounded_rect(img, (18, 994, CARD_W - 18, 1022), radius=0, fill=(14, 18, 10, 232))
     d = ImageDraw.Draw(img)
-    d.text((CARD_W - 40, 946), faction, font=resolve_serif_font("bold", 20), fill=fcol, anchor="rm")
-    d.text((CARD_W - 40, 970), c["code"], font=resolve_font("bold", 16), fill=INK, anchor="rm")
+    d.text((34, 1008), f"{faction}  ·  {c['code']}", font=resolve_font("bold", 14), fill=(228, 224, 210, 242), anchor="lm")
     rc = RARITY_COLORS[c["rarity"]]
-    r_txt = RARITY_LABELS_DE[c["rarity"]]
-    rw = d.textbbox((0, 0), r_txt, font=resolve_font("bold", 16))[2]
-    d.text((CARD_W - 40, 993), r_txt, font=resolve_font("bold", 16), fill=MUTED, anchor="rm")
-    draw_diamond(d, CARD_W - 40 - rw - 14, 993, 7, fill=(*rc, 255), outline=(60, 60, 60, 180))
+    draw_diamond(d, CARD_W - 38, 1008, 8, fill=(*rc, 255), outline=(255, 255, 255, 235))
 
     # Sauberen schwarzen Abschlussrahmen drüberziehen (innen exakt bündig bei 18 px)
     outer = Image.new("RGBA", (CARD_W, CARD_H), (0, 0, 0, 0))
-    ImageDraw.Draw(outer).rounded_rectangle([(0, 0), (CARD_W - 1, CARD_H - 1)], radius=28, outline=(*BLACK, 255), width=36)
+    ImageDraw.Draw(outer).rounded_rectangle([(0, 0), (CARD_W - 1, CARD_H - 1)], radius=28, outline=(*BLACK, 255), width=18)
     return Image.alpha_composite(img, outer)
 
 

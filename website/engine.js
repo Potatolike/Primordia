@@ -1,5 +1,5 @@
-/* Primordia v5.0 — Reine JavaScript-Spiel-Engine & Taktische KI (100 % Browser-lokal)
- * 1:1 Portierung der Primordia v5.0 Regeln inkl. aller 30 Fähigkeiten, 30 Abwurfeffekte,
+/* Primordia v5.1 — Reine JavaScript-Spiel-Engine & Taktische KI (100 % Browser-lokal)
+ * 1:1 Portierung der Primordia v5.1 Regeln inkl. aller 30 Fähigkeiten, 30 Abwurfeffekte,
  * 30 Evolutionsbedingungen, 3 Hüter, 6 Schlüsselwörter, 2-HP-Deckerschöpfung & Geheimhand-Serialisierung.
  */
 (() => {
@@ -82,12 +82,21 @@
     return (Math.ceil(c.cost / TAKT[c.faction]) + 1) * TAKT[p.faction];
   }
 
+  function gainRes(p, sourceFaction, rawAmt) {
+    const amt = p.faction === sourceFaction
+      ? rawAmt
+      : Math.max(1, Math.round(rawAmt * TAKT[p.faction] / TAKT[sourceFaction]));
+    p.resPool += amt;
+    return amt;
+  }
+
   function effectiveActCost(p, c) {
     if (c.freeActivationReady) return 0;
     const base = c.faction === p.faction
       ? c.actCost
       : Math.ceil(c.actCost / TAKT[c.faction]) * TAKT[p.faction];
-    return base + (c.infektion >= 2 ? TAKT[p.faction] : 0);
+    const discount = (p.faction === "Pilze" && p.guardianEvolved && !p.firstActDiscountUsed && base > 0) ? 1 : 0;
+    return Math.max(0, base - discount) + (c.infektion >= 2 ? TAKT[p.faction] : 0);
   }
 
   function addLog(st, msg) {
@@ -175,6 +184,7 @@
         bonusNextDamage: 0,
         dmgBoostAll: 0,
         firstSummonDone: false,
+        firstActDiscountUsed: false,
         mulliganDone: false,
         deck: cards,
         hand: [],
@@ -412,7 +422,7 @@
     p.resSpentTurn = 0; p.markersRemovedTurn = 0; p.hpHealedTurn = 0;
     p.abilitiesUsedTurn = 0; p.dmgDealtTurn = 0;
     p.oppKilledTurn = false; p.oppSporePoppedTurn = false;
-    p.guardianUsed = false; p.firstSummonDone = false;
+    p.guardianUsed = false; p.firstSummonDone = false; p.firstActDiscountUsed = false;
     p.guardianPoisonImmune = false; p.guardianIgnoreEffects = false; p.halveNextDamage = false;
     p.guardianDmgReduce = 0; p.damageShieldNext = 0; p.bonusNextDamage = 0; p.dmgBoostAll = 0;
     p.oppDmgLastTurn = p.currDmgTaken;
@@ -438,7 +448,7 @@
     for (const c of p.board.slice()) {
       if (c.code === "PRM-C027") {
         dmgGuardian(st, p, opp, 1);
-        p.resPool += 1;
+        gainRes(p, "Bakterien", 1);
         addLog(st, `Helicobacter pylori: −1 HP an ${opp.guardianName}, +1 ATP.`);
       }
     }
@@ -521,20 +531,20 @@
     const oppT = findCard(opp.board, tid) || opp.board[0] || null;
     switch (code) {
       case "PRM-C001":
-        if (isOwn) p.resPool += 1;
+        if (isOwn) gainRes(p, "Pilze", 1);
         else if (oppT) addMarker(st, p, opp, oppT, "spores", 1);
         break;
       case "PRM-C002":
         if (ownT && (ownT.spores + ownT.infektion + (ownT.paralyzed ? 1 : 0)) > 0) cleanseC(p, ownT, 1);
-        else p.resPool += 1;
+        else gainRes(p, "Pilze", 1);
         break;
       case "PRM-C003": p.damageShieldNext += 2; break;
-      case "PRM-C009": p.resPool += 2; break;
+      case "PRM-C009": gainRes(p, "Pilze", 2); break;
       case "PRM-C005": if (ownT) ownT.tempHp += 2; break;
       case "PRM-C006": healG(p, 2); break;
       case "PRM-C007": drawCards(st, p, 1); break;
       case "PRM-C004":
-        if (isOwn) p.resPool += 1;
+        if (isOwn) gainRes(p, "Pilze", 1);
         else if (oppT && oppT.symbiose > 0) oppT.symbiose -= 1;
         break;
       case "PRM-C008":
@@ -548,9 +558,9 @@
       case "PRM-C013": if (ownT) cleanseC(p, ownT, 99); break;
       case "PRM-C015":
         if (p.guardianHp < p.guardianMaxHp) healG(p, 2);
-        else p.resPool += 2;
+        else gainRes(p, "Pflanzen", 2);
         break;
-      case "PRM-C019": p.resPool += 2; break;
+      case "PRM-C019": gainRes(p, "Pflanzen", 2); break;
       case "PRM-C016": p.halveNextDamage = true; break;
       case "PRM-C017": p.bonusNextDamage += 2; break;
       case "PRM-C020":
@@ -562,9 +572,9 @@
       case "PRM-C018": for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 1); break;
       case "PRM-C021":
         if (oppT && !isOwn) addMarker(st, p, opp, oppT, "infektion", 1);
-        else p.resPool += 3;
+        else gainRes(p, "Bakterien", 3);
         break;
-      case "PRM-C023": p.resPool += 3; break;
+      case "PRM-C023": gainRes(p, "Bakterien", 3); break;
       case "PRM-C025": if (ownT) cleanseC(p, ownT, 2); break;
       case "PRM-C029": if (ownT) { ownT.tempHp += 2; ownT.poisonImmuneUntil = st.turnNumber; } break;
       case "PRM-C022": if (oppT) oppT.symbiose = 0; break;
@@ -590,6 +600,9 @@
   }
 
   function spendAct(p, c, cost) {
+    if (p.faction === "Pilze" && p.guardianEvolved && !p.firstActDiscountUsed && !c.freeActivationReady && c.actCost > 0) {
+      p.firstActDiscountUsed = true;
+    }
     p.resPool -= cost;
     p.resSpentTurn += cost;
     c.activatedThisTurn = true;
@@ -620,7 +633,7 @@
         if (oppT) dmgChar(st, p, opp, oppT, 2);
         break;
       case "PRM-C009":
-        spendAct(p, c, cost); p.resPool += 1;
+        spendAct(p, c, cost); gainRes(p, "Pilze", 1);
         if (ownT) cleanseC(p, ownT, 1);
         break;
       case "PRM-C005": {
@@ -687,7 +700,7 @@
           if (rem >= 2) break;
           const r = cleanseC(p, x, 2 - rem); healC(p, x, r); rem += r;
         }
-        if (rem === 0) p.resPool += 1;
+        if (rem === 0) gainRes(p, "Pflanzen", 1);
         break;
       }
       case "PRM-C015":
@@ -696,7 +709,7 @@
         if (oppT) dmgChar(st, p, opp, oppT, 1);
         break;
       case "PRM-C019":
-        spendAct(p, c, cost); p.resPool += 2;
+        spendAct(p, c, cost); gainRes(p, "Pflanzen", 2);
         if (ownT) ownT.tempHp += 1;
         break;
       case "PRM-C016":
@@ -744,10 +757,10 @@
       case "PRM-C023":
         spendAct(p, c, cost); healG(p, 2);
         if (p.hand.length < META.handLimit) drawCards(st, p, 1);
-        else p.resPool += 2;
+        else gainRes(p, "Bakterien", 2);
         break;
       case "PRM-C025":
-        spendAct(p, c, cost); p.resPool += 3;
+        spendAct(p, c, cost); gainRes(p, "Bakterien", 3);
         if (ownT) cleanseC(p, ownT, 1);
         break;
       case "PRM-C029":
@@ -903,12 +916,14 @@
         const t = findCard(p.board, tid);
         if (t) {
           cleanseC(p, t); healC(p, t, 2);
-          addLog(st, `Wurzelgeflecht: reinigt & heilt ${t.name}.`);
         } else {
           if (p.guardianInfektion > 0) { p.guardianInfektion = 0; p.markersRemovedTurn += 1; }
           healG(p, 2);
-          addLog(st, "Wurzelgeflecht: reinigt & heilt Hüter (+2 HP).");
         }
+        const dt = opp.board.length ? opp.board.reduce((a, b) => (a.hp + a.tempHp) <= (b.hp + b.tempHp) ? a : b) : null;
+        if (dt) dmgChar(st, p, opp, dt, 2);
+        addLog(st, `Wurzelgeflecht: reinigt & heilt${dt ? ` + 2 Sch. an ${dt.name}` : ""}.`);
+        checkWin(st);
         return { ok: true, error: null };
       }
       if (p.faction === "Bakterien") {
@@ -1014,7 +1029,8 @@
         resType: p.resType,
         resPerRound: p.resPerRound + (p.guardianEvolved ? p.evoResBonus : 0),
         resPool: p.resPool, guardianEvolved: p.guardianEvolved,
-        guardianUsed: p.guardianUsed, ek: p.ek, ekUnderGuardian: p.ekUnderGuardian,
+        guardianUsed: p.guardianUsed, firstActDiscountUsed: p.firstActDiscountUsed,
+        dmgBoostAll: p.dmgBoostAll, ek: p.ek, ekUnderGuardian: p.ekUnderGuardian,
         guardianInfektion: p.guardianInfektion,
         guardianPoisonImmune: p.guardianPoisonImmune,
         guardianDmgReduce: p.guardianDmgReduce,
@@ -1093,13 +1109,20 @@
     }
 
     // 4. Hüter-Fähigkeit
-    if (st.phase !== "over" && !p.guardianUsed && opp.board.length > 0 &&
+    if (st.phase !== "over" && !p.guardianUsed &&
         (p.board.length >= 2 || p.hand.length === 0 || p.resPool >= minHandCost + takt)) {
-      applyAction(st, aiIdx, {
-        type: "guardian_ability",
-        mode: (p.faction === "Bakterien" && p.guardianEvolved) ? "aoe" : "default",
-        targetUid: opp.board[0].uid,
-      });
+      if (p.faction === "Pilze" && opp.board.length > 0) {
+        applyAction(st, aiIdx, { type: "guardian_ability", mode: "default", targetUid: opp.board[0].uid });
+      } else if (p.faction === "Pflanzen" && p.guardianEvolved &&
+          (opp.board.length > 0 || p.guardianHp < p.guardianMaxHp || p.guardianInfektion > 0)) {
+        applyAction(st, aiIdx, { type: "guardian_ability", targetUid: p.board[0]?.uid || null });
+      } else if (p.faction === "Bakterien" && opp.board.length > 0) {
+        applyAction(st, aiIdx, {
+          type: "guardian_ability",
+          mode: p.guardianEvolved ? "aoe" : "default",
+          targetUid: opp.board[0].uid,
+        });
+      }
     }
 
     // 5. Basisaktion mit Überschuss

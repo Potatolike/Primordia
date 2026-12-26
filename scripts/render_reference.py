@@ -53,7 +53,7 @@ def make_front() -> Image.Image:
         ("1", "START DES ZUGES", (102, 58, 138), 118, "Infektion tickt (1 Sch./Marker, dann −1). Passive Effekte. 1 Karte ziehen (P1 überspringt Zug 1)."),
         ("2", "RESSOURCEN AUFDECKEN", GOLD, 118, "Gemäß Hüter aufdecken (1/2/3; ent. 2/4/6). Fremdfarbe = eigene Ressource. Kein Verfall!"),
         ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (max. 5) · Fähigk. (1×/Zug) · Hüter · Basisaktion · Abwurf (auch Gegnerzug) · Evolution (Rare = 2 EK) · Hüter entw. (5 EK, beendet Zug!)."),
-        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP/Überschuss (max. 3 HP/Zug). Handlimit 7. Lähmung endet."),
+        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP/Überschuss (max. 2 HP/Zug). Handlimit 7. Lähmung endet."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + bh], radius=14, fill=WHITE, outline=col, width=2)
         d.ellipse([x + 14, y + 14, x + 56, y + 56], fill=col)

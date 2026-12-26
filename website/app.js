@@ -1,4 +1,4 @@
-/* Primordia v5.0 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
+/* Primordia v5.1 — Einheitliche Client-Side Web-App (KI · Lokal · WebRTC-P2P) */
 (() => {
   "use strict";
 
@@ -345,7 +345,7 @@
   async function copyOrShare(text, shareTitle, isUrl = false, btn = null) {
     if (shareTitle && navigator.share) {
       try {
-        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v5.0 Einladung" } : { title: shareTitle, text });
+        await navigator.share(isUrl ? { title: shareTitle, url: text, text: "Primordia v5.1 Einladung" } : { title: shareTitle, text });
         return;
       } catch {
         // Fallback Zwischenablage
@@ -368,9 +368,12 @@
     state.p2p = new P2P.P2PSession({
       onStatus: (kind, text) => {
         setP2PStatus(kind, text);
-        if (kind === "open" && state.p2p.role === "guest") {
-          const info = currentDeckInfo();
-          state.p2p.send({ type: "hello", ...info });
+        if (kind === "open") {
+          if (state.p2p.role === "host") {
+            state.p2p.send({ type: "host_ready" });
+          } else if (state.p2p.role === "guest") {
+            state.p2p.send({ type: "hello", ...currentDeckInfo() });
+          }
         }
       },
       onMessage: msg => handleP2PMessage(msg),
@@ -382,6 +385,11 @@
     if (!msg || typeof msg !== "object") return;
     if (state.p2p.role === "host") {
       if (msg.type === "hello") {
+        // Idempotent: falls Spiel schon läuft, aktuellen Zustand erneut senden
+        if (state.rawState && state.mode === "p2p-host") {
+          broadcastP2PState();
+          return;
+        }
         const v = ENG.validateDeck(msg.guardianCode, msg.deck, Boolean(msg.sealed));
         if (!v.ok) {
           state.p2p.send({ type: "error", message: `Ungültiges Gast-Deck: ${v.msg}` });
@@ -406,11 +414,13 @@
         startP2PHostMatch();
       }
     } else if (state.p2p.role === "guest") {
-      if (msg.type === "state" && msg.state) {
+      if (msg.type === "host_ready" && !state.view) {
+        state.p2p.send({ type: "hello", ...currentDeckInfo() });
+      } else if (msg.type === "state" && msg.state) {
         state.mode = "p2p-guest";
         state.viewerIdx = 1;
         $("conn-pill").classList.remove("hidden");
-        enterGameView(msg.state);
+        updateGameView(msg.state);
       } else if (msg.type === "error") {
         toast(msg.message || "Aktion abgelehnt.", true);
       }
@@ -422,9 +432,19 @@
     const g = state.guestInfo;
     state.mode = "p2p-host";
     state.viewerIdx = 0;
+    state.mulliganSelected.clear();
     state.rawState = ENG.newGame(me.guardianCode, me.deck, g.guardianCode, g.deck, me.name, g.name);
     $("conn-pill").classList.remove("hidden");
     broadcastP2PState();
+  }
+
+  function updateGameView(view) {
+    if ($("game-view").classList.contains("hidden")) {
+      enterGameView(view);
+    } else {
+      state.view = view;
+      renderGame();
+    }
   }
 
   function broadcastP2PState() {
@@ -432,7 +452,7 @@
     const v0 = ENG.serializeForPlayer(state.rawState, 0);
     const v1 = ENG.serializeForPlayer(state.rawState, 1);
     if (state.p2p && state.p2p.isOpen()) state.p2p.send({ type: "state", state: v1 });
-    enterGameView(v0);
+    updateGameView(v0);
   }
 
   function currentDeckInfo() {
@@ -479,6 +499,7 @@
 
     $("btn-p2p-finish").addEventListener("click", async () => {
       try {
+        if (!state.p2p) throw new Error("Bitte zuerst Schritt 1 (Einladung erstellen) ausführen.");
         await state.p2p.acceptAnswer($("p2p-answer-in").value);
       } catch (e) {
         setP2PStatus("error", e.message);
@@ -510,14 +531,17 @@
       setP2PStatus("closed", "Getrennt");
     });
 
-    // Auto-detect #offer=... Link
-    if (location.hash.startsWith("#offer=")) {
+    // Auto-detect #offer=... Link (auch nachträglich bei hashchange)
+    function applyOfferHash() {
+      if (!location.hash.startsWith("#offer=")) return;
       const code = decodeURIComponent(location.hash.slice(7).split("&")[0]);
       switchTab("play");
       setP2PRole("guest");
       $("p2p-offer-in").value = code;
       setP2PStatus("warn", "Einladung erkannt — tippe auf „Antwort-Code erzeugen“");
     }
+    window.addEventListener("hashchange", applyOfferHash);
+    applyOfferHash();
     renderLobbySummary();
   }
 
@@ -540,6 +564,7 @@
     state.mode = "ai";
     state.lastConfig = { aiFac };
     state.viewerIdx = 0;
+    state.mulliganSelected.clear();
     state.rawState = ENG.newGame(me.guardianCode, me.deck, aiDeck.guardianCode, aiDeck.deck, me.name, `KI (${aiFac})`);
     ENG.runAiTurns(state.rawState, 1);
     enterGameView(ENG.serializeForPlayer(state.rawState, 0));
@@ -554,6 +579,7 @@
     state.mode = "local";
     state.lastConfig = { p2 };
     state.viewerIdx = 0;
+    state.mulliganSelected.clear();
     state.rawState = ENG.newGame(me.guardianCode, me.deck, p2.guardianCode, p2.deck, me.name, p2Name);
     enterGameView(ENG.serializeForPlayer(state.rawState, 0));
   }
@@ -635,11 +661,16 @@
   $("opp-last-turn").addEventListener("click", () => $("log-panel").classList.remove("hidden"));
   $("btn-close-log").addEventListener("click", () => $("log-panel").classList.add("hidden"));
   $("btn-cancel-target").addEventListener("click", () => { state.pendingTarget = null; renderGame(); });
-  $("btn-handoff-ready").addEventListener("click", () => $("handoff-curtain").classList.add("hidden"));
+  $("btn-handoff-ready").addEventListener("click", () => {
+    $("handoff-curtain").classList.add("hidden");
+    syncModalBodyLock();
+  });
   $("btn-confirm-mulligan").addEventListener("click", () => {
-    sendAction({ type: "mulligan", replace: [...state.mulliganSelected] });
+    const replace = [...state.mulliganSelected];
     state.mulliganSelected.clear();
     $("mulligan-modal").classList.add("hidden");
+    sendAction({ type: "mulligan", replace });
+    syncModalBodyLock();
   });
 
   function beginTarget(prompt, validOwn, validOpp, makeAction) {
@@ -663,7 +694,8 @@
 
     $("mode-pill").textContent = state.mode === "ai" ? "vs KI" : state.mode === "local" ? "Lokal 2P" : "WebRTC P2P";
     $("turn-pill").textContent = `Zug ${g.turnNumber}`;
-    $("turn-banner").textContent = g.phase === "mulligan" ? "Start-Mulligan"
+    $("turn-banner").textContent = g.phase === "mulligan"
+      ? (self.mulliganDone ? `Warte auf ${opp.name} (Mulligan)…` : "Start-Mulligan")
       : g.phase === "over" ? "Partie beendet"
       : isMyTurn ? `Du bist am Zug (${self.name})`
       : `Zug von ${opp.name}…`;
@@ -797,15 +829,19 @@
         if (c.isPassive) {
           btns += `<span class="b-card-passive" title="${esc(meta.ability)}">Passiv aktiv</span>`;
         } else {
-          const selfPool = state.view.players[state.view.viewerIdx].resPool;
+          const selfPlayer = state.view.players[state.view.viewerIdx];
+          const selfPool = selfPlayer.resPool;
           const dis = c.paralyzed || c.activated || selfPool < c.effActCost;
+          const hasGuardDisc = selfPlayer.faction === "Pilze" && selfPlayer.guardianEvolved && !selfPlayer.firstActDiscountUsed && !c.freeReady && c.actCost > 0 && c.effActCost < c.actCost;
           const btnLbl = c.activated ? "Genutzt ✓"
             : c.paralyzed ? "Gelähmt"
             : c.freeReady ? "⚡ Gratis"
+            : hasGuardDisc ? (c.effActCost === 0 ? "⚡ Gratis*" : `⚡ ${c.effActCost} ${pl.resType}*`)
             : `⚡ ${c.effActCost} ${pl.resType}`;
           const tip = c.activated ? "Diese Runde bereits genutzt"
             : c.paralyzed ? "Gelähmt — nicht aktivierbar"
             : selfPool < c.effActCost ? `Braucht ${c.effActCost} ${pl.resType} (Pool: ${selfPool})`
+            : hasGuardDisc ? `${meta.abilityName}: ${meta.ability} (Paulinas Sporenwolke: 1. Fähigkeit im Zug −1 MP)`
             : `${meta.abilityName}: ${meta.ability}`;
           btns += `<button class="btn btn-primary" data-act="${c.uid}" title="${esc(tip)}" ${dis ? "disabled" : ""}>${btnLbl}</button>`;
         }
@@ -886,7 +922,13 @@
     if (!self.guardianEvolved && self.ek >= DATA.meta.evoGuardianCost) {
       html += `<button class="btn btn-sm btn-cyan" id="act-evo-g">Hüter entw. (5 EK)</button>`;
     }
-    html += `<button class="btn btn-sm btn-danger" id="act-end">Zug beenden</button>`;
+    const excess = state.view.turnNumber >= 2 ? Math.max(0, self.board.length - opp.board.length) : 0;
+    const crowdDmg = excess > 0 ? Math.min(DATA.meta.crowdDamageCap, excess) + (self.dmgBoostAll || 0) : 0;
+    const endLbl = crowdDmg > 0 ? `Zug beenden (Verdrängung −${crowdDmg} HP)` : "Zug beenden";
+    const endTip = crowdDmg > 0
+      ? `Du hast mehr Charaktere (${self.board.length} vs. ${opp.board.length}): Gegner verliert ${crowdDmg} HP am Zugende.`
+      : "Zug beenden";
+    html += `<button class="btn btn-sm btn-danger" id="act-end" title="${esc(endTip)}">${esc(endLbl)}</button>`;
     box.innerHTML = html;
 
     const bind = (id, fn) => { const e = $(id); if (e) e.addEventListener("click", fn); };
@@ -896,7 +938,7 @@
     bind("act-basic-in", () => beginTarget("3 ATP: Gegner für +1 Infektion", false, true, tid => ({ type: "basic_action", targetUid: tid })));
     bind("act-guard-1", () => beginTarget("Paulina: Gegner für +1 Sporen", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
     bind("act-guard-draw", () => sendAction({ type: "guardian_ability", mode: "draw" }));
-    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel reinigen & heilen", true, false, tid => ({ type: "guardian_ability", targetUid: tid })));
+    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel reinigen & heilen (+2 Sch. an Gegner)", true, false, tid => ({ type: "guardian_ability", targetUid: tid })));
     bind("act-guard-inf", () => self.guardianEvolved
       ? sendAction({ type: "guardian_ability", mode: "aoe" })
       : beginTarget("Biofilm: Gegner für +1 Infektion", false, true, tid => ({ type: "guardian_ability", targetUid: tid })));
