@@ -721,12 +721,12 @@
       case "PRM-C017": p.bonusNextDamage += 2; break;
       case "PRM-C012":
       case "PRM-C028":
-        if (oppT) dmgChar(st, p, opp, oppT, 2);
+        if (oppT) dmgChar(st, p, opp, oppT, 2, false, false, false, null, hc.name);
         else dmgGuardian(st, p, opp, 2, false, false, true);
         break;
       case "PRM-C014": drawCards(st, p, 1); healG(p, 2); break;
       case "PRM-C018":
-        if (opp.board.length > 0) for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 1);
+        if (opp.board.length > 0) for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 1, false, false, false, null, hc.name);
         else dmgGuardian(st, p, opp, 1, false, false, true);
         break;
       case "PRM-C021":
@@ -734,7 +734,7 @@
         break;
       case "PRM-C027": dmgGuardian(st, p, opp, 2); break;
       case "PRM-C026":
-        if (oppT) dmgChar(st, p, opp, oppT, 2, true);
+        if (oppT) dmgChar(st, p, opp, oppT, 2, true, false, false, null, hc.name);
         else dmgGuardian(st, p, opp, 2, true);
         break;
       case "PRM-C030": addGInf(st, p, opp, 1); break;

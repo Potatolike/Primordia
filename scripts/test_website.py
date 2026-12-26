@@ -309,7 +309,21 @@ const pubMkNext = pubNext.board.find(c => c.uid === "mk2");
 assert.strictEqual(pubMkNext.evoReady, true, "Ab dem nächsten Zug muss evoReady true sein");
 assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "mk2" }).ok, true, "Evolution ab dem nächsten Zug muss funktionieren");
 
-console.log("  OK Node-Engine-Smoke-Test (v8.1, Tap durch Symbiose, Fliegenpilz atomar, Mutterkorn-Log, Tolypocladium, keine Sofort-Evo, Reaktionen)");
+// 8b. Schlafmohn (PRM-C014, Bedingung: 3+ Charaktere) darf im Beschwörungszug ebenfalls NICHT entwickeln!
+const schlaf = { uid: "sm1", code: "PRM-C014", name: "Schlafmohn", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 5, hp: 5, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].hand = [schlaf];
+st.players[0].resPool = 10;
+assert.strictEqual(E.applyAction(st, 0, { type: "play", cardUid: "sm1" }).ok, true);
+assert.strictEqual(st.players[0].board.length, 3, "Bedingung 3+ Charaktere ist erfüllt");
+assert.strictEqual(schlaf.summonedThisTurn, true, "Schlafmohn muss summonedThisTurn=true haben");
+assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, false, "Schlafmohn evoReady muss im Beschwörungszug false sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, false, "Schlafmohn darf im Beschwörungszug nicht entwickeln");
+assert.strictEqual(E.applyAction(st, 0, { type: "end_turn" }).ok, true);
+assert.strictEqual(E.applyAction(st, 1, { type: "end_turn" }).ok, true);
+assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, true, "Schlafmohn evoReady muss ab nächstem Zug true sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, true, "Schlafmohn darf ab nächstem Zug entwickeln");
+
+console.log("  OK Node-Engine-Smoke-Test (v8.1, Tap durch Symbiose, Fliegenpilz atomar, Mutterkorn-Log, Tolypocladium, keine Sofort-Evo inkl. Schlafmohn, Reaktionen)");
 """
     res = subprocess.run([node, "-e", js], cwd=ROOT, capture_output=True, text=True)
     if res.returncode != 0:

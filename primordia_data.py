@@ -627,7 +627,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "code": "PRM-C017", "dextrous_num": "C0017", "file_slug": "Purpur-Sonnenhut",
         "name": "Purpur-Sonnenhut", "scientific_name": "Echinacea purpurea",
         "faction": "Pflanzen", "rarity": "Uncommon", "role": "Grundlage",
-        "cost": 4, "hp": 3, "act_cost": 1, "is_passive": False,
+        "cost": 4, "hp": 3, "act_cost": 2, "is_passive": False,
         "immediate_short": "+2 Schaden auf nächste Aktion",
         "immediate": "Dein nächster Schaden in diesem Zug wird um +2 erhöht.",
         "ability_name": "Immunboost",

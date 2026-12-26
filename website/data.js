@@ -514,7 +514,7 @@ window.PRIMORDIA_DATA = {
       "role": "Grundlage",
       "cost": 4,
       "hp": 3,
-      "actCost": 1,
+      "actCost": 2,
       "isPassive": false,
       "immediateShort": "+2 Schaden auf nächste Aktion",
       "immediate": "Dein nächster Schaden in diesem Zug wird um +2 erhöht.",
