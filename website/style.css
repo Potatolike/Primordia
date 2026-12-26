@@ -263,6 +263,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 .mk-ev { background: #0f5f8c; }
 .mk-th { background: #2c7a72; }
 .mk-new { background: #5a6d3a; }
+.stat-evo-prog { background: #e3f1f8; border-color: #218ec8; color: #0f5f8c; }
+.btn-evo-pulse {
+  background: linear-gradient(135deg, #218ec8, #14628d); color: #fff; border: 2px solid #ffe070;
+  font-weight: 800; box-shadow: 0 0 0 2px rgba(33,142,200,.35), 0 0 12px rgba(255,212,64,.55);
+  animation: evoPulse 1.8s ease-in-out infinite;
+}
+@keyframes evoPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(33,142,200,.35), 0 0 10px rgba(255,212,64,.45); }
+  50% { box-shadow: 0 0 0 4px rgba(33,142,200,.55), 0 0 18px rgba(255,212,64,.85); }
+}
+.b-card.target-picked { border-color: var(--gold) !important; box-shadow: 0 0 0 3px var(--gold); opacity: 0.85; }
+.target-pill.picked { background: var(--gold); color: #1b1708; }
 .stat-shield { background: #e1f4f7; border-color: #1c6b78; color: #124c57; }
 .b-card.evolved { box-shadow: 0 5px 0 -1px #218ec8, 0 8px 0 -2px #0c1c36; }
 .b-card.tapped .card-thumb-wrap img { transform: rotate(90deg) scale(0.76); opacity: 0.72; transition: transform .2s ease; }

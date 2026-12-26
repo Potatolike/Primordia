@@ -745,14 +745,15 @@
     syncModalBodyLock();
   });
 
-  function beginTarget(prompt, validOwn, validOpp, makeAction) {
+  function beginTarget(prompt, validOwn, validOpp, makeAction, excludeUids = null) {
     const g = state.view;
     const self = g.players[g.viewerIdx];
     const opp = g.players[1 - g.viewerIdx];
-    const hasOwn = validOwn && self.board.length > 0;
-    const hasOpp = validOpp && opp.board.length > 0;
+    const excl = excludeUids instanceof Set ? excludeUids : new Set(excludeUids || []);
+    const hasOwn = validOwn && self.board.some(c => !excl.has(c.uid));
+    const hasOpp = validOpp && opp.board.some(c => !excl.has(c.uid));
     if (!hasOwn && !hasOpp) { sendAction(makeAction(null)); return; }
-    state.pendingTarget = { prompt, validOwn, validOpp, makeAction };
+    state.pendingTarget = { prompt, validOwn, validOpp, makeAction, excludeUids: excl };
     renderGame();
   }
 
@@ -783,8 +784,8 @@
       tl.classList.remove("selecting-target");
     }
 
-    renderGuardian($("opp-guardian"), opp, true);
-    renderGuardian($("self-guardian"), self, false);
+    renderGuardian($("opp-guardian"), opp, true, false);
+    renderGuardian($("self-guardian"), self, false, isMyTurn && !g.pendingReaction);
     renderReactionBanner(g, opp);
     renderBoard($("opp-board"), opp, true, isMyTurn && !g.pendingReaction);
     renderBoard($("self-board"), self, false, isMyTurn && !g.pendingReaction);
@@ -854,7 +855,7 @@
     bar.classList.remove("hidden");
   }
 
-  function renderGuardian(container, pl, isOpp) {
+  function renderGuardian(container, pl, isOpp, isMyTurn = false) {
     const gc = GUARD_MAP[pl.guardianCode];
     const badges = [
       `<span class="stat-badge stat-hp" title="Lebenspunkte">♥ ${pl.guardianHp}/${pl.guardianMaxHp} HP</span>`,
@@ -862,7 +863,15 @@
       `<span class="stat-badge stat-res" title="Ressourcenpool (+${pl.resPerRound} pro Zug)">${pl.resPool} ${pl.resType} (+${pl.resPerRound})</span>`,
     ];
     if (pl.deckCount === 0) badges.push(`<span class="stat-badge stat-warn" title="Nächstes Ziehen mischt Ablage neu und kostet 2 HP">Deck leer (−2 HP)</span>`);
-    if (pl.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
+    if (pl.guardianEvolved) {
+      badges.push(`<span class="stat-badge stat-evo">ENTW.</span>`);
+    } else if (!isOpp) {
+      if (pl.ek >= DATA.meta.evoGuardianCost && isMyTurn) {
+        badges.push(`<button type="button" class="btn btn-sm btn-evo-pulse" id="btn-g-evo-strip" title="1 EK bleibt liegen, 4 zurück, sofort +6 ${pl.resType} & +7/Zug — Zug endet">🧬 HÜTER ENTWICKELN (5 EK → +6 ${pl.resType})</button>`);
+      } else {
+        badges.push(`<span class="stat-badge stat-evo-prog" title="Ab 5 EK kannst du deinen Hüter entwickeln (1 EK bleibt liegen, sofort +6 ${pl.resType})">🧬 Hüter-Evo: ${pl.ek}/${DATA.meta.evoGuardianCost} EK</span>`);
+      }
+    }
     if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf" title="1 Sch./Zug, dann −1">▲ ${pl.guardianInfektion} Inf.</span>`);
     if (pl.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield" title="Verdeckte Schildkarte: fängt nächsten Schaden/Effekt ab">🛡 ${pl.guardianShieldCards} Schild</span>`);
     if (pl.comebackActive) badges.push(`<span class="stat-badge stat-comeback" title="Unter Druck: HP ≤ 8 oder Gegner hat 6+ EK & liegt vorn (+1 Res. zu Zugbeginn)">🔥 Unter Druck (+1)</span>`);
@@ -883,6 +892,14 @@
     container.querySelector("[data-zoom]").addEventListener("click", () => {
       openZoom(pl.guardianCode, { code: pl.guardianCode, isGuardian: true, livePlayer: pl });
     });
+    const evoStripBtn = container.querySelector("#btn-g-evo-strip");
+    if (evoStripBtn) {
+      evoStripBtn.addEventListener("click", () => {
+        if (confirm("Hüter entwickeln? 1 EK bleibt liegen, 4 zurück, sofort +6 " + pl.resType + " und Zug endet.")) {
+          sendAction({ type: "evolve_guardian" });
+        }
+      });
+    }
   }
 
   function renderReactionBanner(g, opp) {
@@ -900,9 +917,9 @@
     }
     const kindTxt = pr.kind === "damage" ? `${pr.amount} Schaden`
       : pr.kind === "guardian_inf" ? `${pr.amount} Infektion`
-      : pr.marker === "spores" ? `${pr.amount} Sporen`
+      : pr.marker === "spores" ? `${pr.amount} ${pr.amount === 1 ? "Spore" : "Sporen"}`
       : pr.marker === "infektion" ? `${pr.amount} Infektion`
-      : "Lähmung (90°)";
+      : "Erschöpft (90°)";
     $("reaction-title").textContent = `⚡ Reaktion möglich!`;
     $("reaction-prompt").textContent = `${pr.sourceLabel} trifft ${pr.targetName} (${kindTxt}). Handkarte reaktiv abwerfen, um abzufangen?`;
     cardsBox.innerHTML = pr.validCards.map(vc =>
@@ -924,7 +941,7 @@
       if (c.spores > 0) marks.push(`<span class="mk mk-sp" title="Sporen (3 = entfernt + 4 Sch. am Hüter)">● ${c.spores} Sp</span>`);
       if (c.symbiose > 0) marks.push(`<span class="mk mk-sy" title="Symbiose (blockt 1 Sch./neg. Marker)">◆ ${c.symbiose} Sy</span>`);
       if (c.infektion > 0) marks.push(`<span class="mk mk-in" title="Infektion (tickt 1 Sch./Zug, dann −1)">▲ ${c.infektion} In</span>`);
-      if (c.tapped) marks.push(`<span class="mk mk-pa" title="90° getappt (Fähigkeit genutzt, entwickelt oder gelähmt)">↻ Getappt (90°)</span>`);
+      if (c.tapped) marks.push(`<span class="mk mk-pa" title="Erschöpft (90° gedreht): negativer Effekt — richtet sich am eigenen Zugende auf oder per Reinigen entfernen">↻ Erschöpft</span>`);
       if (c.evolved) marks.push(`<span class="mk mk-ev" title="Entwickelt (EK liegt sichtbar darunter)">🧬 Entw.</span>`);
       if (c.summonedThisTurn && !c.evolved) marks.push(`<span class="mk mk-new" title="Frisch gerufen: Evolution erst ab deinem nächsten Zug (Fähigkeit ist sofort nutzbar)">🌱 Neu</span>`);
       const side = isOpp ? "opp" : "self";
@@ -937,23 +954,25 @@
           const selfPool = selfPlayer.resPool;
           const dis = c.tapped || selfPool < c.effActCost;
           const hasGuardDisc = selfPlayer.faction === "Pilze" && selfPlayer.guardianEvolved && !selfPlayer.firstActDiscountUsed && !c.freeReady && c.actCost > 0 && c.effActCost < c.actCost;
-          const btnLbl = c.tapped ? "↻ Getappt"
-            : c.freeReady ? "⚡ Gratis (tappen)"
-            : hasGuardDisc ? (c.effActCost === 0 ? "⚡ Gratis* (tappen)" : `⚡ ${c.effActCost} ${pl.resType}* (tap.)`)
-            : `⚡ ${c.effActCost} ${pl.resType} (tap.)`;
-          const tip = c.tapped ? "Getappt (90°) — richtet sich am Ende deines Zuges wieder auf"
+          const btnLbl = c.tapped ? "↻ Erschöpft"
+            : c.freeReady ? "⚡ Gratis (ersch.)"
+            : hasGuardDisc ? (c.effActCost === 0 ? "⚡ Gratis* (ersch.)" : `⚡ ${c.effActCost} ${pl.resType}*`)
+            : `⚡ ${c.effActCost} ${pl.resType}`;
+          const tip = c.tapped ? "Erschöpft (90°) — richtet sich am Ende deines Zuges wieder auf oder kann gereinigt werden"
             : selfPool < c.effActCost ? `Braucht ${c.effActCost} ${pl.resType} (Pool: ${selfPool})`
             : hasGuardDisc ? `${meta.abilityName}: ${meta.ability} (Paulinas Sporenwolke: 1. Fähigkeit im Zug −1 MP)`
             : `${meta.abilityName}: ${meta.ability}`;
           btns += `<button class="btn btn-primary" data-act="${c.uid}" title="${esc(tip)}" ${dis ? "disabled" : ""}>${btnLbl}</button>`;
         }
-        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}" title="${esc(meta.evoCondition)} (tappt den Charakter 90°)">★ Evo +${c.rarity === "Rare" ? "2" : "1"} EK (tap.)</button>`;
+        if (c.evoReady) btns += `<button class="btn btn-cyan" data-evo="${c.uid}" title="${esc(meta.evoCondition)} (erschöpft den Charakter)">★ Evo +${c.rarity === "Rare" ? "2" : "1"} EK</button>`;
       }
       const evoHint = c.evoReady && !isOpp
-        ? `<div class="b-card-evo-hint ready">★ Evolution bereit (+${c.rarity === "Rare" ? "2" : "1"} EK · tappt!)</div>`
+        ? `<div class="b-card-evo-hint ready">★ Evolution bereit (+${c.rarity === "Rare" ? "2" : "1"} EK · erschöpft!)</div>`
         : "";
-      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${c.evolved ? " evolved" : ""}${c.tapped ? " tapped" : ""}${isTargetSide ? " targetable" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
-        ${isTargetSide ? '<div class="target-pill">ZIEL WÄHLEN</div>' : ""}
+      const isPicked = Boolean(pt && pt.excludeUids && pt.excludeUids.has(c.uid));
+      const canTargetCard = Boolean(isTargetSide && !isPicked);
+      return `<div class="b-card fac-${c.faction}${c.evoReady && !isOpp ? " evo-ready" : ""}${c.evolved ? " evolved" : ""}${c.tapped ? " tapped" : ""}${canTargetCard ? " targetable" : ""}${isPicked ? " target-picked" : ""}" data-uid="${c.uid}" data-card-code="${c.code}" data-card-uid="${c.uid}" data-card-side="${side}" tabindex="0">
+        ${isPicked ? '<div class="target-pill picked">GEWÄHLT</div>' : canTargetCard ? '<div class="target-pill">ZIEL WÄHLEN</div>' : ""}
         <div class="b-card-top">
           <div class="card-thumb-wrap">
             <img src="${meta.thumb}" alt="${esc(c.name)}" data-zoom="${c.code}">
@@ -981,17 +1000,45 @@
       });
     });
     if (isTargetSide) {
-      container.querySelectorAll(".b-card").forEach(el => el.addEventListener("click", () => sendAction(pt.makeAction(el.dataset.uid))));
+      container.querySelectorAll(".b-card.targetable").forEach(el => el.addEventListener("click", () => {
+        const cb = pt.makeAction;
+        const nextAct = cb(el.dataset.uid);
+        if (nextAct) sendAction(nextAct);
+      }));
     }
     container.querySelectorAll("[data-act]").forEach(el => el.addEventListener("click", e => {
       e.stopPropagation();
       const c = pl.board.find(x => x.uid === el.dataset.act);
       if (!c) return;
-      const ownCodes = new Set(["PRM-C002", "PRM-C005", "PRM-C011", "PRM-C013", "PRM-C019", "PRM-C020", "PRM-C029"]);
-      const noTargetCodes = new Set(["PRM-C004", "PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C022", "PRM-C023", "PRM-C024", "PRM-C025", "PRM-C030"]);
-      if (noTargetCodes.has(c.code)) sendAction({ type: "activate", cardUid: c.uid });
-      else if (ownCodes.has(c.code)) beginTarget(`${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
-      else beginTarget(`${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
+      const oppBoard = state.view.players[1 - state.view.viewerIdx].board;
+      const ownCodes = new Set(["PRM-C002", "PRM-C013", "PRM-C019", "PRM-C029"]);
+      const twoOppCodes = new Set(["PRM-C004", "PRM-C022", "PRM-C024"]);
+      const ownAndOppCodes = new Set(["PRM-C011", "PRM-C020"]);
+      const noTargetCodes = new Set(["PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C023", "PRM-C025", "PRM-C030"]);
+      if (noTargetCodes.has(c.code)) {
+        sendAction({ type: "activate", cardUid: c.uid });
+      } else if (twoOppCodes.has(c.code)) {
+        if (oppBoard.length >= 3) {
+          beginTarget(`${c.name}: 1. Gegner wählen`, false, true, tid1 => {
+            beginTarget(`${c.name}: 2. Gegner wählen`, false, true, tid2 => ({ type: "activate", cardUid: c.uid, targetUids: [tid1, tid2] }), [tid1]);
+            return null;
+          });
+        } else {
+          sendAction({ type: "activate", cardUid: c.uid });
+        }
+      } else if (ownAndOppCodes.has(c.code)) {
+        beginTarget(`${c.name}: Eigenes Ziel für +1 Symbiose`, true, false, ownTid => {
+          if (oppBoard.length > 0) {
+            beginTarget(`${c.name}: Gegner für Schaden wählen`, false, true, oppTid => ({ type: "activate", cardUid: c.uid, targetUid: ownTid, targetUid2: oppTid }));
+            return null;
+          }
+          return { type: "activate", cardUid: c.uid, targetUid: ownTid };
+        });
+      } else if (ownCodes.has(c.code)) {
+        beginTarget(`${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
+      } else {
+        beginTarget(`${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
+      }
     }));
     container.querySelectorAll("[data-evo]").forEach(el => el.addEventListener("click", e => {
       e.stopPropagation();
@@ -1002,41 +1049,43 @@
   function renderActionButtons(self, opp, isMyTurn) {
     const box = $("action-buttons");
     if (!isMyTurn) { box.innerHTML = `<span class="small">Warte auf Gegner… (Reaktionen sind aktiv)</span>`; return; }
-    const bCost = DATA.meta.basicActionCost ?? 3;
-    const gCost = self.guardianAbilityCost ?? 3;
     let html = "";
     if (self.faction === "Pilze") {
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sp" ${self.resPool < bCost || !opp.board.length ? "disabled" : ""}>${bCost} MP: Sporen</button>`;
+      html += `<button class="btn btn-sm btn-primary" id="act-guard-1" title="Beliebig oft pro Zug nutzbar" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>Myzel-Netzwerk (3 MP): +1 Spore</button>`;
     } else if (self.faction === "Pflanzen") {
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-sy" ${self.resPool < bCost || !self.board.length ? "disabled" : ""}>${bCost} WP: Symb.</button>`;
-    } else {
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-basic-in" ${self.resPool < bCost || !opp.board.length ? "disabled" : ""}>${bCost} ATP: Inf.</button>`;
-    }
-    if (!self.guardianUsed) {
-      if (self.faction === "Pilze") {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-1" ${self.resPool < gCost || !opp.board.length ? "disabled" : ""}>Hüter (${gCost}): Sporen</button>`;
-      } else if (self.faction === "Pflanzen" && self.guardianEvolved) {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-heal" ${self.resPool < 2 ? "disabled" : ""}>Wurzelgeflecht (2)</button>`;
-      } else if (self.faction === "Bakterien") {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-inf" ${self.resPool < gCost || !opp.board.length ? "disabled" : ""}>${self.guardianEvolved ? `Biofilm alle (${gCost})` : `Biofilm (${gCost})`}</button>`;
+      if (self.guardianEvolved) {
+        if (!self.guardianUsed) {
+          html += `<button class="btn btn-sm btn-primary" id="act-guard-heal" title="1× pro Zug: 2 HP heilen + 2 Schaden" ${self.resPool < 2 ? "disabled" : ""}>Wurzelgeflecht (2 WP, 1×)</button>`;
+        } else {
+          html += `<span class="small" style="opacity:.8">Wurzelgeflecht genutzt</span>`;
+        }
+      } else {
+        html += `<span class="small" style="opacity:.85" title="Bettina Eichler: Dein erster gerufener Charakter pro Zug startet mit 1 Symbiose.">Hüter passiv (+1 Symbiose)</span>`;
       }
+    } else {
+      if (self.guardianEvolved && !self.guardianUsed) {
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-aoe" title="1× pro Zug: 1 Infektion auf alle Gegner" ${self.resPool < 2 || !opp.board.length ? "disabled" : ""}>Resistenz (2 ATP, 1×): alle</button>`;
+      }
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-guard-inf" title="Beliebig oft pro Zug nutzbar" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>Biofilm (3 ATP): +1 Infektion</button>`;
     }
     if (!self.guardianEvolved && self.ek >= DATA.meta.evoGuardianCost) {
-      html += `<button class="btn btn-sm btn-cyan" id="act-evo-g">Hüter entw. (5 EK)</button>`;
+      html += `<button class="btn btn-sm btn-evo-pulse" id="act-evo-g">🧬 Hüter entw. (5 EK)</button>`;
     }
     html += `<button class="btn btn-sm btn-danger" id="act-end" title="Zug beenden">Zug beenden</button>`;
     box.innerHTML = html;
 
     const bind = (id, fn) => { const e = $(id); if (e) e.addEventListener("click", fn); };
-    bind("act-basic-sp", () => beginTarget(`${bCost} MP: Gegner für +1 Sporen`, false, true, tid => ({ type: "basic_action", targetUid: tid })));
-    bind("act-basic-sy", () => beginTarget(`${bCost} WP: Eigenes Ziel für +1 Symbiose`, true, false, tid => ({ type: "basic_action", mode: "symbiose", targetUid: tid })));
-    bind("act-basic-in", () => beginTarget(`${bCost} ATP: Gegner für +1 Infektion`, false, true, tid => ({ type: "basic_action", targetUid: tid })));
-    bind("act-guard-1", () => beginTarget("Paulina: Gegner für +1 Sporen", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
-    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel +2 HP (+2 Sch. an Gegner)", true, false, tid => ({ type: "guardian_ability", targetUid: tid })));
-    bind("act-guard-inf", () => self.guardianEvolved
-      ? sendAction({ type: "guardian_ability", mode: "aoe" })
-      : beginTarget("Biofilm: Gegner für +1 Infektion", false, true, tid => ({ type: "guardian_ability", targetUid: tid })));
-    bind("act-evo-g", () => { if (confirm("Hüter entwickeln? 1 EK bleibt liegen, 4 zurück, Zug endet sofort.")) sendAction({ type: "evolve_guardian" }); });
+    bind("act-guard-1", () => beginTarget("Myzel-Netzwerk: Gegner für 1 Spore", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
+    bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel für +2 HP", true, false, ownTid => {
+      if (opp.board.length > 0) {
+        beginTarget("Wurzelgeflecht: Gegner für 2 Schaden", false, true, oppTid => ({ type: "guardian_ability", targetUid: ownTid, targetUid2: oppTid }));
+        return null;
+      }
+      return { type: "guardian_ability", targetUid: ownTid };
+    }));
+    bind("act-guard-aoe", () => sendAction({ type: "guardian_ability", mode: "aoe" }));
+    bind("act-guard-inf", () => beginTarget("Biofilm: Gegner für 1 Infektion", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
+    bind("act-evo-g", () => { if (confirm("Hüter entwickeln? 1 EK bleibt liegen, 4 zurück, sofort +6 " + self.resType + " und Zug endet.")) sendAction({ type: "evolve_guardian" }); });
     bind("act-end", () => sendAction({ type: "end_turn" }));
   }
 

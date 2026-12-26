@@ -3,41 +3,46 @@
 Automatisiert erhoben mit **genau derselben JavaScript-Engine wie in der Browser-App** (`website/engine.js` + `website/data.js`, ausgeführt über `.\.venv\Scripts\python.exe scripts/playtest_sim.py 100 --splash --ab` → Node `v24.19.0` in `.venv`).
 
 ## 1. Kernänderungen v8.0 → v8.1 (aus echtem Playtest!)
-- **Paket 1 Ramp-Angleichung:** `Tee` (`PRM-C019`) `+3 WP → +2 WP & 1 HP`, `Weide` (`PRM-C013`) Fallback `+2 WP → +1 WP`, `Lactobacillus rhamnosus` (`PRM-C025`) `+3 ATP → +2 ATP`. (Alle drei Fraktionen teilen nun dieselbe `+2`-Hauptramper-Skala; *Reishi* & *Schlafmohn* blieben vorerst unverändert.)
+- **v8.2 Neulings-Playtest-Überarbeitung (9 Punkte):**
+  - `Tappen` → **`Erschöpft`** (zählt als negativer Effekt und wird durch Reinigen entfernt).
+  - Neuer [STYLEGUIDE.md](STYLEGUIDE.md) — alle 33 Kartentexte in klaren deutschen Imperativsätzen (Einzahl **`1 Spore`**, keine Mechaniken in Klammern, kein `&` im Fließtext), inklusive *Mutterkorn*-LSD-Flavour, neuem *Paulina Agarim*-Flavour und eindeutigem *Reishi*.
+  - `Schimmel` (`2 MP`) & `Weide` (`2 WP`, `+1 Symbiose`, kein WP-Gain mehr) reinigen inklusive `Erschöpft`; `Aspergillus terreus` (*Lovastatin*): `1 Spore`, falls Ziel schon Sporen trägt, sonst `2 Schaden`.
+  - Einheitliche Hüter-Fähigkeiten (kein Doppel-Knopf / keine separate Basisaktion mehr!): Paulina (`3 MP`, beliebig oft), Staphylus (`3 ATP`, beliebig oft; entw. `2 ATP` AoE), Bettina (Passiv; entw. `2 WP` `1×`).
+  - `5 EK` Hüter-Entwicklung klar hervorgehoben (`5 EK`-Pill auf Hüterkarten + pulsierender Button in der Web-App).
+  - Echte **2-Ziel-Auswahl** (`Tolypocladium`, `Streptomyces`, `Clostridium`, `Holunder`, `Mariendistel`, `Wurzelgeflecht`) und **`reactionQueue`** (behebt den `Bärlappexplosion`-Bug gegen 3+ Gegner!).
+- **Paket 1 Ramp-Angleichung:** `Tee` (`PRM-C019`) `+3 WP → +2 WP & 1 HP`, `Lactobacillus rhamnosus` (`PRM-C025`) `+3 ATP → +2 ATP`.
+- **Draw-Abwurf-Kosten:** `Reishi` & `Schlafmohn` kosten beim Abwurf-Ziehen einheitlich **`−2 HP`**.
 - **Purpur-Sonnenhut (`PRM-C017`):** Aktivierungskosten einheitlich auf `2 WP`.
-- **Keine Evolution im Beschwörungszug:** Frisch gerufene Charaktere (`🌱 Neu`) können sich frühestens ab dem nächsten eigenen Zug entwickeln — ihre Fähigkeit bleibt sofort nutzbar. Das entfernt un-interaktive Sofort-EK aus der Hand und gibt dem Gegner ein echtes Reaktionsfenster.
-- **Tappen-Bug behoben:** **Symbiose blockt keine Lähmung (Tappen) mehr!** Vorher schluckte Symbiose auf Pflanzen den `paralyzed`-Marker lautlos ohne Log-Eintrag — Gegner konnten im nächsten Zug einfach weiterspielen.
-- **Tolypocladium inflatum (`PRM-C004`) aufgewertet:** Jetzt `5 MP / 4 HP / act 2` (vorher `6 / 4 / 3`); Fähigkeit entfernt zuerst alle Symbiose von bis zu 2 Gegnern und verteilt dann **immer** je `1 Schaden & 2 Sporen` (bzw. `2 Direktschaden` bei leerem Feld); Abwurf legt `1 Sporen` auch ohne gegnerische Symbiose an.
-- **Karten spürbarer & interaktiver:** Schwächere/passivere Karten aufgewertet (*Schimmel* auch gegen Pflanzen aktiv, *Mutterkorn* `act 1`, *Shiitake* `4 MP / act 1`, *Reishi* zieht ab `5 HP`, *Cordyceps/Zauberpilz/Fingerhut/Clostridium/Treponema* `−1` Kosten/Aktivierung, *Holunder* gibt Symbiose + 1 Sch., *Schlafmohn* tappt + 2 Sch., *Streptomyces* bricht bis zu 2 Gegner).
-- **Proaktive KI:** Bewusste Zielauswahl (`tap`, `spores`, `infektion`, `damage`), Kämpfer agieren vor passiver Evolution, offensive **und** Ramp-Abwurfeffekte werden aktiv genutzt.
+- **Keine Evolution im Beschwörungszug:** Frisch gerufene Charaktere (`🌱 Neu`) können sich frühestens ab dem nächsten eigenen Zug entwickeln — ihre Fähigkeit bleibt sofort nutzbar.
+- **Tolypocladium inflatum (`PRM-C004`):** `5 MP / 4 HP / 2 MP`; entfernt erst alle Symbiose von bis zu 2 gewählten Gegnern und verteilt dann je `1 Schaden` und `2 Sporen`.
 
-## 2. Vergleich vor vs. nach Paket 1 Ramp-Angleichung (900 Mono-Partien)
+## 2. Vergleich v8.1 vs. v8.2 (900 Mono-Partien)
 
-| Kennzahl | vorher (vor Paket 1) | **aktuell (Paket 1 Ramp)** | Trend |
+| Kennzahl | v8.1 (vor Playtest-Update) | **v8.2 (Neulings-Playtest)** | Trend |
 | --- | --- | --- | --- |
-| Ø Zugdauer | 15,0 Züge | **15,4 Züge** | stabil |
-| P1 / P2 Winrate | 56,7 % / 43,3 % | **55,4 % / 44,6 %** | leicht ausgeglichener ✅ |
+| Ø Zugdauer | 15,4 Züge | **15,5 Züge** | stabil |
+| P1 / P2 Winrate | 55,4 % / 44,6 % | **52,6 % / 47,4 %** | **super ausgeglichen!** ✅ |
 | Remis / Hänger | 0,0 % | **0,0 %** | 0 Hänger ✅ |
 | Aktive Charakter-Evos | 30 / 30 | **30 / 30** | alle erreichbar ✅ |
-| **Evo- / K.O.-Siege** | 30,7 % / 69,3 % | **29,0 % / 71,0 %** | K.O.-lastig |
-| **Sporen-Durchbrüche / Partie** | 1,98 | **2,25** | **+14 %** |
-| **Direktangriffe / Partie** | 1,85 | **1,17** | −37 % |
-| **Reaktionen / Partie** | 4,15 | **3,96** | hoch & stabil ✅ |
-| Pilze Gesamt | 46,0 % | **56,0 %** | +10,0 % |
-| Pflanzen Gesamt | 45,7 % | **31,8 %** | −13,9 % (beobachten!) |
-| Bakterien Gesamt | 58,3 % | **62,2 %** | +3,9 % |
+| **Evo- / K.O.-Siege** | 29,0 % / 71,0 % | **28,0 % / 72,0 %** | stabil |
+| **Sporen-Durchbrüche / Partie** | 2,25 | **2,09** | hoch & stabil |
+| **Direktangriffe / Partie** | 1,17 | **1,28** | +9 % |
+| **Reaktionen / Partie** | 3,96 | **4,03** | hoch & stabil ✅ |
+| Pilze Gesamt | 56,0 % | **53,3 %** | nahe 50 % ✅ |
+| Pflanzen Gesamt | 31,8 % | **30,0 %** | Playtest-Rohwert |
+| Bakterien Gesamt | 62,2 % | **66,7 %** | hoch (3 ATP Biofilm) |
 
 ## 3. Matchups, Mirrors & Hüter-Evo A/B
 
-| Test | **Aktuelles Ergebnis** | Status |
+| Test | **v8.2 Ergebnis** | Status |
 | --- | --- | --- |
-| Pilze vs. Pflanzen | **87,0 % / 13,0 %** | OUT (beobachten!) |
-| Pilze vs. Bakterien | **31,0 % / 69,0 %** | OUT (Playtest-Rohwert) |
-| Pflanzen vs. Bakterien | **32,5 % / 67,5 %** | OUT (beobachten!) |
-| Mirror Pilze (P1 / Evo / K.O.) | **54,0 % / 2,0 % / 98,0 %** | OK |
-| Mirror Pflanzen (P1 / Evo / K.O.) | **58,0 % / 92,0 % / 8,0 %** | OUT |
-| Mirror Bakterien (P1 / Evo / K.O.) | **58,0 % / 8,0 % / 92,0 %** | OUT |
-| Splash vs. Mono (297 P.) | **37,0 % / 63,0 %** | Splash weiter stärker! |
-| **Hüter-Evo A/B: Paulina** | **82,2 %** | **OK (> 52 %)** |
-| **Hüter-Evo A/B: Bettina** | **47,8 %** | **LOW (< 52 %)** |
-| **Hüter-Evo A/B: Staphylus** | **77,8 %** | **OK (> 52 %)** |
+| Pilze vs. Pflanzen | **82,5 % / 17,5 %** | OUT (beobachten!) |
+| Pilze vs. Bakterien | **27,5 % / 72,5 %** | OUT (beobachten!) |
+| Pflanzen vs. Bakterien | **22,5 % / 77,5 %** | OUT (beobachten!) |
+| Mirror Pilze (P1 / Evo / K.O.) | **51,0 % / 4,0 % / 96,0 %** | **OK** |
+| Mirror Pflanzen (P1 / Evo / K.O.) | **48,0 % / 83,0 % / 17,0 %** | **OK** |
+| Mirror Bakterien (P1 / Evo / K.O.) | **55,0 % / 18,0 % / 82,0 %** | **OK** |
+| Splash vs. Mono (297 P.) | **39,1 % / 60,9 %** | Splash weiter stärker! ✅ |
+| **Hüter-Evo A/B: Paulina** | **76,7 %** | **OK (> 52 %)** |
+| **Hüter-Evo A/B: Bettina** | **53,3 %** | **OK (> 52 %)** |
+| **Hüter-Evo A/B: Staphylus** | **75,6 %** | **OK (> 52 %)** |

@@ -156,7 +156,7 @@ def page_1() -> Image.Image:
     toc = [
         "S. 2  Spielziel & Die 3 Fraktionen",
         "S. 3  Material, Deckbau & Aufbau",
-        "S. 4  Spielzug, Ressourcen & Basisaktion",
+        "S. 4  Spielzug, Ressourcen & Hüter-Fähigkeit",
         "S. 5  Karten, Abwurf & Hüter-Entwicklung",
         "S. 6  Schlüsselwort-Glossar (6 Begriffe)",
         "S. 7  Booster, Splash & Sealed-Modus",
@@ -215,7 +215,7 @@ def page_3() -> Image.Image:
         "24 Charakterkarten (schwarzer Rand; max. 3× gleich, bis 6 Splash erlaubt)",
         "30× Ressourcenkarte (olivgrüner Rand, 3 Zonen für MP / WP / ATP)",
         "10 Evolutionskarten (EK) im offenen Vorrat (nicht im Ressourcendeck!)",
-        "Marker für Sporen, Symbiose, Infektion + HP-Zähler (90° Tappen = genutzt/entw./gelähmt)",
+        "Marker für Sporen, Symbiose, Infektion + HP-Zähler (90° = erschöpft: negativer Effekt!)",
     ], resolve_font("regular", 25), CW - 60, dot=OLIVE, gap=11)
     y += 296
 
@@ -264,16 +264,15 @@ def page_4() -> Image.Image:
         ]),
         ("PHASE 3 — AKTIONSPHASE (BELIEBIGE REIHENFOLGE)", OLIVE, [
             "Charakter beschwören (Kosten oben links, max. 5; bei 5/5: 1 eigenen ersetzen).",
-            "Aktive Fähigkeit nutzen (tappt 90° — Entscheidung: Fähigkeit ODER Evolution!).",
-            "Hüter-Fähigkeit nutzen (1×/Zug, falls aktiv).",
-            "Basis-Ressourcenaktion (3 Ressourcen) beliebig oft ausführen.",
+            "Aktive Fähigkeit nutzen (erschöpft 90° — Entscheidung: Fähigkeit oder Evolution).",
+            "Hüter-Fähigkeit nutzen (Paulina 3 MP und Staphylus 3 ATP beliebig oft; Bettina passiv).",
             "Handkarte abwerfen (Schildkarten nur reaktiv im Gegnerzug!).",
-            "Charakter entwickeln (1×/Char., erst ab nächstem Zug nach Rufen, tappt 90°): EK darunter — bleibt!",
+            "Charakter entwickeln (1×/Char., erst ab nächstem Zug nach Rufen, erschöpft 90°): EK darunter — bleibt!",
             "Hüter entwickeln (1×/Spiel für 5 EK — Zug endet sofort, s. Seite 5).",
         ]),
         ("PHASE 4 — ZUGENDE", CYAN, [
             "Handkarten über 7 ohne Soforteffekt abwerfen.",
-            "Getappte (90° gedrehte) eigene Charaktere wieder aufrecht drehen.",
+            "Erschöpfte (90° gedrehte) eigene Charaktere wieder aufrecht drehen.",
         ]),
     ]:
         ft = resolve_font("regular", 24)
@@ -285,11 +284,11 @@ def page_4() -> Image.Image:
         bullets(d, MARGIN + 26, y + 68, items, ft, CW - 54, dot=col, mult=1.24, gap=10)
         y += bh + 22
 
-    d.text((MARGIN, y), "Einheitliche Basisaktion (3 Ressourcen)", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 52
+    d.text((MARGIN, y), "Hüter-Fähigkeiten (kein Doppel-Button)", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 52
     for fn, eq, act in [
-        ("Pilze", "3 MP", "1 Sporen-Marker auf einen gegnerischen Charakter."),
-        ("Pflanzen", "3 WP", "1 Symbiose auf einen eigenen Charakter."),
-        ("Bakterien", "3 ATP", "1 Infektions-Marker auf einen gegnerischen Charakter."),
+        ("Pilze", "3 MP", "Beliebig oft: Lege 1 Spore auf 1 Gegner."),
+        ("Pflanzen", "Passiv", "Erster gerufener Charakter pro Zug startet mit 1 Symbiose."),
+        ("Bakterien", "3 ATP", "Beliebig oft: Lege 1 Infektion auf 1 Gegner."),
     ]:
         col = FACTION_HEX[fn]
         box(d, MARGIN, y, CW, 74, fill=WHITE, outline=col, width=2, radius=10)

@@ -250,7 +250,14 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
     d.line([(tx, y), (tx + tw, y)], fill=(255, 255, 255, 165), width=2)
     y += 10
     d.text((tx, y), f"ENTWICKELT — {g['evo_ability_name']}", font=resolve_serif_font("bold", 24), fill=(182, 236, 255, 255))
-    y += 30
+    # Auffällige 5-EK-Pill rechts neben dem ENTWICKELT-Titel
+    ek_w, ek_h = 84, 28
+    ek_x1 = tx + tw
+    ek_x0 = ek_x1 - ek_w
+    img = composite_rounded_rect(img, (ek_x0, y, ek_x1, y + ek_h), radius=14, fill=(*CYAN, 245), outline=(255, 255, 255, 235), width=2)
+    d = ImageDraw.Draw(img)
+    d.text((ek_x0 + ek_w // 2, y + ek_h // 2), "5 EK", font=resolve_font("bold", 16), fill=(255, 255, 255, 255), anchor="mm")
+    y += 32
     ef, elines, elh = fit_text(d, g["evo_ability"], resolve_font, "regular", 22, 17, tw, 874 - y, line_mult=1.18)
     for ln in elines:
         d.text((tx, y), ln, font=ef, fill=(246, 252, 255, 255))

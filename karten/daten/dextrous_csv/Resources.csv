@@ -1,3 +1,3 @@
 ﻿Copies,Nickname,card_background,zone4image,zone5text,rule,cardnumber
-1,Ressourcenkarte,mushrooms.png,MP.png,Ressourcenkarte (MP · WP · ATP),Zählt im Pool immer als +1 Ressource deines Hüters (kein Verfall am Zugende). Basisaktion (3 Ressourcen): Pilze 1 Sporen · Pflanzen 1 Symbiose · Bakterien 1 Infektion.,PRM-R001
-1,Evolutionskarte,evolutions.png,EK.png,Evolutionskarte (EK),"Charakter-Evolution (1×/Char., tappt ihn 90°): Ist die Bedingung erfüllt, schiebe die angegebenen EK sichtbar darunter — bleibt auf dem Feld! Ziel: 10 EK = Sieg! Hüter (5 EK): 1 bleibt, 4 zurück. Zug endet.",PRM-R002
+1,Ressourcenkarte,mushrooms.png,MP.png,Ressourcenkarte (MP · WP · ATP),"Zählt im Pool immer als 1 MP, WP oder ATP deines Hüters (kein Verfall am Zugende).",PRM-R001
+1,Evolutionskarte,evolutions.png,EK.png,Evolutionskarte (EK),"Charakter-Evolution (1×/Char., erschöpft ihn um 90°): Ist die Bedingung erfüllt, schiebe die angegebenen EK sichtbar darunter — er bleibt auf dem Feld! Ziel: 10 EK = Sieg! Hüter (5 EK): 1 bleibt, 4 zurück. Zug endet.",PRM-R002

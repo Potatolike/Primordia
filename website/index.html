@@ -7,7 +7,7 @@
   <meta name="description" content="Primordia v8.1 — Das Evolutions-Kartenspiel. Spiele direkt im Browser gegen KI, lokal oder per direkter WebRTC-P2P-Verbindung — ohne Server.">
   <title>PRIMORDIA v8.1 — Das Evolutions-Kartenspiel</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=8.1.5">
+  <link rel="stylesheet" href="style.css?v=8.2.0">
 </head>
 <body>
   <header class="topbar" id="topbar">
@@ -64,7 +64,7 @@
         <div class="section-head">
           <div>
             <h2>Die 3 Fraktionen &amp; Hüter-Ökonomie</h2>
-            <p class="muted">Granulare 3er-Skala (Kosten 3–7, Aktiv 0–3, Basisaktion 3) · Fremdkarten: <strong>+1 Ressource</strong> · Deck leer = −2 HP.</p>
+            <p class="muted">Skala: Kosten 3–6, Aktiv 0–2 · Fremdkarten: <strong>+1 MP/WP/ATP</strong> · Deck leer = −2 HP.</p>
           </div>
         </div>
         <div class="grid-3">
@@ -243,10 +243,11 @@
           <ul class="rule-list">
             <li><strong>Einfacher Start:</strong> Beide starten bei <strong>0 Res.</strong> und ziehen <strong>+3/Zug</strong> (entw. +7, Burst +6). P1 zieht in Zug 1 keine Karte.</li>
             <li><strong>Schlanke Skala:</strong> Kosten 3–7, Aktiv 0–3, Basisaktion <strong>3 Res.</strong> · Fremdkarten <strong>+1 Res.</strong> (Abwurf frei!).</li>
-            <li><strong>Tappen (90°):</strong> Ein Zustand für <strong>Fähigkeit nutzen, Entwickeln (Entscheidung!) ODER gegn. Lähmung</strong>. Enttappt am eigenen Zugende.</li>
+            <li><strong>Erschöpft (90°):</strong> Negativer Effekt nach <strong>Fähigkeit, Evolution oder Gegner-Effekt</strong> — durch Reinigen entfernbar! Richtet sich am eigenen Zugende auf.</li>
             <li><strong>Keine Sofort-Evolution:</strong> Frisch gerufene Charaktere können sich frühestens ab deinem <strong>nächsten Zug</strong> entwickeln (Fähigkeit ist sofort nutzbar!).</li>
+            <li><strong>Hüter-Fähigkeit (kein Doppel-Knopf):</strong> Paulina (3 MP: 1 Spore) und Staphylus (3 ATP: 1 Infektion) beliebig oft; Bettina passiv (+1 Symbiose auf 1. Ruf).</li>
             <li><strong>Nur reaktive Schildkarten:</strong> Entstehen nur durch Handkarten-Abwurf im Gegnerzug (Live-Reaktionsfenster!).</li>
-            <li><strong>Hüter entwickeln:</strong> 5 EK » 1 bleibt, 4 zurück, Burst +6 &amp; +7 Res./Zug, Zug endet sofort.</li>
+            <li><strong>Hüter entwickeln (5 EK):</strong> Leuchtender Button auf deinem Hüter! 1 EK bleibt, 4 zurück, sofort +6 MP/WP/ATP und +7/Zug. Zug endet.</li>
             <li><strong>Deck leer:</strong> Ablage neu mischen = <strong>−2 HP</strong>.</li>
           </ul>
           <hr>
@@ -567,8 +568,8 @@
             <li><strong>Start:</strong> Beide beginnen bei 0 Res. (keine Comeback- oder Verdrängungs-Sonderregeln).</li>
             <li><strong>1. Zugbeginn:</strong> Infektion tickt (−1 Marker), Passive, 1 Karte ziehen (P1 überspringt Zug 1).</li>
             <li><strong>2. Ressourcen:</strong> +3/Zug gemäß Hüter (entw. +7, kein Verfall!). Fremdkarten kosten +1 Res. (Abwurf frei).</li>
-            <li><strong>3. Aktionen:</strong> Rufen (max. 5), Fähigk. <em>(tappt 90°)</em>, Evo <em>(erst ab nächstem Zug, tappt 90° — Entscheidung!)</em>, Basisaktion (3 Res.), Hüter entw. (5 EK, Zug endet).</li>
-            <li><strong>4. Ende:</strong> Handlimit 7, eigene getappte aufrichten. Deck leer = −2 HP.</li>
+            <li><strong>3. Aktionen:</strong> Rufen (max. 5), Fähigk. <em>(erschöpft)</em>, Evo <em>(erst ab nächstem Zug, erschöpft)</em>, Hüter-Fähigkeit, Hüter entw. (5 EK, Zug endet).</li>
+            <li><strong>4. Ende:</strong> Handlimit 7, eigene erschöpfte Charaktere aufrichten. Deck leer = −2 HP.</li>
           </ul>
         </div>
         <div>
@@ -579,9 +580,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=8.1.5"></script>
-  <script src="engine.js?v=8.1.5"></script>
-  <script src="p2p.js?v=8.1.5"></script>
-  <script src="app.js?v=8.1.5"></script>
+  <script src="data.js?v=8.2.0"></script>
+  <script src="engine.js?v=8.2.0"></script>
+  <script src="p2p.js?v=8.2.0"></script>
+  <script src="app.js?v=8.2.0"></script>
 </body>
 </html>

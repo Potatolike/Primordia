@@ -52,8 +52,8 @@ def make_front() -> Image.Image:
     for num, head, col, bh, body in [
         ("1", "START DES ZUGES", (102, 58, 138), 118, "Infektion tickt (1 Sch./Marker, dann −1). Passive Effekte. 1 Karte ziehen (P1 überspringt Zug 1)."),
         ("2", "RESSOURCEN & COMEBACK", GOLD, 118, "Beide starten bei 0. Gemäß Hüter (+3; ent. +7, kein Verfall)."),
-        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (5, 5/5 ersetzen) · Fähigk. (tappt!) · Evo (ab nächstem Zug, tappt, bleibt!) · Hüter · Basis (3) · Reaktiv-Schild."),
-        ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP (max. 1/Zug). Handlimit 7. Eigene Getappte (90°) aufrichten."),
+        ("3", "AKTIONSPHASE", OLIVE, 140, "Rufen (5, 5/5 ersetzen) · Fähigk. (erschöpft!) · Evo (ab nächstem Zug, erschöpft) · Hüter · Reaktiv-Schild."),
+        ("4", "ZUGENDE", CYAN, 118, "Handlimit 7. Eigene erschöpfte (90°) Charaktere wieder aufrichten. Deck leer = −2 HP."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + bh], radius=14, fill=WHITE, outline=col, width=2)
         d.ellipse([x + 14, y + 14, x + 56, y + 56], fill=col)
@@ -65,12 +65,12 @@ def make_front() -> Image.Image:
         y += bh + 12
 
     y += 4
-    d.text((x, y), "EINHEITLICHE BASISAKTION (3 RESSOURCEN)", font=resolve_serif_font("bold", 21), fill=OLIVE_DARK); y += 28
-    d.text((x, y), "3er-Skala 3–7 · Aktiv 0–3 · Ökonomie bestimmt dein Hüter", font=resolve_font("bold", 17), fill=INK); y += 30
+    d.text((x, y), "HÜTER-FÄHIGKEITEN (KEIN DOPPEL-BUTTON)", font=resolve_serif_font("bold", 21), fill=OLIVE_DARK); y += 28
+    d.text((x, y), "Skala: Kosten 3–6 · Aktiv 0–2 · Erschöpft = negativer Effekt", font=resolve_font("bold", 17), fill=INK); y += 30
     for cost, col, desc in [
-        ("3 MP", FACTION_HEX["Pilze"], "1 Sporen-Marker auf gegnerischen Charakter."),
-        ("3 WP", FACTION_HEX["Pflanzen"], "1 Symbiose (eigen) ODER 1 Sch. (leer = Hüter)."),
-        ("3 ATP", FACTION_HEX["Bakterien"], "1 Infektions-Marker auf gegnerischen Charakter."),
+        ("3 MP", FACTION_HEX["Pilze"], "Paulina (beliebig oft): Lege 1 Spore auf 1 Gegner."),
+        ("Passiv", FACTION_HEX["Pflanzen"], "Bettina: 1. gerufener Charakter/Zug erhält 1 Symbiose."),
+        ("3 ATP", FACTION_HEX["Bakterien"], "Staphylus (beliebig oft): Lege 1 Infektion auf 1 Gegner."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + 42], radius=10, fill=WHITE, outline=col, width=2)
         d.rounded_rectangle([x, y, x + 98, y + 42], radius=10, fill=col)

@@ -323,19 +323,22 @@ assert.strictEqual(E.applyAction(st, 1, { type: "end_turn" }).ok, true);
 assert.strictEqual(E.serializeForPlayer(st, 0).players[0].board.find(c => c.uid === "sm1").evoReady, true, "Schlafmohn evoReady muss ab nächstem Zug true sein");
 assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "sm1" }).ok, true, "Schlafmohn darf ab nächstem Zug entwickeln");
 
-// 9. Einheitliche Ramp-Skala (Paket 1): Tee +2, Weide-Fallback +1, Lactobacillus +2
+// 9. Ramp-Skala (Tee +2, Lactobacillus +2) & Weide-Reinigung (+1 Symbiose, kein WP!)
 const tee = { uid: "te1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
-const weide = { uid: "wd1", code: "PRM-C013", name: "Weide", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const weide = { uid: "wd1", code: "PRM-C013", name: "Weide", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 const lacto = { uid: "lc1", code: "PRM-C025", name: "Lactobacillus rhamnosus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
 st.players[0].board = [tee, weide, lacto];
 st.players[0].guardianInfektion = 0;
 st.players[0].resPool = 0;
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "te1", targetUid: "te1" }).ok, true);
 assert.strictEqual(st.players[0].resPool, 2, "Tee-Fähigkeit muss +2 WP geben");
-assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "wd1", targetUid: "wd1" }).ok, true);
-assert.strictEqual(st.players[0].resPool, 3, "Weide-Fallback muss +1 WP geben");
+assert.strictEqual(tee.tapped, true, "Tee ist nach Nutzung erschöpft");
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "wd1", targetUid: "te1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, 0, "Weide kostet 2 WP und gibt keine WP mehr");
+assert.strictEqual(tee.tapped, false, "Weide muss Erschöpft als negativen Effekt entfernen");
+assert.strictEqual(tee.symbiose, 1, "Weide muss +1 Symbiose geben");
 assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "lc1" }).ok, true);
-assert.strictEqual(st.players[0].resPool, 5, "Lactobacillus-Fähigkeit muss +2 ATP geben");
+assert.strictEqual(st.players[0].resPool, 2, "Lactobacillus-Fähigkeit muss +2 ATP geben");
 
 // 10. Abwurf-Zieh-Karten (Reishi & Schlafmohn) kosten −2 HP (Selbstkosten, umgehen Schild)
 const rCard = { uid: "rs1", code: "PRM-C007", name: "Reishi", faction: "Pilze", rarity: "Uncommon", cost: 4, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
@@ -355,7 +358,85 @@ assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "sm2" }).ok,
 assert.strictEqual(st.players[0].hand.length, handBefore, "Schlafmohn-Abwurf muss 1 Karte nachziehen");
 assert.strictEqual(st.players[0].guardianHp, 11, "Schlafmohn-Abwurf muss 2 HP kosten (keine Heilung mehr)");
 
-console.log("  OK Node-Engine-Smoke-Test (v8.1, Tap durch Symbiose, Fliegenpilz atomar, Mutterkorn-Log, Tolypocladium, keine Sofort-Evo inkl. Schlafmohn, Ramp +2/+1/+2, Draw-Abwurf −2 HP, Reaktionen)");
+// 11. Schimmel (2 MP) reinigt Erschöpft + Marker & heilt 1 HP
+const schim = { uid: "sc1", code: "PRM-C002", name: "Schimmel (A. Fleming)", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const hurtAlly = { uid: "ha1", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 2, actCost: 0, isPassive: false, spores: 1, symbiose: 0, infektion: 1, tapped: true, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [schim, hurtAlly];
+st.players[0].resPool = 5;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "sc1", targetUid: "ha1" }).ok, true);
+assert.strictEqual(st.players[0].resPool, 3, "Schimmel kostet 2 MP");
+assert.strictEqual(hurtAlly.spores, 0, "Schimmel entfernt Sporen");
+assert.strictEqual(hurtAlly.infektion, 0, "Schimmel entfernt Infektion");
+assert.strictEqual(hurtAlly.tapped, false, "Schimmel entfernt Erschöpft");
+assert.strictEqual(hurtAlly.hp, 3, "Schimmel heilt 1 HP");
+
+// 12. Neues Lovastatin (Aspergillus terreus PRM-C005): Spore -> +1 Spore, sonst 2 Schaden
+const asp = { uid: "as1", code: "PRM-C005", name: "Aspergillus terreus", faction: "Pilze", rarity: "Uncommon", cost: 4, maxHp: 3, hp: 3, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const eNoSp = { uid: "ns1", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const eWithSp = { uid: "ws1", code: "PRM-C025", name: "Lactobacillus rhamnosus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 1, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [asp];
+st.players[0].resPool = 5;
+st.players[1].board = [eNoSp, eWithSp];
+st.players[1].hand = [];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "as1", targetUid: "ns1" }).ok, true);
+assert.strictEqual(eNoSp.hp, 2, "Lovastatin macht 2 Schaden ohne Spore");
+assert.strictEqual(eNoSp.spores, 0);
+asp.tapped = false;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "as1", targetUid: "ws1" }).ok, true);
+assert.strictEqual(eWithSp.hp, 4, "Lovastatin macht keinen Schaden bei vorhandener Spore");
+assert.strictEqual(eWithSp.spores, 2, "Lovastatin legt 1 Spore auf Gegner mit Spore");
+
+// 13. Bärlappexplosion (PRM-C018) trifft ALLE 4 Gegner + Hüter (auch mit aktiver reactionQueue!)
+const brExp = { uid: "bx1", code: "PRM-C018", name: "Gemeiner Bärlapp", faction: "Pflanzen", rarity: "Rare", cost: 6, maxHp: 3, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const qEnemies = [0, 1, 2, 3].map(i => ({ uid: "qe" + i, code: "PRM-C023", name: "B" + i, faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false }));
+st.players[0].board = [brExp];
+st.players[0].resPool = 5;
+st.players[1].board = qEnemies;
+st.players[1].guardianHp = 15;
+st.players[1].guardianShieldCards = 0;
+st.players[1].hand = [{ uid: "qr1", code: "PRM-C029", name: "Akkermansia", faction: "Bakterien", rarity: "Common", cost: 4, maxHp: 5, hp: 5, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false }];
+st.opts.interactiveReactions = true;
+st.opts.reactionEnabled = [true, true];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "bx1" }).ok, true);
+assert.ok(st.pendingReaction, "Bärlappexplosion muss Reaktion öffnen");
+// Verteidiger wirft die einzige Reaktionskarte auf qe0 -> alle restlichen 3 Gegner + Hüter werden sauber aufgelöst!
+assert.strictEqual(E.applyAction(st, 1, { type: "react_discard", cardUid: "qr1" }).ok, true);
+assert.strictEqual(st.pendingReaction, null, "Keine hängende Reaktion mehr");
+assert.strictEqual(qEnemies[0].hp, 4, "qe0 wurde per Reaktion geblockt");
+assert.strictEqual(qEnemies[1].hp, 1, "qe1 muss 3 Schaden erhalten");
+assert.strictEqual(qEnemies[2].hp, 1, "qe2 muss 3 Schaden erhalten");
+assert.strictEqual(qEnemies[3].hp, 1, "qe3 muss 3 Schaden erhalten");
+assert.strictEqual(st.players[1].guardianHp, 12, "Gegnerischer Hüter muss 3 Schaden erhalten");
+
+// 14. Freie 2-Ziel-Wahl (Tolypocladium [u1, u3] & Holunder own+opp2)
+const tPick = { uid: "tp1", code: "PRM-C004", name: "Tolypocladium inflatum", faction: "Pilze", rarity: "Rare", cost: 5, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const z1 = { uid: "z1", code: "PRM-C023", name: "Z1", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const z2 = { uid: "z2", code: "PRM-C023", name: "Z2", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const z3 = { uid: "z3", code: "PRM-C023", name: "Z3", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [tPick];
+st.players[0].resPool = 10;
+st.players[1].board = [z1, z2, z3];
+st.players[1].hand = [];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tp1", targetUids: ["z1", "z3"] }).ok, true);
+assert.strictEqual(z1.spores, 2);
+assert.strictEqual(z2.spores, 0, "Nicht gewähltes Ziel z2 muss unberührt bleiben");
+assert.strictEqual(z3.spores, 2);
+
+const hol = { uid: "hl1", code: "PRM-C011", name: "Holunder", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [hol];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "hl1", targetUid: "hl1", targetUid2: "z2" }).ok, true);
+assert.strictEqual(hol.symbiose, 1, "Holunder legt 1 Symbiose auf eigenes Ziel");
+assert.strictEqual(z2.hp, 3, "Holunder trifft gewähltes Gegnerziel z2");
+
+// 15. Unlimitierte Hüterfähigkeit (Paulina 3 MP: 2× im selben Zug!)
+st.players[0].faction = "Pilze";
+st.players[0].resPool = 6;
+assert.strictEqual(E.applyAction(st, 0, { type: "guardian_ability", targetUid: "z2" }).ok, true);
+assert.strictEqual(E.applyAction(st, 0, { type: "guardian_ability", targetUid: "z2" }).ok, true);
+assert.strictEqual(z2.spores, 2, "Paulina muss 2× im selben Zug 1 Spore legen können");
+assert.strictEqual(st.players[0].resPool, 0);
+
+console.log("  OK Node-Engine-Smoke-Test (v8.2, Erschöpft, Lovastatin, Bärlapp-Queue 4 Ziele, 2-Ziel-Wahl, Hüter unlimitiert, Reaktionen)");
 """
     res = subprocess.run([node, "-e", js], cwd=ROOT, capture_output=True, text=True)
     if res.returncode != 0:
