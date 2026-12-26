@@ -1,4 +1,4 @@
-# Primordia v8.0 — Clean Playtest Regeln
+# Primordia v8.1 — Clean Playtest Regeln
 
 > **Kurzprofil:** 2 Spieler · 15–25 Minuten · Ab 12 Jahren · 35-Karten-Grundset (30 Charaktere + 3 Hüter + 1 universelle 3-Zonen-Ressource `PRM-R001` + 1 Evolutionskarte `PRM-R002`).  
 > **Fokus v8.0:** Schöne Optik, einfaches Handling, **1 Satz pro Karte**, **0 versteckte Balancing-Sonderregeln** (kein Comeback, keine Verdrängung, keine künstlichen Marker-Caps, keine Kopfrechen-Zugzähler). Feintuning folgt im echten Playtest!
@@ -37,7 +37,7 @@ Beide Spieler starten sauber mit **0 Ressourcen** und decken zu Zugbeginn **+3 R
 
 ## 5. Schlüsselwörter (5 Begriffe)
 1. **Sporen:** 3 Marker = Entfernen + **4 HP** Hüterschaden (entw. Paulina: **5 HP**).
-2. **Symbiose:** Blockt 1 Schaden oder 1 negativen Marker.
+2. **Symbiose:** Blockt 1 Schaden, Sporen oder Infektion (**Lähmung/Tappen wird nicht geblockt!**).
 3. **Infektion:** Zu Zugbeginn 1 Sch./Marker, baut danach 1 Marker ab.
 4. **Tappen (90°):** Ein Zustand für Fähigkeit genutzt, entwickelt oder gelähmt. Am eigenen Zugende aufrichten.
 5. **Schildkarte (reaktiv):** Nur per Handkarten-Abwurf; fängt den nächsten Schaden/Effekt ab.

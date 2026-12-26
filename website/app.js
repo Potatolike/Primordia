@@ -653,8 +653,12 @@
   function sendAction(action) {
     if (!state.view) return;
     if (state.mode === "ai") {
+      const prevLogLen = state.rawState.log.length;
       const res = ENG.applyAction(state.rawState, 0, action);
       if (!res.ok) { toast(res.error || "Aktion nicht möglich.", true); return; }
+      const newLogs = state.rawState.log.slice(prevLogLen);
+      const blockMsg = newLogs.find(ln => ln.includes("REAKTION!") || ln.includes("Schildkarte fängt"));
+      if (blockMsg) toast(blockMsg.replace(/^\[Z\d+\]\s*/, ""), true);
       state.pendingTarget = null;
       state.view = ENG.serializeForPlayer(state.rawState, 0);
       renderGame();
@@ -922,6 +926,7 @@
       if (c.infektion > 0) marks.push(`<span class="mk mk-in" title="Infektion (tickt 1 Sch./Zug, dann −1)">▲ ${c.infektion} In</span>`);
       if (c.tapped) marks.push(`<span class="mk mk-pa" title="90° getappt (Fähigkeit genutzt, entwickelt oder gelähmt)">↻ Getappt (90°)</span>`);
       if (c.evolved) marks.push(`<span class="mk mk-ev" title="Entwickelt (EK liegt sichtbar darunter)">🧬 Entw.</span>`);
+      if (c.summonedThisTurn && !c.evolved) marks.push(`<span class="mk mk-new" title="Frisch gerufen: Evolution erst ab deinem nächsten Zug (Fähigkeit ist sofort nutzbar)">🌱 Neu</span>`);
       const side = isOpp ? "opp" : "self";
       let btns = "";
       if (!isOpp && isMyTurn && !pt) {
@@ -983,7 +988,7 @@
       const c = pl.board.find(x => x.uid === el.dataset.act);
       if (!c) return;
       const ownCodes = new Set(["PRM-C002", "PRM-C005", "PRM-C011", "PRM-C013", "PRM-C019", "PRM-C020", "PRM-C029"]);
-      const noTargetCodes = new Set(["PRM-C004", "PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C023", "PRM-C024", "PRM-C025", "PRM-C030"]);
+      const noTargetCodes = new Set(["PRM-C004", "PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C022", "PRM-C023", "PRM-C024", "PRM-C025", "PRM-C030"]);
       if (noTargetCodes.has(c.code)) sendAction({ type: "activate", cardUid: c.uid });
       else if (ownCodes.has(c.code)) beginTarget(`${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
       else beginTarget(`${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
@@ -1079,8 +1084,8 @@
     box.querySelectorAll("[data-disc]").forEach(el => el.addEventListener("click", () => {
       const c = self.hand.find(x => x.uid === el.dataset.disc);
       if (!c) return;
-      const ownTgt = new Set(["PRM-C002", "PRM-C003", "PRM-C005", "PRM-C006", "PRM-C007", "PRM-C011", "PRM-C013", "PRM-C014", "PRM-C015", "PRM-C016", "PRM-C020", "PRM-C025", "PRM-C029"]);
-      const oppTgt = new Set(["PRM-C001", "PRM-C004", "PRM-C008", "PRM-C010", "PRM-C012", "PRM-C017", "PRM-C021", "PRM-C022", "PRM-C024", "PRM-C026", "PRM-C028"]);
+      const ownTgt = new Set(["PRM-C002", "PRM-C003", "PRM-C005", "PRM-C011", "PRM-C013", "PRM-C016", "PRM-C020", "PRM-C025", "PRM-C029"]);
+      const oppTgt = new Set(["PRM-C004", "PRM-C008", "PRM-C010", "PRM-C012", "PRM-C021", "PRM-C022", "PRM-C024", "PRM-C026", "PRM-C028"]);
       if (ownTgt.has(c.code) && self.board.length > 0) beginTarget(`Abwurf ${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
       else if (oppTgt.has(c.code) && opp.board.length > 0) beginTarget(`Abwurf ${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
       else sendAction({ type: "discard", cardUid: c.uid });

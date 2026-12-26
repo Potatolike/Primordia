@@ -131,7 +131,7 @@ vm.createContext(sb);
 vm.runInContext(fs.readFileSync("website/data.js", "utf8"), sb);
 vm.runInContext(fs.readFileSync("website/engine.js", "utf8"), sb);
 const D = sb.PRIMORDIA_DATA, E = sb.PrimordiaEngine;
-assert.strictEqual(D.meta.version, "8.0");
+assert.strictEqual(D.meta.version, "8.1");
 assert.strictEqual(D.meta.p1StartingRes, 0);
 assert.strictEqual(D.meta.p2StartingRes, 0);
 assert.strictEqual(D.meta.splashCostSurcharge, 1);
@@ -167,6 +167,20 @@ const baer = { uid: "br1", code: "PRM-C018", name: "Gemeiner Bärlapp", faction:
 st.players[0].board.push(baer);
 assert.strictEqual(E.checkEvoReady(st, 0, baer), true, "Bärlapp muss mit 2 anderen eigenen Charakteren entwickelbar sein");
 
+// Lähmung (Tappen) durch Symbiose hindurch!
+const symTarget = { uid: "sym1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 2, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[1].board = [symTarget];
+st.players[1].hand = [];
+st.players[0].hand.push({ uid: "zp1", code: "PRM-C010", name: "Zauberpilz", faction: "Pilze", rarity: "Rare", cost: 5, maxHp: 3, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "zp1", targetUid: "sym1" }).ok, true);
+assert.strictEqual(symTarget.tapped, true, "Lähmung (Tappen) darf nicht von Symbiose geblockt werden");
+assert.strictEqual(symTarget.symbiose, 2, "Symbiose darf durch Tappen nicht verbraucht werden");
+E.applyAction(st, 0, { type: "end_turn" });
+assert.strictEqual(E.applyAction(st, 1, { type: "activate", cardUid: "sym1" }).ok, false, "Getappter Charakter darf im nächsten Zug nicht aktivieren");
+assert.strictEqual(E.applyAction(st, 1, { type: "evolve_char", cardUid: "sym1" }).ok, false, "Getappter Charakter darf sich im nächsten Zug nicht entwickeln");
+E.applyAction(st, 1, { type: "end_turn" });
+assert.strictEqual(symTarget.tapped, false, "Getappter Charakter enttappt sich am Ende seines eigenen Zuges");
+
 // 2. Reaktionsfenster Test: Mutterkorn blockt eingehenden Schaden
 const def = st.players[1];
 def.hand.push({ uid: "rx1", code: "PRM-C003", name: "Mutterkorn", faction: "Pilze", rarity: "Common", cost: 2, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false });
@@ -185,7 +199,117 @@ att.hand.push({ uid: "at2", code: "PRM-C027", name: "Helicobacter pylori", facti
 assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "at2" }).ok, true);
 assert.strictEqual(E.applyAction(st, 1, { type: "react_pass" }).ok, true);
 assert.strictEqual(def.guardianHp, hpBefore - 2, "react_pass muss den Schaden durchlassen");
-console.log("  OK Node-Engine-Smoke-Test (v8.0, Start 0, Splash +1, kein Comeback/Verdrängung, Bärlapp-Evo, Reaktionen)");
+// 4. Atomarer Kombi-Test: Fliegenpilz (1 Schaden + 2 Sporen) & chronologisches Log!
+const fp = { uid: "fp1", code: "PRM-C001", name: "Fliegenpilz", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const en1 = { uid: "en1", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[0].board = [fp];
+st.players[0].resPool = 10;
+st.players[1].board = [en1];
+st.players[1].hand = [];
+const logStart1 = st.log.length;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "fp1", targetUid: "en1" }).ok, true);
+assert.strictEqual(en1.hp, 2, "Fliegenpilz muss 1 Schaden verursachen");
+assert.strictEqual(en1.spores, 2, "Fliegenpilz muss 2 Sporen anlegen");
+const logs1 = st.log.slice(logStart1);
+assert.ok(logs1[0].includes("aktiviert Fliegenpilz"), "Aktivierung muss ZUERST geloggt werden: " + logs1.join(" | "));
+assert.ok(logs1.some(l => l.includes("erleidet 1 Schaden")), "Schaden muss geloggt werden");
+assert.ok(logs1.some(l => l.includes("+2 Sporen")), "Sporen müssen geloggt werden");
+
+// 5. Atomarer Kombi-Test gegen 1 Symbiose: Schaden geblockt, +2 Sporen gehen TROTZDEM durch!
+fp.tapped = false;
+const en2 = { uid: "en2", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 1, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[1].board = [en2];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "fp1", targetUid: "en2" }).ok, true);
+assert.strictEqual(en2.hp, 3, "Symbiose blockt den 1 Schaden");
+assert.strictEqual(en2.symbiose, 0, "1 Symbiose wird verbraucht");
+assert.strictEqual(en2.spores, 2, "+2 Sporen müssen TROTZ geblocktem Schaden ankommen!");
+
+// 6. Chronologie-Test bei geblocktem Mutterkorn (AI Akkermansia Reaktion!)
+const mk = { uid: "mk1", code: "PRM-C003", name: "Mutterkorn", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const en3 = { uid: "en3", code: "PRM-C024", name: "Clostridium botulinum", faction: "Bakterien", rarity: "Rare", cost: 5, maxHp: 2, hp: 2, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[0].board = [mk];
+st.players[1].board = [en3];
+st.players[1].hand = [{ uid: "ak1", code: "PRM-C029", name: "Akkermansia muciniphila", faction: "Bakterien", rarity: "Common", cost: 4, maxHp: 5, hp: 5, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false }];
+st.opts.interactiveReactions = false;
+const logStart2 = st.log.length;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "mk1", targetUid: "en3" }).ok, true);
+const logs2 = st.log.slice(logStart2);
+assert.ok(logs2[0].includes("aktiviert Mutterkorn"), "Mutterkorn-Aktivierung muss vor REAKTION stehen");
+assert.ok(logs2[1].includes("REAKTION!") && logs2[1].includes("Mutterkorn (2 Schaden)") && logs2[1].includes("Clostridium botulinum"), "Reaktionslog muss Quelle & Ziel nennen: " + logs2.join(" | "));
+
+// 7. Tolypocladium inflatum (PRM-C004): wirkt mit UND ohne gegnerische Symbiose + Direktangriff + Abwurf
+const toly = { uid: "tl1", code: "PRM-C004", name: "Tolypocladium inflatum", faction: "Pilze", rarity: "Rare", cost: 5, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const tEnemyA = { uid: "ta1", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const tEnemyB = { uid: "tb1", code: "PRM-C025", name: "Lactobacillus rhamnosus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[0].board = [toly];
+st.players[0].resPool = 10;
+st.players[1].board = [tEnemyA, tEnemyB];
+st.players[1].hand = [];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tl1" }).ok, true);
+assert.strictEqual(tEnemyA.hp, 2, "Tolypocladium muss bei 0 Symbiose 1 Schaden an Gegner A verursachen");
+assert.strictEqual(tEnemyA.spores, 2, "Tolypocladium muss bei 0 Symbiose 2 Sporen an Gegner A anlegen");
+assert.strictEqual(tEnemyB.hp, 2, "Tolypocladium muss bei 0 Symbiose 1 Schaden an Gegner B verursachen");
+assert.strictEqual(tEnemyB.spores, 2, "Tolypocladium muss bei 0 Symbiose 2 Sporen an Gegner B anlegen");
+
+// 7b. Gegen 2 Symbiose: erst alle Symbiose weg, dann 1 Schaden + 2 Sporen
+toly.tapped = false;
+const tEnemySym = { uid: "ts1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 2, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[1].board = [tEnemySym];
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tl1" }).ok, true);
+assert.strictEqual(tEnemySym.symbiose, 0, "Tolypocladium muss erst alle Symbiose entfernen");
+assert.strictEqual(tEnemySym.hp, 2, "Tolypocladium muss danach 1 Schaden machen");
+assert.strictEqual(tEnemySym.spores, 2, "Tolypocladium muss danach 2 Sporen anlegen");
+
+// 7c. Leeres gegnerisches Feld: 2 Direktschaden an Hüter
+toly.tapped = false;
+st.players[1].board = [];
+const gHpBefore = st.players[1].guardianHp;
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "tl1" }).ok, true);
+assert.strictEqual(st.players[1].guardianHp, gHpBefore - 2, "Tolypocladium muss bei leerem Feld 2 Direktschaden machen");
+
+// 7d. Abwurf ohne & mit Symbiose
+const tDisc0 = { uid: "td0", code: "PRM-C004", name: "Tolypocladium inflatum", faction: "Pilze", rarity: "Rare", cost: 5, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const tDiscTarget0 = { uid: "tt0", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[0].hand.push(tDisc0);
+st.players[1].board = [tDiscTarget0];
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "td0", targetUid: "tt0" }).ok, true);
+assert.strictEqual(tDiscTarget0.spores, 1, "Abwurf muss auch bei 0 Symbiose 1 Sporen anlegen");
+
+const tDisc1 = { uid: "td1", code: "PRM-C004", name: "Tolypocladium inflatum", faction: "Pilze", rarity: "Rare", cost: 5, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const tDiscTarget1 = { uid: "tt1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 2, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+st.players[0].hand.push(tDisc1);
+st.players[1].board = [tDiscTarget1];
+assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "td1", targetUid: "tt1" }).ok, true);
+assert.strictEqual(tDiscTarget1.symbiose, 0, "Abwurf muss alle Symbiose entfernen");
+assert.strictEqual(tDiscTarget1.spores, 1, "Abwurf muss nach Symbiose-Entfernung 1 Sporen anlegen");
+
+// 8. Keine Evolution im Beschwörungszug (Fähigkeit bleibt sofort nutzbar!)
+const bhAlly = { uid: "bh1", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const mkHand = { uid: "mk2", code: "PRM-C003", name: "Mutterkorn", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+const evoEnemy = { uid: "ee1", code: "PRM-C023", name: "Escherichia coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false, summonedThisTurn: false };
+st.players[0].board = [bhAlly];
+st.players[0].hand = [mkHand];
+st.players[0].resPool = 10;
+st.players[1].board = [evoEnemy];
+st.players[1].hand = [];
+st.activePlayer = 0;
+assert.strictEqual(E.applyAction(st, 0, { type: "play", cardUid: "mk2" }).ok, true);
+assert.strictEqual(mkHand.summonedThisTurn, true, "Frisch beschworener Charakter muss summonedThisTurn=true haben");
+const pubSelf = E.serializeForPlayer(st, 0).players[0];
+const pubMk = pubSelf.board.find(c => c.uid === "mk2");
+assert.strictEqual(pubMk.evoReady, false, "evoReady muss im Beschwörungszug false sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "mk2" }).ok, false, "Evolution im Beschwörungszug muss verboten sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "activate", cardUid: "mk2", targetUid: "ee1" }).ok, true, "Fähigkeit muss im Beschwörungszug weiterhin sofort nutzbar sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "end_turn" }).ok, true);
+assert.strictEqual(mkHand.summonedThisTurn, false, "summonedThisTurn muss am eigenen Zugende zurückgesetzt werden");
+assert.strictEqual(mkHand.tapped, false, "tapped muss am eigenen Zugende zurückgesetzt werden");
+assert.strictEqual(E.applyAction(st, 1, { type: "end_turn" }).ok, true);
+const pubNext = E.serializeForPlayer(st, 0).players[0];
+const pubMkNext = pubNext.board.find(c => c.uid === "mk2");
+assert.strictEqual(pubMkNext.evoReady, true, "Ab dem nächsten Zug muss evoReady true sein");
+assert.strictEqual(E.applyAction(st, 0, { type: "evolve_char", cardUid: "mk2" }).ok, true, "Evolution ab dem nächsten Zug muss funktionieren");
+
+console.log("  OK Node-Engine-Smoke-Test (v8.1, Tap durch Symbiose, Fliegenpilz atomar, Mutterkorn-Log, Tolypocladium, keine Sofort-Evo, Reaktionen)");
 """
     res = subprocess.run([node, "-e", js], cwd=ROOT, capture_output=True, text=True)
     if res.returncode != 0:
@@ -194,7 +318,7 @@ console.log("  OK Node-Engine-Smoke-Test (v8.0, Start 0, Splash +1, kein Comebac
 
 
 def main() -> None:
-    print("=== Primordia v8.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
+    print("=== Primordia v8.1 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
 
     core_files = [
         "index.html", "style.css", "data.js", "engine.js", "p2p.js", "app.js",

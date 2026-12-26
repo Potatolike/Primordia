@@ -268,7 +268,7 @@ def page_4() -> Image.Image:
             "Hüter-Fähigkeit nutzen (1×/Zug, falls aktiv).",
             "Basis-Ressourcenaktion (3 Ressourcen) beliebig oft ausführen.",
             "Handkarte abwerfen (Schildkarten nur reaktiv im Gegnerzug!).",
-            "Charakter entwickeln (1×/Char., tappt 90°): EK darunter — bleibt auf dem Feld!",
+            "Charakter entwickeln (1×/Char., erst ab nächstem Zug nach Rufen, tappt 90°): EK darunter — bleibt!",
             "Hüter entwickeln (1×/Spiel für 5 EK — Zug endet sofort, s. Seite 5).",
         ]),
         ("PHASE 4 — ZUGENDE", CYAN, [
@@ -317,7 +317,7 @@ def page_5() -> Image.Image:
         ("Namensbanner, Kosten & HP", OLIVE, "Auf der Bildnaht; Kosten in Fraktionsfarbe, HP als Blutkörperchen."),
         ("Abwurf-Zeile (⚡ ABWURF)", CYAN, "Von der Hand abwerfen — Reaktionen auch im Gegnerzug!"),
         ("Oliv-Fähigkeitsband", OLIVE_DARK, "Aktivierungskosten-Pill (oder PASSIV). 1× pro Zug nutzbar."),
-        ("DNA-Evolutions-Box", CYAN, "Bedingung erfüllt? 1×/Char. angegebene EK darunter — bleibt!"),
+        ("DNA-Evolutions-Box", CYAN, "Bedingung erfüllt & mind. 1 Zug im Spiel? 1×/Char. EK darunter — bleibt!"),
         ("Weiße Fuß-Plakette", MUTED, "Fraktion, Kartennummer und Seltenheit."),
     ]:
         d.rectangle([rx, cy + 4, rx + 10, cy + 74], fill=col)

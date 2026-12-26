@@ -262,6 +262,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 .mk-sh { background: #1c6b78; }
 .mk-ev { background: #0f5f8c; }
 .mk-th { background: #2c7a72; }
+.mk-new { background: #5a6d3a; }
 .stat-shield { background: #e1f4f7; border-color: #1c6b78; color: #124c57; }
 .b-card.evolved { box-shadow: 0 5px 0 -1px #218ec8, 0 8px 0 -2px #0c1c36; }
 .b-card.tapped .card-thumb-wrap img { transform: rotate(90deg) scale(0.76); opacity: 0.72; transition: transform .2s ease; }

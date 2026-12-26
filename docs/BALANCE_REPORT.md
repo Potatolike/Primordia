@@ -1,38 +1,41 @@
-# Primordia v8.0 — Clean Playtest Baseline Report
+# Primordia v8.1 — Interactive Playtest Report
 
 Automatisiert erhoben mit **genau derselben JavaScript-Engine wie in der Browser-App** (`website/engine.js` + `website/data.js`, ausgeführt über `.\.venv\Scripts\python.exe scripts/playtest_sim.py 100 --splash --ab` → Node `v24.19.0` in `.venv`).
 
-> **Ziel v8.0:** Keine überpräzise Vorab-Balance! Alle versteckten Balancing-Sonderregeln (Comeback, Verdrängung, künstliche Marker-Caps, Kopfrechen-Zugzähler) wurden entfernt und alle 33 Karten auf **einen klaren Satz** eingedampft. Dieser Report dient ausschließlich als ehrliche **Playtest-Baseline**.
+## 1. Kernänderungen v8.0 → v8.1 (aus echtem Playtest!)
+- **Keine Evolution im Beschwörungszug:** Frisch gerufene Charaktere (`🌱 Neu`) können sich frühestens ab dem nächsten eigenen Zug entwickeln — ihre Fähigkeit bleibt sofort nutzbar. Das entfernt un-interaktive Sofort-EK aus der Hand und gibt dem Gegner ein echtes Reaktionsfenster.
+- **Tappen-Bug behoben:** **Symbiose blockt keine Lähmung (Tappen) mehr!** Vorher schluckte Symbiose auf Pflanzen den `paralyzed`-Marker lautlos ohne Log-Eintrag — Gegner konnten im nächsten Zug einfach weiterspielen.
+- **Tolypocladium inflatum (`PRM-C004`) aufgewertet:** Jetzt `5 MP / 4 HP / act 2` (vorher `6 / 4 / 3`); Fähigkeit entfernt zuerst alle Symbiose von bis zu 2 Gegnern und verteilt dann **immer** je `1 Schaden & 2 Sporen` (bzw. `2 Direktschaden` bei leerem Feld); Abwurf legt `1 Sporen` auch ohne gegnerische Symbiose an.
+- **Karten spürbarer & interaktiver:** Schwächere/passivere Karten aufgewertet (*Schimmel* auch gegen Pflanzen aktiv, *Mutterkorn* `act 1`, *Shiitake* `4 MP / act 1`, *Reishi* zieht ab `5 HP`, *Cordyceps/Zauberpilz/Fingerhut/Clostridium/Treponema* `−1` Kosten/Aktivierung, *Holunder* gibt Symbiose + 1 Sch., *Schlafmohn* tappt + 2 Sch., *Streptomyces* bricht bis zu 2 Gegner).
+- **Proaktive KI:** Bewusste Zielauswahl (`tap`, `spores`, `infektion`, `damage`), Kämpfer agieren vor passiver Evolution, offensive **und** Ramp-Abwurfeffekte werden aktiv genutzt.
 
-## 1. Technische Gesundheit & Basiswerte (900 Mono-Partien)
+## 2. Vergleich vor vs. nach „Keine Sofort-Evolution“ (900 Mono-Partien)
 
-| Kennzahl | v7.2 | **v8.0 (Clean Playtest)** | Bewertung |
+| Kennzahl | vorher (Sofort-Evo) | **aktuell (keine Sofort-Evo)** | Trend |
 | --- | --- | --- | --- |
-| Ø Zugdauer | 14,9 Züge | **13,1 Züge** | schnell & flüssig ✅ |
-| P1 / P2 Winrate | 54,0 % / 46,0 % | **50,8 % / 49,2 %** | fast exakt 50/50 ✅ |
-| Remis / Endlosschleifen | 0,0 % | **0,0 %** | 0 Hänger ✅ |
-| Aktive Charakter-Evos | 30 / 30 | **30 / 30** | jede Karte erreichbar ✅ |
-| Evo- / K.O.-Siege | 58,1 % / 41,9 % | **84,4 % / 15,6 %** | Evo sehr dominant (s. Playtest-Fokus) |
-| Comeback-Spiele | 96,7 % | **0,0 %** | wie gewollt entfernt ✅ |
-| Sporen-Durchbrüche / Partie | 0,75 | **0,90** | aktiv |
-| Direktangriffe / Partie | 0,29 | **0,41** | aktiv |
-| Reaktionen / Partie | 3,33 | **2,69** | aktiv |
+| Ø Zugdauer | 13,1 Züge | **15,0 Züge** | etwas taktischer ✅ |
+| P1 / P2 Winrate | 52,9 % / 47,1 % | **56,7 % / 43,3 %** | P1-Vorteil beobachten |
+| Remis / Hänger | 0,0 % | **0,0 %** | 0 Hänger ✅ |
+| Aktive Charakter-Evos | 30 / 30 | **30 / 30** | alle erreichbar ✅ |
+| **Evo- / K.O.-Siege** | 48,6 % / 51,4 % | **30,7 % / 69,3 %** | K.O.-lastiger |
+| **Sporen-Durchbrüche / Partie** | 1,88 | **1,98** | **+5 %** |
+| **Direktangriffe / Partie** | 1,55 | **1,85** | **+19 %** |
+| **Reaktionen / Partie** | 3,72 | **4,15** | **+12 %** |
+| Pilze Gesamt | 50,8 % | **46,0 %** | enger Spread! ✅ |
+| Pflanzen Gesamt | 56,7 % | **45,7 %** | enger Spread! ✅ |
+| Bakterien Gesamt | 42,5 % | **58,3 %** | enger Spread! ✅ |
 
-## 2. Fraktionen & Matchups (Playtest-Hinweise)
+## 3. Matchups, Mirrors & Hüter-Evo A/B
 
-| Kennzahl | **v8.0 Ergebnis** |
-| --- | --- |
-| Pilze Gesamt | **49,2 %** |
-| Pflanzen Gesamt | **74,2 %** |
-| Bakterien Gesamt | **26,7 %** |
-| Pilze vs. Pflanzen | **25,0 % / 75,0 %** |
-| Pilze vs. Bakterien | **72,5 % / 27,5 %** |
-| Pflanzen vs. Bakterien | **97,5 % / 2,5 %** |
-| Mirrors P1 (Pilze / Pflanzen / Bakterien) | **53,0 % / 40,0 % / 62,0 %** |
-| Splash vs. Mono (297 P.) | **32,7 % / 67,3 %** |
-| Hüter-Evo A/B (Paulina / Bettina / Staphylus) | **47,8 % / 68,9 % / 43,3 %** |
-
-## 3. Was wir für den realen Playtest beobachten sollten
-1. **Pflanzen snowballen zu schnell auf 10 EK:** Unbegrenzte Symbiose + sehr einfache Evolutionsbedingungen (*„2+ Charaktere“*, *„3+ Symbiose“*) lassen Pflanzen fast jedes Spiel über Evo gewinnen (`84,4 %` Evo-Siege gesamt, `100 %` im Pflanzen-Mirror).
-2. **Bakterien verlieren im Rennen:** Ohne die alten Infektions-Steuern und gegen unbegrenzte Symbiose ticken ihre Schäden zu langsam gegen den schnellen Evo-Timer.
-3. **Nächster Schritt nach echten Tischpartien:** Erst **mit Menschen spielen** und dann gezielt an wenigen großen Stellschrauben drehen (z. B. Kosten oder Evo-Schwellen bei Pflanzen/Bakterien) — ohne das Regelwerk wieder aufzublähen!
+| Test | **Aktuelles Ergebnis** | Status |
+| --- | --- | --- |
+| Pilze vs. Pflanzen | **62,5 % / 37,5 %** | OUT (Playtest-Rohwert) |
+| Pilze vs. Bakterien | **25,5 % / 74,5 %** | OUT (Playtest-Rohwert) |
+| Pflanzen vs. Bakterien | **49,5 % / 50,5 %** | **OK** |
+| Mirror Pilze (P1 / Evo / K.O.) | **54,0 % / 2,0 % / 98,0 %** | OK |
+| Mirror Pflanzen (P1 / Evo / K.O.) | **56,0 % / 85,0 % / 15,0 %** | OK |
+| Mirror Bakterien (P1 / Evo / K.O.) | **61,0 % / 15,0 % / 85,0 %** | P1-lastig |
+| Splash vs. Mono (297 P.) | **35,4 % / 64,6 %** | Splash +5,4 %! |
+| **Hüter-Evo A/B: Paulina** | **71,1 %** | **OK (> 52 %)** |
+| **Hüter-Evo A/B: Bettina** | **62,2 %** | **OK (> 52 %)** |
+| **Hüter-Evo A/B: Staphylus** | **73,3 %** | **OK (> 52 %)** |

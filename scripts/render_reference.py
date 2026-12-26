@@ -52,7 +52,7 @@ def make_front() -> Image.Image:
     for num, head, col, bh, body in [
         ("1", "START DES ZUGES", (102, 58, 138), 118, "Infektion tickt (1 Sch./Marker, dann −1). Passive Effekte. 1 Karte ziehen (P1 überspringt Zug 1)."),
         ("2", "RESSOURCEN & COMEBACK", GOLD, 118, "Beide starten bei 0. Gemäß Hüter (+3; ent. +7, kein Verfall)."),
-        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (5, 5/5 ersetzen) · Fähigk. (tappt!) · Evo (tappt, bleibt!) · Hüter · Basis (3) · Reaktiv-Schild."),
+        ("3", "AKTIONSPHASE", OLIVE, 140, "Beschwören (5, 5/5 ersetzen) · Fähigk. (tappt!) · Evo (ab nächstem Zug, tappt, bleibt!) · Hüter · Basis (3) · Reaktiv-Schild."),
         ("4", "ZUGENDE & VERDRÄNGUNG", CYAN, 118, "Ab Rd. 2: Mehr Charaktere = 1 HP (max. 1/Zug). Handlimit 7. Eigene Getappte (90°) aufrichten."),
     ]:
         d.rounded_rectangle([x, y, x + w, y + bh], radius=14, fill=WHITE, outline=col, width=2)
