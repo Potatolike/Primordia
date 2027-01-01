@@ -31,11 +31,87 @@ from primordia_data import (
 )
 
 
-def make_preset_deck(faction: str, splash: bool = False) -> tuple[str, list[str]]:
-    g = next(x for x in GUARDIANS if x["faction"] == faction)
-    own = [c for c in CHARACTERS if c["faction"] == faction]
-    if splash and faction == "Pflanzen":
-        deck = [
+def make_preset_deck(preset_id: str) -> tuple[str, list[str]]:
+    decks = {
+        "pilze_paulina": ("PRM-G001", [
+            "PRM-C001", "PRM-C001", "PRM-C001",
+            "PRM-C002", "PRM-C002",
+            "PRM-C003", "PRM-C003",
+            "PRM-C009", "PRM-C009", "PRM-C009",
+            "PRM-C005", "PRM-C005",
+            "PRM-C006", "PRM-C006",
+            "PRM-C007", "PRM-C007",
+            "PRM-C004", "PRM-C004",
+            "PRM-C008", "PRM-C008",
+            "PRM-C010", "PRM-C010",
+            "PRM-C031", "PRM-C031",
+        ]),
+        "pilze_mykos": ("PRM-G004", [
+            "PRM-C031", "PRM-C031",
+            "PRM-C001", "PRM-C001", "PRM-C001",
+            "PRM-C002", "PRM-C002",
+            "PRM-C009", "PRM-C009", "PRM-C009",
+            "PRM-C003", "PRM-C003",
+            "PRM-C005", "PRM-C005",
+            "PRM-C032", "PRM-C032",
+            "PRM-C004", "PRM-C004",
+            "PRM-C008", "PRM-C008",
+            "PRM-C033", "PRM-C033",
+            "PRM-C010", "PRM-C010",
+        ]),
+        "pflanzen_bettina": ("PRM-G002", [
+            "PRM-C011", "PRM-C011", "PRM-C011",
+            "PRM-C013", "PRM-C013",
+            "PRM-C015", "PRM-C015",
+            "PRM-C019", "PRM-C019", "PRM-C019",
+            "PRM-C016", "PRM-C016",
+            "PRM-C017", "PRM-C017",
+            "PRM-C020", "PRM-C020",
+            "PRM-C012", "PRM-C012",
+            "PRM-C014", "PRM-C014",
+            "PRM-C018", "PRM-C018",
+            "PRM-C034", "PRM-C034",
+        ]),
+        "pflanzen_vernalis": ("PRM-G005", [
+            "PRM-C011", "PRM-C011", "PRM-C011",
+            "PRM-C034", "PRM-C034",
+            "PRM-C019", "PRM-C019", "PRM-C019",
+            "PRM-C015", "PRM-C015",
+            "PRM-C013", "PRM-C013",
+            "PRM-C035", "PRM-C035",
+            "PRM-C020", "PRM-C020",
+            "PRM-C014", "PRM-C014",
+            "PRM-C036", "PRM-C036",
+            "PRM-C018", "PRM-C018",
+            "PRM-C012", "PRM-C012",
+        ]),
+        "bakterien_staphylus": ("PRM-G003", [
+            "PRM-C021", "PRM-C021", "PRM-C021",
+            "PRM-C023", "PRM-C023", "PRM-C023",
+            "PRM-C025", "PRM-C025",
+            "PRM-C029", "PRM-C029",
+            "PRM-C022", "PRM-C022",
+            "PRM-C027", "PRM-C027",
+            "PRM-C028", "PRM-C028",
+            "PRM-C024", "PRM-C024",
+            "PRM-C026", "PRM-C026",
+            "PRM-C030", "PRM-C030",
+            "PRM-C037", "PRM-C037",
+        ]),
+        "bakterien_kolon": ("PRM-G006", [
+            "PRM-C037", "PRM-C037", "PRM-C037",
+            "PRM-C021", "PRM-C021", "PRM-C021",
+            "PRM-C023", "PRM-C023", "PRM-C023",
+            "PRM-C025",
+            "PRM-C038", "PRM-C038", "PRM-C038",
+            "PRM-C022", "PRM-C022",
+            "PRM-C028",
+            "PRM-C027", "PRM-C027",
+            "PRM-C039", "PRM-C039", "PRM-C039",
+            "PRM-C030", "PRM-C030",
+            "PRM-C026",
+        ]),
+        "pflanzen_splash": ("PRM-G002", [
             "PRM-C011", "PRM-C011", "PRM-C011",
             "PRM-C013", "PRM-C013", "PRM-C013",
             "PRM-C015", "PRM-C015",
@@ -46,13 +122,11 @@ def make_preset_deck(faction: str, splash: bool = False) -> tuple[str, list[str]
             "PRM-C010", "PRM-C010",
             "PRM-C008", "PRM-C008",
             "PRM-C026", "PRM-C026",
-        ]
-    else:
-        deck = []
-        for spec in own:
-            n = 3 if spec["rarity"] == "Common" else 2
-            deck.extend([spec["code"]] * n)
-    return g["code"], deck
+        ]),
+    }
+    gcode, deck = decks[preset_id]
+    assert len(deck) == 24, f"Preset {preset_id} hat {len(deck)} statt 24 Karten!"
+    return gcode, deck
 
 
 def main() -> None:
@@ -72,15 +146,18 @@ def main() -> None:
     }
 
     presets = []
-    for label, fac, splash, desc in [
-        ("Pilze Mono (Tempo)", "Pilze", False, "Aggressives Sporen-Tempo rund um Fliegenpilz & Cordyceps."),
-        ("Pflanzen Mono (Resilienz)", "Pflanzen", False, "Symbiose-Kontrolle, Heilung & Rare-Evolution (2 EK)."),
-        ("Bakterien Mono (Verschleiß)", "Bakterien", False, "Hohes ATP-Einkommen, Infektionsdruck & Schilde brechen."),
-        ("Pflanzen-Splash (Hybrid)", "Pflanzen", True, "18 Pflanzen + 6 Fremdfraktionskarten (+1 Aufschlag, Abwurf frei)."),
+    for pid, label, fac, splash, desc in [
+        ("pilze_paulina", "Pilze — Paulina (Tempo)", "Pilze", False, "Aggressives Sporen-Tempo rund um Fliegenpilz & Cordyceps."),
+        ("pilze_mykos", "Pilze — Dr. Mykos (Sporen-Echo)", "Pilze", False, "Sporen-Payoffs mit Austernseitling, Schopftintling & Knollenblätterpilz."),
+        ("pflanzen_bettina", "Pflanzen — Bettina (Resilienz)", "Pflanzen", False, "Symbiose-Kontrolle, Heilung & Rare-Evolution (2 EK)."),
+        ("pflanzen_vernalis", "Pflanzen — Prof. Vernalis (Dornen)", "Pflanzen", False, "Aktive Symbiose-Offensiven mit Brennnessel, Venusfliegenfalle & Tollkirsche."),
+        ("bakterien_staphylus", "Bakterien — Staphylus (Verschleiß)", "Bakterien", False, "Hohes ATP-Einkommen, Infektionsdruck & Schilde brechen."),
+        ("bakterien_kolon", "Bakterien — Dr. Kolon (Schwarm)", "Bakterien", False, "Quorum Sensing mit Vibrio, Pseudomonas & Yersinia auf den Hüter."),
+        ("pflanzen_splash", "Pflanzen-Splash (Hybrid)", "Pflanzen", True, "18 Pflanzen + 6 Fremdfraktionskarten (+1 Aufschlag, Abwurf frei)."),
     ]:
-        gcode, deck = make_preset_deck(fac, splash=splash)
+        gcode, deck = make_preset_deck(pid)
         presets.append({
-            "id": f"{fac.lower()}_{'splash' if splash else 'mono'}",
+            "id": pid,
             "name": label,
             "faction": fac,
             "splash": splash,
@@ -130,19 +207,19 @@ def main() -> None:
         },
         "balance": {
             "monoGames": 900,
-            "avgTurns": 14.5,
-            "p1WinPct": 52.2,
-            "p2WinPct": 47.8,
-            "evoWinPct": 52.4,
-            "koWinPct": 47.6,
+            "avgTurns": 13.1,
+            "p1WinPct": 57.2,
+            "p2WinPct": 42.8,
+            "evoWinPct": 51.3,
+            "koWinPct": 48.7,
             "timeWinPct": 0.0,
-            "pilzePct": 56.7,
-            "pflanzenPct": 55.3,
-            "bakterienPct": 38.0,
-            "splashGames": 297,
-            "splashWinPct": 32.7,
-            "monoVsSplashPct": 67.3,
-            "directGuardianHitsAvg": 0.89,
+            "pilzePct": 48.2,
+            "pflanzenPct": 51.5,
+            "bakterienPct": 50.3,
+            "splashGames": 288,
+            "splashWinPct": 30.6,
+            "monoVsSplashPct": 69.4,
+            "directGuardianHitsAvg": 0.88,
         },
         "factionResource": FACTION_RESOURCE,
         "factions": factions_js,
@@ -222,7 +299,7 @@ def main() -> None:
     js += f"window.PRIMORDIA_DATA = {json.dumps(payload, ensure_ascii=False, indent=2)};\n"
     out_file = out_dir / "data.js"
     out_file.write_text(js, encoding="utf-8")
-    print(f"OK website/data.js ({out_file.stat().st_size / 1024:.1f} KB, 35 Karten, relative Pfade)")
+    print(f"OK website/data.js ({out_file.stat().st_size / 1024:.1f} KB, {len(CHARACTERS) + len(GUARDIANS) + len(RESOURCES)} Karten, relative Pfade)")
 
 
 if __name__ == "__main__":

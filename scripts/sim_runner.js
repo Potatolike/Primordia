@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Primordia v7.0 — Headless Tournament Simulator (einheitliche JS-Engine!)
- * Lädt EXAKT dieselbe website/data.js & website/engine.js wie die Browser-App!
- * Nutzung: node scripts/sim_runner.js [gamesPerPair=100] [--splash] [--ab] [--json]
+/* Primordia v9.0 — Headless Tournament Simulator (einheitliche JS-Engine!)
+ * Simuliert alle 6 Mono-Hüter-Presets (6×6 = 36 Matchups) + Splash + 6× Hüter-Evo A/B!
+ * Nutzung: node scripts/sim_runner.js [gamesPerPair=25] [--splash] [--ab] [--json]
  */
 "use strict";
 
@@ -13,21 +13,8 @@ const ROOT = path.resolve(__dirname, "..");
 const dataSrc = fs.readFileSync(path.join(ROOT, "website", "data.js"), "utf8");
 const engineSrc = fs.readFileSync(path.join(ROOT, "website", "engine.js"), "utf8");
 
-// Lade data.js und engine.js in eine gemeinsame VM-Sandbox mit window = globalThis
 const sandbox = {
-  console,
-  Math,
-  Date,
-  Set,
-  Map,
-  Object,
-  Array,
-  JSON,
-  Number,
-  String,
-  Boolean,
-  Error,
-  RegExp,
+  console, Math, Date, Set, Map, Object, Array, JSON, Number, String, Boolean, Error, RegExp,
 };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
@@ -38,17 +25,16 @@ vm.runInContext(engineSrc, sandbox, { filename: "website/engine.js" });
 const DATA = sandbox.PRIMORDIA_DATA;
 const ENG = sandbox.PrimordiaEngine;
 const FACTIONS = ["Pilze", "Pflanzen", "Bakterien"];
-const GUARD_BY_FAC = Object.fromEntries(DATA.guardians.map(g => [g.faction, g]));
+const MONO_PRESETS = DATA.presets.filter(p => !p.splash);
+const GUARD_MAP = Object.fromEntries(DATA.guardians.map(g => [g.code, g]));
 
-// CLI args
 const args = process.argv.slice(2);
-const gamesPerPair = parseInt(args.find(a => /^\d+$/.test(a)) || "100", 10);
+const gamesPerPair = parseInt(args.find(a => /^\d+$/.test(a)) || "25", 10);
 const runSplash = args.includes("--splash");
 const runAb = args.includes("--ab");
 const jsonOut = args.includes("--json");
 
-// Seeded helper for splash decks
-function makeSplashDeck(faction, seed) {
+function makeSplashDeck(preset, seed) {
   let s = seed >>> 0;
   const rng = () => {
     s = (s + 0x6D2B79F5) >>> 0;
@@ -56,11 +42,12 @@ function makeSplashDeck(faction, seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const own = DATA.characters.filter(c => c.faction === faction);
-  const other = DATA.characters.filter(c => c.faction !== faction);
+  const own = DATA.characters.filter(c => c.faction === preset.faction);
+  const other = DATA.characters.filter(c => c.faction !== preset.faction);
   const deck = [];
   const counts = {};
   for (const sp of own) {
+    if (deck.length >= 18) break;
     const n = sp.rarity === "Rare" ? 1 : 2;
     for (let i = 0; i < n && deck.length < 18; i++) {
       deck.push(sp.code);
@@ -79,103 +66,91 @@ function makeSplashDeck(faction, seed) {
     const sp = pool.splice(idx, 1)[0];
     deck.push(sp.code, sp.code);
   }
-  return { guardianCode: GUARD_BY_FAC[faction].code, deck };
+  return { guardianCode: preset.guardianCode, deck };
 }
 
-function playOne(fac0, fac1, seed, opts = {}) {
-  const d0 = opts.splash0 ? makeSplashDeck(fac0, seed * 7 + 1) : ENG.makePresetDeck(fac0, false);
-  const d1 = opts.splash1 ? makeSplashDeck(fac1, seed * 7 + 2) : ENG.makePresetDeck(fac1, false);
-  const st = ENG.newGame(d0.guardianCode, d0.deck, d1.guardianCode, d1.deck, fac0, fac1, seed, {
+function playOne(p0, p1, seed, opts = {}) {
+  const d0 = opts.splash0 ? makeSplashDeck(p0, seed * 7 + 1) : { guardianCode: p0.guardianCode, deck: [...p0.deck] };
+  const d1 = opts.splash1 ? makeSplashDeck(p1, seed * 7 + 2) : { guardianCode: p1.guardianCode, deck: [...p1.deck] };
+  const st = ENG.newGame(d0.guardianCode, d0.deck, d1.guardianCode, d1.deck, p0.id, p1.id, seed, {
     interactiveReactions: false,
     allowGuardianEvo: opts.allowGuardianEvo || [true, true],
   });
-  // Mulligan
   ENG.aiStep(st, 0);
   ENG.aiStep(st, 1);
 
   let guard = 0;
-  const maxTurns = 80;
-  while (st.phase === "main" && st.turnNumber <= maxTurns && guard < 1600) {
+  while (st.phase === "main" && st.turnNumber <= 80 && guard < 1800) {
     guard += 1;
-    const active = st.activePlayer;
-    ENG.aiStep(st, active);
+    ENG.aiStep(st, st.activePlayer);
   }
   if (st.phase !== "over") {
-    return {
-      winner: -1,
-      winType: "draw",
-      turns: st.turnNumber,
-      stats: st.stats,
-      gEvo: [st.players[0].guardianEvolved, st.players[1].guardianEvolved],
-    };
+    return { winner: -1, winType: "draw", turns: st.turnNumber, stats: st.stats };
   }
   const winType = st.winReason.includes("Evolutionskarten") ? "evo" : "ko";
-  return {
-    winner: st.winner,
-    winType,
-    turns: st.turnNumber,
-    stats: st.stats,
-    gEvo: [st.players[0].guardianEvolved, st.players[1].guardianEvolved],
-  };
+  return { winner: st.winner, winType, turns: st.turnNumber, stats: st.stats };
 }
 
 function runMono() {
-  const totalGames = gamesPerPair * 9;
+  const totalGames = gamesPerPair * MONO_PRESETS.length * MONO_PRESETS.length;
   const facWins = { Pilze: 0, Pflanzen: 0, Bakterien: 0 };
   const facGames = { Pilze: 0, Pflanzen: 0, Bakterien: 0 };
-  const matrix = {};
-  const mirrorStats = {};
+  const gWins = {};
+  const gGames = {};
+  for (const p of MONO_PRESETS) { gWins[p.guardianCode] = 0; gGames[p.guardianCode] = 0; }
   const evoPerChar = {};
   for (const c of DATA.characters) evoPerChar[c.code] = 0;
 
   let p1Wins = 0, p2Wins = 0, draws = 0;
   let evoWins = 0, koWins = 0;
   let totalTurns = 0, totalSporePops = 0, totalDirect = 0, totalReactions = 0;
-  let comebackGames = 0;
+  const pairWins = {};
+  const pairN = {};
 
-  for (const f0 of FACTIONS) {
-    matrix[f0] = {};
-    for (const f1 of FACTIONS) {
-      let w0 = 0, w1 = 0, evo = 0, ko = 0;
+  for (const p0 of MONO_PRESETS) {
+    for (const p1 of MONO_PRESETS) {
       for (let i = 0; i < gamesPerPair; i++) {
-        const seed = 10000 + FACTIONS.indexOf(f0) * 1000 + FACTIONS.indexOf(f1) * 200 + i;
-        const r = playOne(f0, f1, seed);
+        const seed = 10000 + MONO_PRESETS.indexOf(p0) * 1000 + MONO_PRESETS.indexOf(p1) * 100 + i;
+        const r = playOne(p0, p1, seed);
         totalTurns += r.turns;
         totalSporePops += r.stats.sporePops;
         totalDirect += r.stats.directHits;
         totalReactions += r.stats.reactionsTriggered;
-        if (r.stats.comebackTurns[0] > 0 || r.stats.comebackTurns[1] > 0) comebackGames += 1;
         for (const side of [0, 1]) {
           for (const [code, cnt] of Object.entries(r.stats.evoTriggered[side])) {
             evoPerChar[code] = (evoPerChar[code] || 0) + cnt;
           }
         }
-        facGames[f0] += 1;
-        facGames[f1] += 1;
-        if (r.winner === 0) { w0 += 1; p1Wins += 1; facWins[f0] += 1; }
-        else if (r.winner === 1) { w1 += 1; p2Wins += 1; facWins[f1] += 1; }
+        facGames[p0.faction] += 1; facGames[p1.faction] += 1;
+        gGames[p0.guardianCode] += 1; gGames[p1.guardianCode] += 1;
+        if (r.winner === 0) { p1Wins += 1; facWins[p0.faction] += 1; gWins[p0.guardianCode] += 1; }
+        else if (r.winner === 1) { p2Wins += 1; facWins[p1.faction] += 1; gWins[p1.guardianCode] += 1; }
         else draws += 1;
-        if (r.winType === "evo") { evo += 1; evoWins += 1; }
-        else if (r.winType === "ko") { ko += 1; koWins += 1; }
+        if (r.winType === "evo") evoWins += 1;
+        else if (r.winType === "ko") koWins += 1;
+
+        if (p0.faction !== p1.faction) {
+          const [a, b] = [p0.faction, p1.faction].sort();
+          const k = `${a} vs ${b}`;
+          pairN[k] = (pairN[k] || 0) + 1;
+          if ((r.winner === 0 && p0.faction === a) || (r.winner === 1 && p1.faction === a)) {
+            pairWins[k] = (pairWins[k] || 0) + 1;
+          }
+        }
       }
-      matrix[f0][f1] = { w0, w1, n: gamesPerPair, p0Pct: +(w0 / gamesPerPair * 100).toFixed(1), evoPct: +(evo / gamesPerPair * 100).toFixed(1) };
-      if (f0 === f1) mirrorStats[f0] = { p1Pct: +(w0 / gamesPerPair * 100).toFixed(1), evoPct: +(evo / gamesPerPair * 100).toFixed(1), koPct: +(ko / gamesPerPair * 100).toFixed(1) };
     }
   }
 
-  // Kombinierte Matchups (A vs B über beide Sitzpositionen gemittelt)
   const combined = {};
-  for (let i = 0; i < FACTIONS.length; i++) {
-    for (let j = i + 1; j < FACTIONS.length; j++) {
-      const a = FACTIONS[i], b = FACTIONS[j];
-      const aWins = matrix[a][b].w0 + matrix[b][a].w1;
-      const tot = matrix[a][b].n + matrix[b][a].n;
-      combined[`${a} vs ${b}`] = +(aWins / tot * 100).toFixed(1);
-    }
+  for (const [k, n] of Object.entries(pairN)) {
+    combined[k] = +((pairWins[k] || 0) / n * 100).toFixed(1);
   }
-
   const activeEvos = DATA.characters.filter(c => evoPerChar[c.code] > 0).length;
   const zeroEvos = DATA.characters.filter(c => evoPerChar[c.code] === 0).map(c => c.name);
+  const guardPct = Object.fromEntries(MONO_PRESETS.map(p => [
+    p.guardianCode,
+    +(gWins[p.guardianCode] / gGames[p.guardianCode] * 100).toFixed(1),
+  ]));
 
   return {
     totalGames,
@@ -186,64 +161,58 @@ function runMono() {
     evoPct: +(evoWins / totalGames * 100).toFixed(1),
     koPct: +(koWins / totalGames * 100).toFixed(1),
     facPct: Object.fromEntries(FACTIONS.map(f => [f, +(facWins[f] / facGames[f] * 100).toFixed(1)])),
-    matrix,
+    guardPct,
     combined,
-    mirrorStats,
     sporePopsAvg: +(totalSporePops / totalGames).toFixed(2),
     directHitsAvg: +(totalDirect / totalGames).toFixed(2),
     reactionsAvg: +(totalReactions / totalGames).toFixed(2),
-    comebackPct: +(comebackGames / totalGames * 100).toFixed(1),
     activeEvos,
+    totalChars: DATA.characters.length,
     zeroEvos,
-    evoPerChar,
   };
 }
 
 function runSplashSuite() {
-  const nPer = 33;
+  const nPer = 8;
   let splashWins = 0, monoWins = 0, total = 0;
-  for (const sf of FACTIONS) {
-    for (const mf of FACTIONS) {
+  for (const sp of MONO_PRESETS) {
+    for (const mp of MONO_PRESETS) {
       for (let i = 0; i < nPer; i++) {
         const sFirst = (i % 2 === 0);
         const r = sFirst
-          ? playOne(sf, mf, 50000 + total, { splash0: true })
-          : playOne(mf, sf, 50000 + total, { splash1: true });
+          ? playOne(sp, mp, 50000 + total, { splash0: true })
+          : playOne(mp, sp, 50000 + total, { splash1: true });
         total += 1;
         if (r.winner === (sFirst ? 0 : 1)) splashWins += 1;
         else if (r.winner !== -1) monoWins += 1;
       }
     }
   }
-  return {
-    total,
-    splashPct: +(splashWins / total * 100).toFixed(1),
-    monoPct: +(monoWins / total * 100).toFixed(1),
-  };
+  return { total, splashPct: +(splashWins / total * 100).toFixed(1), monoPct: +(monoWins / total * 100).toFixed(1) };
 }
 
 function runGuardianAb() {
-  const nPerOpp = 30;
+  const nPerOpp = 12;
   const out = {};
-  for (const f of FACTIONS) {
+  for (const p of MONO_PRESETS) {
     let aWins = 0, total = 0;
-    for (const opp of FACTIONS) {
+    for (const opp of MONO_PRESETS) {
       for (let i = 0; i < nPerOpp; i++) {
         const evoFirst = (i % 2 === 0);
         const r = evoFirst
-          ? playOne(f, opp, 90000 + total, { allowGuardianEvo: [true, false] })
-          : playOne(opp, f, 90000 + total, { allowGuardianEvo: [false, true] });
+          ? playOne(p, opp, 90000 + total, { allowGuardianEvo: [true, false] })
+          : playOne(opp, p, 90000 + total, { allowGuardianEvo: [false, true] });
         total += 1;
         if (r.winner === (evoFirst ? 0 : 1)) aWins += 1;
       }
     }
-    out[f] = { total, withEvoPct: +(aWins / total * 100).toFixed(1) };
+    out[p.guardianCode] = { name: GUARD_MAP[p.guardianCode].name, total, withEvoPct: +(aWins / total * 100).toFixed(1) };
   }
   return out;
 }
 
 const mono = runMono();
-const splash = runSplashSuite ? (runSplash ? runSplashSuite() : null) : null;
+const splash = runSplash ? runSplashSuite() : null;
 const ab = runAb ? runGuardianAb() : null;
 
 if (jsonOut) {
@@ -251,23 +220,24 @@ if (jsonOut) {
   process.exit(0);
 }
 
-console.log(`=== Primordia v${DATA.meta.version} JS-Engine Simulator (${mono.totalGames} Mono-Partien) ===`);
+console.log(`=== Primordia v${DATA.meta.version} JS-Engine Simulator (${mono.totalGames} Mono-Partien, 6 Hüter) ===`);
 console.log(`  Ø Züge: ${mono.avgTurns} | P1: ${mono.p1Pct}% / P2: ${mono.p2Pct}% | Remis: ${mono.drawPct}%`);
 console.log(`  Siegart: Evo ${mono.evoPct}% | K.O. ${mono.koPct}%`);
 console.log(`  Fraktionen: Pilze ${mono.facPct.Pilze}% | Pflanzen ${mono.facPct.Pflanzen}% | Bakterien ${mono.facPct.Bakterien}%`);
-console.log(`  Sporen-Durchbrüche/Partie: ${mono.sporePopsAvg} | Direktangriffe: ${mono.directHitsAvg} | Reaktionen: ${mono.reactionsAvg} | Comeback-Spiele: ${mono.comebackPct}%`);
-console.log(`  Aktive Evos: ${mono.activeEvos}/30 | Nie ausgelöst: ${mono.zeroEvos.join(", ") || "keine"}`);
+console.log(`  Sporen-Durchbrüche/Partie: ${mono.sporePopsAvg} | Direktangriffe: ${mono.directHitsAvg} | Reaktionen: ${mono.reactionsAvg}`);
+console.log(`  Aktive Evos: ${mono.activeEvos}/${mono.totalChars} | Nie ausgelöst: ${mono.zeroEvos.join(", ") || "keine"}`);
 
-console.log("\n--- Kombinierte Matchups (beide Sitzpositionen) ---");
+console.log("\n--- Per-Hüter Winrates ---");
+for (const p of MONO_PRESETS) {
+  const pct = mono.guardPct[p.guardianCode];
+  const g = GUARD_MAP[p.guardianCode];
+  console.log(`  ${g.code} ${g.name.padEnd(22)} (${g.faction.padEnd(9)}): ${pct.toFixed(1)}%`);
+}
+
+console.log("\n--- Kombinierte Fraktions-Matchups ---");
 for (const [k, v] of Object.entries(mono.combined)) {
   const flag = (v < 43 || v > 57) ? "  [OUT]" : "  [OK]";
   console.log(`  ${k.padEnd(24)} ${v.toFixed(1)}% / ${(100 - v).toFixed(1)}%${flag}`);
-}
-
-console.log("\n--- Mirrors (P1% | Evo% | K.O.%) ---");
-for (const [f, m] of Object.entries(mono.mirrorStats)) {
-  const flag = (m.p1Pct < 44 || m.p1Pct > 56) ? "  [OUT]" : "  [OK]";
-  console.log(`  ${f.padEnd(10)} P1 ${m.p1Pct.toFixed(1)}% | Evo ${m.evoPct.toFixed(1)}% | K.O. ${m.koPct.toFixed(1)}%${flag}`);
 }
 
 if (splash) {
@@ -277,8 +247,8 @@ if (splash) {
 
 if (ab) {
   console.log("\n--- Hüter-Evo A/B (mit Evo vs. ohne Evo) ---");
-  for (const [f, r] of Object.entries(ab)) {
+  for (const [code, r] of Object.entries(ab)) {
     const flag = r.withEvoPct > 52 ? "  [OK]" : "  [LOW]";
-    console.log(`  ${f.padEnd(10)} ${r.withEvoPct.toFixed(1)}% (${r.total} Partien)${flag}`);
+    console.log(`  ${code} ${r.name.padEnd(22)} ${r.withEvoPct.toFixed(1)}% (${r.total} Partien)${flag}`);
   }
 }

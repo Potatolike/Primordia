@@ -178,18 +178,18 @@ def render_character(c: dict, round_outer: bool = True) -> Image.Image:
     d.text((tx + imm_pw + 14, imm_y + 17), imm_text, font=imm_font, fill=(230, 248, 255, 255), anchor="lm")
 
     # ── Zeile 3: Zurückhaltende Evolutions-Box (einheitliches EK-Medaillon) ──
-    evo_y, evo_h = 816, 74
+    evo_y, evo_h = 814, 78
     img = composite_rounded_rect(
         img, (tx, evo_y, tx + tw, evo_y + evo_h), radius=12,
         fill=(22, 46, 66, 145), outline=(135, 196, 226, 145), width=2,
     )
-    img = draw_evo_emblem(img, tx + 30, evo_y + 37, r=24, ring_w=4, white_w=2)
+    img = draw_evo_emblem(img, tx + 30, evo_y + evo_h // 2, r=24, ring_w=4, white_w=2)
     d = ImageDraw.Draw(img)
     evo_ek = c.get("evo_ek", 2 if c["rarity"] == "Rare" else 1)
     evo_head = f"EVOLUTION  ·  {evo_ek} EK"
-    d.text((tx + 64, evo_y + 9), evo_head, font=resolve_font("bold", 16), fill=(176, 226, 246, 248))
-    ef, elines, elh = fit_text(d, c["evo_condition"], resolve_font, "regular", 18, 15, tw - 70, 40, line_mult=1.16)
-    ey = evo_y + 30
+    d.text((tx + 64, evo_y + 8), evo_head, font=resolve_font("bold", 16), fill=(176, 226, 246, 248))
+    ef, elines, elh = fit_text(d, c["evo_condition"], resolve_font, "regular", 18, 15, tw - 72, 42, line_mult=1.10)
+    ey = evo_y + 28
     for ln in elines:
         d.text((tx + 64, ey), ln, font=ef, fill=(242, 248, 252, 250))
         ey += elh
@@ -298,7 +298,7 @@ def render_guardian(g: dict, round_outer: bool = True) -> Image.Image:
     d.text((ecx, ecy - 1), str(evo_tot), font=resolve_serif_font("bold", 42), fill=(255, 255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 40, 80, 230))
 
     # 4) Entwicklungserklärung rechts unten
-    first_name = g["name"].split()[0]
+    first_name = next((w for w in g["name"].split() if not w.endswith(".")), g["short_name"])
     d.text((336, stat_y + 10), "Entwicklung:", font=resolve_serif_font("bold", 19), fill=(198, 242, 255, 255), stroke_width=1, stroke_fill=(14, 58, 86, 235))
     evo_desc = (
         f"Kosten: 5 EK. Erhalte sofort {g['evo_burst']} {g['res_type']} — "

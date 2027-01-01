@@ -81,26 +81,31 @@ def generate(num_packs: int, seed: int = 42) -> list[list[str]]:
 
 def verify(packs: list[list[str]], label: str) -> None:
     cnt = Counter(c for p in packs for c in p)
-    print(f"=== {label}: {len(packs)} Packs ({len(packs)*10} Karten), Unique {len(cnt)}/35 ===")
+    total_unique = len(COMMON_CODES) + len(UNCOMMON_CODES) + len(RARE_CODES) + len(GUARDIAN_CODES) + len(RESOURCE_CODES)
+    char_codes = COMMON_CODES + UNCOMMON_CODES + RARE_CODES
+    print(f"=== {label}: {len(packs)} Packs ({len(packs)*10} Karten), Unique {len(cnt)}/{total_unique} ===")
     for nm, pool in [("Commons", COMMON_CODES), ("Uncommons", UNCOMMON_CODES), ("Rares", RARE_CODES), ("Hüter", GUARDIAN_CODES), ("Ress./EK", RESOURCE_CODES)]:
         vals = [cnt.get(x, 0) for x in pool]
         print(f"  {nm:<10}: min={min(vals):2d} max={max(vals):2d} seen={sum(1 for v in vals if v>0)}/{len(pool)}")
-    if len(packs) >= 20:
-        assert len(cnt) == 35
-    if len(packs) >= 40:
-        assert all(cnt.get(x, 0) >= 3 for x in COMMON_CODES + UNCOMMON_CODES + RARE_CODES)
-        print("  Playset-Check: BESTANDEN (alle 30 Charaktere mind. 3x)")
+    if len(packs) >= 24:
+        assert len(cnt) == total_unique, f"Erwartet {total_unique} Unique, fand {len(cnt)}"
+    if len(packs) >= 60:
+        assert all(cnt.get(x, 0) >= 3 for x in char_codes), "Playset unvollständig!"
+        print(f"  Playset-Check: BESTANDEN (alle {len(char_codes)} Charaktere mind. 3x)")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--packs", type=int, default=20)
+    ap.add_argument("--packs", type=int, default=24)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--all", action="store_true")
     args = ap.parse_args()
     out_dir = PATHS["boosters_out"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    targets = [(20, 42), (24, 42), (40, 42)] if args.all else [(args.packs, args.seed)]
+    if args.all:
+        for old in out_dir.glob("packs_*.json"):
+            old.unlink()
+    targets = [(24, 42), (36, 42), (60, 42)] if args.all else [(args.packs, args.seed)]
     for n, sd in targets:
         packs = generate(n, sd)
         verify(packs, f"{n} Booster")

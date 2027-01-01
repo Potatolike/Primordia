@@ -51,3 +51,45 @@ Automatisiert erhoben mit **genau derselben JavaScript-Engine wie in der Browser
 | **Hüter-Evo A/B: Paulina** | **77,8 %** | **OK (> 52 %)** |
 | **Hüter-Evo A/B: Bettina** | **77,8 %** | **OK (> 52 %)** |
 | **Hüter-Evo A/B: Staphylus** | **58,9 %** | **OK (> 52 %)** |
+
+
+---
+
+## v9.0 — Erweiterungswelle (47 Karten: 39 Charaktere, 6 Hüter)
+
+**Simulation:** `node scripts/sim_runner.js 25 --ab --splash` — **900 Mono-Partien** über alle 36 Hüter-Paarungen (6×6) + 288 Splash-Partien + 6×72 Hüter-Evo A/B.
+
+### Gesamtkennzahlen (v9.0 Final)
+- **Ø Spieldauer:** `13.1` Züge · **Remis:** `0.0 %`
+- **Sitzvorteil:** `P1 57.2 % / P2 42.8 %`
+- **Siegarten:** **Evo `51.3 %`** | **K.O. `48.7 %`**
+- **Aktive Evolutionen:** **`39 / 39`** (keine Karte bei 0!)
+- **Ø Sporen-Durchbrüche:** `2.00` · **Direktangriffe:** `0.88` · **Reaktionen:** `2.34`
+- **Splash-Check (288 Partien):** Splash `30.6 %` vs. Mono `69.4 %`
+
+### Fraktions-Winrates
+| Fraktion | Winrate |
+|---|---|
+| **Pilze (MP)** | **48.2 %** |
+| **Pflanzen (WP)** | **51.5 %** |
+| **Bakterien (ATP)** | **50.3 %** |
+
+### Per-Hüter Winrates & Hüter-Evo A/B
+| Code | Hüter | Fraktion | Winrate | Evo A/B (mit vs. ohne) |
+|---|---|---|---|---|
+| `PRM-G001` | Paulina Agarim | Pilze | **54.0 %** | `66.7 %` [OK] |
+| `PRM-G004` | Dr. Henrik Mykos | Pilze | **42.3 %** | `56.9 %` [OK] |
+| `PRM-G002` | Bettina Eichler | Pflanzen | **42.3 %** | `51.4 %` |
+| `PRM-G005` | Prof. Clara Vernalis | Pflanzen | **60.7 %** | `73.6 %` [OK] |
+| `PRM-G003` | Staphylus | Bakterien | **49.3 %** | `55.6 %` [OK] |
+| `PRM-G006` | Dr. Viktor Kolon | Bakterien | **51.3 %** | `62.5 %` [OK] |
+
+### Kombinierte Fraktions-Matchups
+- **Pflanzen vs. Pilze:** `47.0 % / 53.0 %` `[OK]`
+- **Bakterien vs. Pilze:** `58.5 % / 41.5 %`
+- **Bakterien vs. Pflanzen:** `42.5 % / 57.5 %`
+
+### Wichtigste Balance-Korrekturen während v9.0
+1. **Hüter-Infektion ohne Faceburn:** Starke Schadenskarten (`Salmonella`, `Treponema`, `Pseudomonas`) legen gegen einen gegnerischen Hüter (solange Blocker stehen) **2 Infektion** statt 3–4 Direktschaden durch Blocker hindurch.
+2. **Bakterien-Spitzen geglättet:** `Dr. Viktor Kolon` (`17 HP`, `Quorum Sensing` ohne Gratis-`+1 ATP`, `Sepsis-Schock` max. `3` Schaden), `Yersinia pestis` (`6 ATP`, `+1 Inf.` / `2 Sch.`), `Vibrio fischeri` (`2 HP`), `Staphylus` (`18 HP`, `Resistenz` nur bei leerem Feld auf den Hüter).
+3. **Pflanzen- & Pilz-Synergien gestärkt:** `Prof. Clara Vernalis` (`20 HP`, `Blütenstachel` `0 WP`, `1×/Zug: +1 Symbiose`, `Dornenkrone` `+1 Karte`), `Große Brennnessel` (`4 HP`, Basis `2 Sch.`), `Venusfliegenfalle` (`+1 Karte` bei ≥2 Symbiose), `Schwarze Tollkirsche` (`2 + 2×entfernt Sch.`), `Dr. Henrik Mykos` (`20 HP`, `Sporen-Echo` heilt zusätzlich `2 HP`, `Myzel-Ausbruch` `1 Sch. + 1 Spore`).

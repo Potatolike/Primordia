@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v7.0 — Single Source of Truth.
+Primordia v9.0 — Single Source of Truth.
 Alle Kartendaten, Hüter, Ressourcen, Glossar, Spielregeln, Pfade und Font-Helper
 für Kartenrenderer, Druckpipeline, Spreadsheet, Dextrous-CSV, JS-Simulator und Website.
 """
@@ -170,7 +170,7 @@ def resolve_font(weight: str = "regular", size: int = 24):
 GAME_META: Dict[str, Any] = {
     "title": "PRIMORDIA",
     "subtitle": "Das Evolutions-Kartenspiel",
-    "version": "8.1",
+    "version": "9.0",
     "players": "2 Spieler",
     "duration": "20–30 Minuten",
     "age": "Ab 12 Jahren",
@@ -193,9 +193,9 @@ GAME_META: Dict[str, Any] = {
     "comeback_res_bonus": 0,       # v8.0: Comeback-Sonderregel für klaren Playtest entfernt
     "shield_card_cap": 99,         # v8.0: keine künstlichen Marker-Limits
     "res_deck_size": 30,
-    "card_count_total": 35,
-    "card_count_characters": 30,
-    "card_count_guardians": 3,
+    "card_count_total": 47,
+    "card_count_characters": 39,
+    "card_count_guardians": 6,
     "card_count_resources": 2,
     "booster_price_eur": 1.99,
     "booster_size": 10,
@@ -313,7 +313,9 @@ GLOSSARY: List[Dict[str, str]] = [
         "detail": (
             "Liegen auf gegnerischen Charakteren (Einzahl: 1 Spore). Sobald ein Charakter 3 Sporen trägt, "
             "wird er sofort auf den Ablagestapel gelegt und sein Hüter verliert 4 HP "
-            "(5 HP mit entwickelter Paulina Agarim)."
+            "(5 HP mit entwickelter Paulina Agarim). "
+            "Ist das gegnerische Feld leer, dürfen Sporen direkt auf den gegnerischen Hüter gelegt werden "
+            "(3 Sporen = 4 HP Schaden)."
         ),
     },
     {
@@ -328,9 +330,9 @@ GLOSSARY: List[Dict[str, str]] = [
         "term": "Infektion (Marker)",
         "short": "Zu Zugbeginn: 1 Schaden/Marker, baut 1 ab",
         "detail": (
-            "Auf gegnerischen Charakteren oder dem gegnerischen Hüter. "
+            "Kann jederzeit auf gegnerische Charaktere oder direkt auf den gegnerischen Hüter gelegt werden. "
             "Zu Beginn des Zuges seines Besitzers erleidet das Ziel 1 Schaden pro Infektions-Marker, "
-            "danach wird 1 Marker entfernt."
+            "danach wird 1 Marker entfernt. Reinigen entfernt Infektion auch vom eigenen Hüter."
         ),
     },
     {
@@ -354,7 +356,7 @@ GLOSSARY: List[Dict[str, str]] = [
     },
 ]
 
-# ── Hüter (3) ────────────────────────────────────────────────────────────────
+# ── Hüter (6 — 2 pro Fraktion) ───────────────────────────────────────────────
 GUARDIANS: List[Dict[str, Any]] = [
     {
         "code": "PRM-G001",
@@ -371,7 +373,7 @@ GUARDIANS: List[Dict[str, Any]] = [
         "evo_burst": 6,           # Sofort +6 MP bei Entwicklung
         "ability_cost": 3,
         "ability_name": "Myzel-Netzwerk",
-        "ability": "3 MP (beliebig oft): Lege 1 Spore auf 1 Gegner.",
+        "ability": "3 MP (beliebig oft): Lege 1 Spore auf 1 Gegner. Ist das gegnerische Feld leer, trifft sie den gegnerischen Hüter.",
         "evo_ability_name": "Sporenwolke",
         "evo_ability": "Passiv: Deine erste Charakter-Fähigkeit pro Zug kostet 1 MP weniger. Bei 3 Sporen verliert der gegnerische Hüter 5 HP.",
         "art_file": "agarus.png",
@@ -408,23 +410,89 @@ GUARDIANS: List[Dict[str, Any]] = [
         "short_name": "Staphylus",
         "faction": "Bakterien",
         "rarity": "Guardian",
-        "hp": 20,
+        "hp": 18,
         "res_type": "ATP",
         "res_per_round": 3,
         "evo_res_bonus": 4,       # Gesamt 7 ATP/Runde nach Entwicklung
         "evo_burst": 6,           # Sofort +6 ATP bei Entwicklung
         "ability_cost": 3,
         "ability_name": "Biofilm",
-        "ability": "3 ATP (beliebig oft): Lege 1 Infektion auf 1 Gegner.",
+        "ability": "3 ATP (beliebig oft): Lege 1 Infektion auf 1 Gegner oder den gegnerischen Hüter.",
         "evo_ability_name": "Resistenz",
-        "evo_ability": "1× pro Zug (2 ATP): Lege 1 Infektion auf alle Gegner. Deine Bakterien überleben 3 Sporen (2 Schaden, Sporen weg).",
+        "evo_ability": "1× pro Zug (2 ATP): Lege 1 Infektion auf alle Gegner. Ist das gegnerische Feld leer, lege 1 Infektion auf den gegnerischen Hüter. Deine Bakterien überleben 3 Sporen und erleiden stattdessen 2 Schaden.",
         "art_file": "staphylus.png",
         "res_icon": "ATP.png",
         "flavour": "Mikrobiologin der extremen Anpassung. Ihre Kulturen überdauern jedes Gegenmittel.",
     },
+    {
+        "code": "PRM-G004",
+        "dextrous_num": "G0004",
+        "file_slug": "Mykos",
+        "name": "Dr. Henrik Mykos",
+        "short_name": "Mykos",
+        "faction": "Pilze",
+        "rarity": "Guardian",
+        "hp": 20,
+        "res_type": "MP",
+        "res_per_round": 3,
+        "evo_res_bonus": 4,
+        "evo_burst": 6,
+        "ability_cost": 0,
+        "ability_name": "Sporen-Echo",
+        "ability": "Passiv: Nach jedem Sporen-Durchbruch ziehst du 1 Karte, erhältst 2 MP und heilst 2 HP an deinem Hüter.",
+        "evo_ability_name": "Myzel-Ausbruch",
+        "evo_ability": "1× pro Zug (2 MP): Lege 1 Spore auf bis zu 2 Gegner und füge ihnen je 1 Schaden zu. Ist das gegnerische Feld leer, lege 2 Sporen auf den gegnerischen Hüter.",
+        "art_file": "mykos.png",
+        "res_icon": "MP.png",
+        "flavour": "Bodenökologe aus Überzeugung: Aus jedem Zerfall lässt er neues Wachstum sprießen.",
+    },
+    {
+        "code": "PRM-G005",
+        "dextrous_num": "G0005",
+        "file_slug": "Vernalis",
+        "name": "Prof. Clara Vernalis",
+        "short_name": "Vernalis",
+        "faction": "Pflanzen",
+        "rarity": "Guardian",
+        "hp": 20,
+        "res_type": "WP",
+        "res_per_round": 3,
+        "evo_res_bonus": 4,
+        "evo_burst": 6,
+        "ability_cost": 0,
+        "ability_name": "Blütenstachel",
+        "ability": "1× pro Zug (0 WP): Lege 1 Symbiose auf 1 eigenen Charakter.",
+        "evo_ability_name": "Dornenkrone",
+        "evo_ability": "1× pro Zug (2 WP): Lege 1 Symbiose auf 1 eigenen Charakter. Füge dann 1 Gegner Schaden gleich deiner Symbiose auf dem Feld zu bis maximal 5 und ziehe 1 Karte.",
+        "art_file": "vernalis.png",
+        "res_icon": "WP.png",
+        "flavour": "Botanikerin der wehrhaften Flora: Ihre Gewächse verwandeln Schutz in messerscharfe Abwehr.",
+    },
+    {
+        "code": "PRM-G006",
+        "dextrous_num": "G0006",
+        "file_slug": "Kolon",
+        "name": "Dr. Viktor Kolon",
+        "short_name": "Kolon",
+        "faction": "Bakterien",
+        "rarity": "Guardian",
+        "hp": 17,
+        "res_type": "ATP",
+        "res_per_round": 3,
+        "evo_res_bonus": 4,
+        "evo_burst": 6,
+        "ability_cost": 0,
+        "ability_name": "Quorum Sensing",
+        "ability": "Passiv: Zu Beginn deines Zuges mit mindestens 3 eigenen Bakterien erhält der gegnerische Hüter 1 Infektion.",
+        "evo_ability_name": "Sepsis-Schock",
+        "evo_ability": "1× pro Zug (2 ATP): Füge dem gegnerischen Hüter Schaden gleich seinen Infektions-Markern zu bis maximal 3.",
+        "art_file": "kolon.png",
+        "res_icon": "ATP.png",
+        "flavour": "Erforscht bakterielle Schwarmkommunikation — einzeln harmlos, gemeinsam unaufhaltsam.",
+    },
 ]
 
-# ── Charakterkarten (30 — v8.2 Styleguide: klare deutsche Imperativsätze!) ───
+# ── Charakterkarten (39 — 13 pro Fraktion, v9.0 Styleguide-konform) ──────────
 CHARACTERS: List[Dict[str, Any]] = [
     # ══════════════ PILZE ══════════════
     {
@@ -448,7 +516,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "Negative Effekte entfernen",
         "immediate": "Entferne alle negativen Effekte von 1 eigenen Ziel.",
         "ability_name": "Penicillin",
-        "ability": "Entferne alle negativen Effekte von 1 eigenen Charakter und heile ihm 1 HP.",
+        "ability": "Entferne alle negativen Effekte von 1 eigenen Ziel und heile ihm 1 HP.",
         "evo_condition": "Du hast mindestens 2 Charaktere ohne negative Effekte.",
         "flavour": "Quelle für Penicillin G, das erste Antibiotikum — rettet bis heute Millionen Leben.",
         "res_icon": "MP.png", "art_file": "penicillium_notatum.png",
@@ -580,7 +648,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "Negative Effekte entfernen",
         "immediate": "Entferne alle negativen Effekte von 1 eigenen Ziel.",
         "ability_name": "Salicylsäure",
-        "ability": "Entferne alle negativen Effekte von 1 eigenen Charakter und lege 1 Symbiose auf ihn.",
+        "ability": "Entferne alle negativen Effekte von 1 eigenen Ziel. Ist es ein Charakter, lege 1 Symbiose auf ihn.",
         "evo_condition": "Du hast mindestens 3 Charaktere auf dem Feld.",
         "flavour": "Aus ihrer Rinde stammt Salicylsäure — das chemische Vorbild für Aspirin.",
         "res_icon": "WP.png", "art_file": "salix_alba.png",
@@ -697,10 +765,10 @@ CHARACTERS: List[Dict[str, Any]] = [
         "family": "Staphylococcaceae",
         "faction": "Bakterien", "rarity": "Common", "role": "Grundlage",
         "cost": 3, "hp": 4, "act_cost": 1, "is_passive": False,
-        "immediate_short": "1 Infektion auf 1 Gegner",
-        "immediate": "Lege 1 Infektion auf 1 Gegner.",
+        "immediate_short": "1 Infektion (Gegner/Hüter)",
+        "immediate": "Lege 1 Infektion auf 1 Gegner oder den gegnerischen Hüter.",
         "ability_name": "Hautbesiedlung",
-        "ability": "Füge 1 Gegner 1 Schaden zu und lege 1 Infektion auf ihn.",
+        "ability": "Füge 1 Gegner oder dem gegnerischen Hüter 1 Schaden zu und lege 1 Infektion auf das Ziel.",
         "evo_condition": "Mindestens 1 Gegner trägt Infektion.",
         "flavour": "Lebt friedlich auf der Haut — doch in Wunden verursacht es hartnäckige Infektionen.",
         "res_icon": "ATP.png", "art_file": "staphylococcus_aureus.png",
@@ -756,7 +824,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "Symbiose weg (1 Gegner)",
         "immediate": "Entferne alle Symbiose von 1 Gegner.",
         "ability_name": "Streptomycin",
-        "ability": "Wähle bis zu 2 Gegner: Entferne ihre Symbiose, füge je 1 Schaden zu und lege je 1 Infektion auf sie.",
+        "ability": "Wähle bis zu 2 Gegner oder den gegnerischen Hüter: Entferne Symbiose, füge je 1 Schaden zu und lege je 1 Infektion auf sie.",
         "evo_condition": "Beim Gegner liegen insgesamt mindestens 2 Infektion.",
         "flavour": "Produziert Streptomycin — das erste wirksame Antibiotikum gegen Tuberkulose.",
         "res_icon": "ATP.png", "art_file": "streptomyces_griseus.png",
@@ -784,7 +852,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "2 Schaden an 1 Gegner",
         "immediate": "Füge 1 Gegner 2 Schaden zu.",
         "ability_name": "Lebensmittelvergiftung",
-        "ability": "Füge 1 Gegner 3 Schaden zu und lege 1 Infektion auf ihn.",
+        "ability": "Füge 1 Gegner 3 Schaden zu und lege 1 Infektion auf ihn, oder lege 2 Infektion auf den gegnerischen Hüter.",
         "evo_condition": "Mindestens 1 Gegner trägt Infektion.",
         "flavour": "Auslöser schwerer Magen-Darm-Infekte — breitet sich rasant in Lebensmitteln aus.",
         "res_icon": "ATP.png", "art_file": "salmonella_enterica.png",
@@ -812,7 +880,7 @@ CHARACTERS: List[Dict[str, Any]] = [
         "immediate_short": "2 Schaden (ignoriert Schutz)",
         "immediate": "Füge 1 Gegner 2 Schaden zu (ignoriert Symbiose und Schilde).",
         "ability_name": "Gewebe-Penetration",
-        "ability": "Füge 1 Gegner 3 Schaden zu und lege 1 Infektion auf ihn. Ignoriert Symbiose und Schilde.",
+        "ability": "Füge 1 Gegner 3 Schaden zu und lege 1 Infektion auf ihn, oder lege 2 Infektion auf den gegnerischen Hüter. Ignoriert Schutz.",
         "evo_condition": "Mindestens 1 Gegner trägt Infektion.",
         "flavour": "Schraubt sich mit seiner charakteristischen Spiralform tief durch Gewebebarrieren.",
         "res_icon": "ATP.png", "art_file": "treponema_pallidum.png",
@@ -831,9 +899,135 @@ CHARACTERS: List[Dict[str, Any]] = [
         "flavour": "Berüchtigt für ihre Latenz — eine der folgenreichsten Infektionskrankheiten der Geschichte.",
         "res_icon": "ATP.png", "art_file": "mycobacterium_tuberculosis.png",
     },
+
+    # ══════════════ ERWEITERUNGSWELLE v9.0 — PILZE ══════════════
+    {
+        "code": "PRM-C031", "dextrous_num": "C0031", "file_slug": "Austernseitling",
+        "name": "Austernseitling", "scientific_name": "Pleurotus ostreatus",
+        "faction": "Pilze", "rarity": "Common", "role": "Grundlage",
+        "cost": 3, "hp": 4, "act_cost": 1, "is_passive": False,
+        "immediate_short": "1 Spore auf 1 Gegner",
+        "immediate": "Lege 1 Spore auf 1 Gegner. Ist das gegnerische Feld leer, trifft sie den gegnerischen Hüter.",
+        "ability_name": "Myzel-Verdauung",
+        "ability": "Lege 1 Spore auf 1 Gegner. Trägt das Ziel danach mindestens 2 Sporen, ziehe 1 Karte.",
+        "evo_condition": "Ein Gegner oder der gegnerische Hüter trägt mindestens 1 Spore.",
+        "flavour": "Ein fleischfressender Pilz im Kleinen: Sein Myzel lähmt winzige Fadenwürmer, um Stickstoff zu gewinnen.",
+        "res_icon": "MP.png", "art_file": "pleurotus_ostreatus.png",
+    },
+    {
+        "code": "PRM-C032", "dextrous_num": "C0032", "file_slug": "Schopftintling",
+        "name": "Schopftintling", "scientific_name": "Coprinus comatus",
+        "faction": "Pilze", "rarity": "Uncommon", "role": "Kombo",
+        "cost": 4, "hp": 4, "act_cost": 1, "is_passive": False,
+        "immediate_short": "2 Schaden pro Spore",
+        "immediate": "Wähle 1 Ziel mit Sporen: Füge ihm 2 Schaden pro Spore auf ihm zu.",
+        "ability_name": "Tinten-Zerfluss",
+        "ability": "Füge 1 Gegner 1 Schaden plus 1 Schaden pro Spore auf ihm zu und lege 1 Spore auf ihn.",
+        "evo_condition": "Beim Gegner liegen insgesamt mindestens 2 Sporen.",
+        "flavour": "Verdaut seinen eigenen Hut binnen Stunden zu schwarzer Sporentinte, um seine Brut im Regen zu verteilen.",
+        "res_icon": "MP.png", "art_file": "coprinus_comatus.png",
+    },
+    {
+        "code": "PRM-C033", "dextrous_num": "C0033", "file_slug": "Gruener_Knollenblaetterpilz",
+        "name": "Grüner Knollenblätterpilz", "scientific_name": "Amanita phalloides",
+        "faction": "Pilze", "rarity": "Rare", "role": "Kombo",
+        "cost": 6, "hp": 4, "act_cost": 2, "is_passive": False,
+        "immediate_short": "1 Spore auf alle Gegner",
+        "immediate": "Lege 1 Spore auf alle Gegner. Ist das gegnerische Feld leer, lege 2 Sporen auf den gegnerischen Hüter.",
+        "ability_name": "Amatoxin-Schock",
+        "ability": "Füge allen Gegnern und dem gegnerischen Hüter 2 Schaden pro Spore auf ihnen zu. Liegen keine Sporen, lege 2 Sporen auf 1 Ziel.",
+        "evo_condition": "In diesem Zug erfolgte ein Sporen-Durchbruch oder beim Gegner liegen mindestens 3 Sporen.",
+        "flavour": "Seine Amatoxine blockieren die RNA-Polymerase — einer der giftigsten Pilze der Welt.",
+        "res_icon": "MP.png", "art_file": "amanita_phalloides.png",
+    },
+
+    # ══════════════ ERWEITERUNGSWELLE v9.0 — PFLANZEN ══════════════
+    {
+        "code": "PRM-C034", "dextrous_num": "C0034", "file_slug": "Grosse_Brennnessel",
+        "name": "Große Brennnessel", "scientific_name": "Urtica dioica",
+        "faction": "Pflanzen", "rarity": "Common", "role": "Grundlage",
+        "cost": 3, "hp": 4, "act_cost": 1, "is_passive": False,
+        "immediate_short": "1 Symbiose, 1 Schaden",
+        "immediate": "Lege 1 Symbiose auf 1 eigenen Charakter und füge 1 Gegner 1 Schaden zu.",
+        "ability_name": "Brennhaar-Stich",
+        "ability": "Füge 1 Gegner 2 Schaden zu. Für jede Symbiose auf Brennnessel steigt der Schaden um 1 bis maximal 4.",
+        "evo_condition": "Brennnessel trägt mindestens 2 Symbiose.",
+        "flavour": "Feine Kieselsäure-Nadeln injizieren Histamin und Ameisensäure — Schutzwehr und Kinderstube für Falter zugleich.",
+        "res_icon": "WP.png", "art_file": "urtica_dioica.png",
+    },
+    {
+        "code": "PRM-C035", "dextrous_num": "C0035", "file_slug": "Venusfliegenfalle",
+        "name": "Venusfliegenfalle", "scientific_name": "Dionaea muscipula",
+        "faction": "Pflanzen", "rarity": "Uncommon", "role": "Kombo",
+        "cost": 4, "hp": 4, "act_cost": 1, "is_passive": False,
+        "immediate_short": "1 Symbiose weg: 3 Schaden",
+        "immediate": "Entferne 1 eigene Symbiose und füge 1 Gegner 3 Schaden zu. Ohne Symbiose füge 1 Schaden zu.",
+        "ability_name": "Klappfalle",
+        "ability": "Füge 1 Gegner 2 Schaden zu. Liegen auf deinem Feld mindestens 2 Symbiose, füge 4 Schaden zu und ziehe 1 Karte.",
+        "evo_condition": "Auf deinem Feld liegen insgesamt mindestens 3 Symbiose.",
+        "flavour": "Zählt zwei Berührungen ihrer Sinneshaare binnen 20 Sekunden und schließt ihre Falle in einer Zehntelsekunde.",
+        "res_icon": "WP.png", "art_file": "dionaea_muscipula.png",
+    },
+    {
+        "code": "PRM-C036", "dextrous_num": "C0036", "file_slug": "Schwarze_Tollkirsche",
+        "name": "Schwarze Tollkirsche", "scientific_name": "Atropa belladonna",
+        "faction": "Pflanzen", "rarity": "Rare", "role": "Kombo",
+        "cost": 5, "hp": 4, "act_cost": 2, "is_passive": False,
+        "immediate_short": "2 Symbiose (eigen)",
+        "immediate": "Lege 2 Symbiose auf 1 eigenen Charakter.",
+        "ability_name": "Atropin-Entladung",
+        "ability": "Entferne bis zu 2 eigene Symbiose vom Feld: Füge 1 Gegner 2 Schaden plus 2 Schaden pro entfernter Symbiose zu und erschöpfe ihn.",
+        "evo_condition": "Auf deinem Feld liegen mindestens 3 Symbiose oder mindestens 1 Gegner ist erschöpft.",
+        "flavour": "Ihr Atropin weitet die Pupillen und rettet heute in der Notfallmedizin als Gegengift Leben.",
+        "res_icon": "WP.png", "art_file": "atropa_belladonna.png",
+    },
+
+    # ══════════════ ERWEITERUNGSWELLE v9.0 — BAKTERIEN ══════════════
+    {
+        "code": "PRM-C037", "dextrous_num": "C0037", "file_slug": "Vibrio_fischeri",
+        "name": "Vibrio fischeri", "scientific_name": "Vibrio fischeri",
+        "family": "Vibrionaceae",
+        "faction": "Bakterien", "rarity": "Common", "role": "Grundlage",
+        "cost": 2, "hp": 2, "act_cost": 1, "is_passive": False,
+        "immediate_short": "+2 ATP",
+        "immediate": "Erhalte sofort 2 ATP.",
+        "ability_name": "Biolumineszenz",
+        "ability": "Füge 1 Gegner 1 Schaden zu. Hast du mindestens 3 Bakterien auf dem Feld, lege 1 Infektion auf den gegnerischen Hüter.",
+        "evo_condition": "Du hast mindestens 3 Bakterien auf dem Feld.",
+        "flavour": "Leuchtet erst, wenn der Schwarm dicht genug ist — das Paradebeispiel für Quorum Sensing in der Natur.",
+        "res_icon": "ATP.png", "art_file": "vibrio_fischeri.png",
+    },
+    {
+        "code": "PRM-C038", "dextrous_num": "C0038", "file_slug": "Pseudomonas_aeruginosa",
+        "name": "Pseudomonas aeruginosa", "scientific_name": "Pseudomonas aeruginosa",
+        "family": "Pseudomonadaceae",
+        "faction": "Bakterien", "rarity": "Uncommon", "role": "Kombo",
+        "cost": 4, "hp": 4, "act_cost": 1, "is_passive": False,
+        "immediate_short": "1 Infektion auf gegn. Hüter",
+        "immediate": "Lege 1 Infektion auf den gegnerischen Hüter.",
+        "ability_name": "Biofilm-Schwarm",
+        "ability": "Füge 1 Gegner Schaden gleich deiner Bakterienzahl zu bis maximal 4 und lege 1 Infektion auf ihn, oder lege 2 Infektion auf den gegnerischen Hüter.",
+        "evo_condition": "Du hast mindestens 3 Bakterien auf dem Feld oder der gegnerische Hüter trägt Infektion.",
+        "flavour": "Koordiniert im dichten Biofilm gemeinsame Angriffe und trotzt vielen Antibiotika gleichzeitig.",
+        "res_icon": "ATP.png", "art_file": "pseudomonas_aeruginosa.png",
+    },
+    {
+        "code": "PRM-C039", "dextrous_num": "C0039", "file_slug": "Yersinia_pestis",
+        "name": "Yersinia pestis", "scientific_name": "Yersinia pestis",
+        "family": "Yersiniaceae",
+        "faction": "Bakterien", "rarity": "Rare", "role": "Kombo",
+        "cost": 6, "hp": 4, "act_cost": 2, "is_passive": False,
+        "immediate_short": "1 Inf. + 1 Sch. am Hüter",
+        "immediate": "Lege 1 Infektion auf den gegnerischen Hüter und füge ihm 1 Schaden zu.",
+        "ability_name": "Schwarzer Tod",
+        "ability": "Lege 1 Infektion auf den gegnerischen Hüter. Lagen zuvor schon Infektionen dort, erleidet er sofort 2 Schaden.",
+        "evo_condition": "Der gegnerische Hüter trägt mindestens 2 Infektion.",
+        "flavour": "Veränderte im Mittelalter ganze Kontinente — ein extremes Beispiel für rasante bakterielle Ausbreitung.",
+        "res_icon": "ATP.png", "art_file": "yersinia_pestis.png",
+    },
 ]
 
-# ── Ressourcen- & Evolutionskarten (2 — 35-Karten-Grundset!) ─────────────────
+# ── Ressourcen- & Evolutionskarten (2 — 47-Karten-Set v9.0!) ────────────────
 RESOURCES: List[Dict[str, Any]] = [
     {
         "code": "PRM-R001", "file_slug": "Ressource", "symbol": "MP · WP · ATP",
@@ -852,10 +1046,10 @@ RESOURCES: List[Dict[str, Any]] = [
 ]
 
 # ── Pools für Booster-Collation ──────────────────────────────────────────────
-COMMON_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Common"]       # 12
-UNCOMMON_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Uncommon"]   # 9
-RARE_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Rare"]           # 9
-GUARDIAN_CODES = [g["code"] for g in GUARDIANS]                                 # 3
+COMMON_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Common"]       # 15
+UNCOMMON_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Uncommon"]   # 12
+RARE_CODES = [c["code"] for c in CHARACTERS if c["rarity"] == "Rare"]           # 12
+GUARDIAN_CODES = [g["code"] for g in GUARDIANS]                                 # 6
 RESOURCE_CODES = [r["code"] for r in RESOURCES]                                 # 2
 
 
@@ -896,4 +1090,4 @@ if __name__ == "__main__":
     if missing:
         print("  FEHLENDE DATEIEN:", missing)
         raise SystemExit(1)
-    print("  Alle Artworks vorhanden (30 + 3 + 2).")
+    print(f"  Alle Artworks vorhanden ({len(CHARACTERS)} + {len(GUARDIANS)} + {len(RESOURCES)}).")

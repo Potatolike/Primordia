@@ -119,21 +119,24 @@ def page_1() -> Image.Image:
     d.text((PAGE_W // 2, 466), "Das Evolutions-Kartenspiel", font=resolve_serif_font("italic", 52), fill=(248, 224, 132), anchor="mm")
     d.rectangle([PAGE_W // 2 - 190, 526, PAGE_W // 2 + 190, 533], fill=CYAN)
 
-    # 3 Hüter-Portraits im weißen Dextrous-Rahmen
-    pw, ph, gap = 394, 500, 46
-    x0 = (PAGE_W - (3 * pw + 2 * gap)) // 2
+    # 6 Hüter-Portraits im 3×2-Raster (Dextrous-Rahmen)
+    pw, ph, gap_x, gap_y = 380, 260, 42, 24
+    x0 = (PAGE_W - (3 * pw + 2 * gap_x)) // 2
+    y0 = 590
     for i, g in enumerate(GUARDIANS):
-        gx = x0 + i * (pw + gap)
-        d.rounded_rectangle([gx - 6, 604, gx + pw + 6, 610 + ph], radius=22, fill=WHITE, outline=FACTION_HEX[g["faction"]], width=4)
+        row, col = divmod(i, 3)
+        gx = x0 + col * (pw + gap_x)
+        gy = y0 + row * (ph + gap_y)
+        d.rounded_rectangle([gx - 5, gy - 5, gx + pw + 5, gy + ph + 5], radius=18, fill=WHITE, outline=FACTION_HEX[g["faction"]], width=4)
         ap = PATHS["guardian_art"] / g["art_file"]
         if ap.exists():
-            art = ImageOps.fit(Image.open(ap).convert("RGB"), (pw, ph - 82), Image.Resampling.LANCZOS, centering=(0.5, 0.2))
+            art = ImageOps.fit(Image.open(ap).convert("RGB"), (pw, ph - 58), Image.Resampling.LANCZOS, centering=(0.5, 0.2))
             mk = Image.new("L", art.size, 0)
-            ImageDraw.Draw(mk).rounded_rectangle([0, 0, art.width - 1, art.height - 1], radius=16, fill=255)
-            img.paste(art, (gx, 610), mk)
+            ImageDraw.Draw(mk).rounded_rectangle([0, 0, art.width - 1, art.height - 1], radius=14, fill=255)
+            img.paste(art, (gx, gy), mk)
             d = ImageDraw.Draw(img)
-        d.text((gx + pw // 2, 610 + ph - 50), g["faction"].upper(), font=resolve_serif_font("bold", 26), fill=FACTION_HEX[g["faction"]], anchor="mm")
-        d.text((gx + pw // 2, 610 + ph - 20), g["name"], font=resolve_font("regular", 20), fill=INK, anchor="mm")
+        d.text((gx + pw // 2, gy + ph - 38), g["faction"].upper(), font=resolve_serif_font("bold", 20), fill=FACTION_HEX[g["faction"]], anchor="mm")
+        d.text((gx + pw // 2, gy + ph - 16), g["name"], font=resolve_font("regular", 17), fill=INK, anchor="mm")
 
     draw_p(
         d, MARGIN + 60, 1210,
@@ -369,9 +372,9 @@ def page_7() -> Image.Image:
     box(d, MARGIN, y, CW, 248, fill=WHITE, outline=OLIVE, width=3)
     sy = y + 26
     for slot, main, note in [
-        ("Slot 1–4", "4 Common-Charaktere", "aus 12 (4 je Fraktion), keine Duplikate"),
-        ("Slot 5–6", "2 Uncommon-Charaktere", "aus 9 (3 je Fraktion), keine Duplikate"),
-        ("Slot 7", "1 Rare (2/3) oder Hüter (1/3)", "aus 9 Rares oder 3 Hütern"),
+        ("Slot 1–4", "4 Common-Charaktere", "aus 15 (5 je Fraktion), keine Duplikate"),
+        ("Slot 5–6", "2 Uncommon-Charaktere", "aus 12 (4 je Fraktion), keine Duplikate"),
+        ("Slot 7", "1 Rare (2/3) oder Hüter (1/3)", "aus 12 Rares oder 6 Hütern"),
         ("Slot 8–10", "3 Ressourcen / EK", "2× 3-Zonen-Ressource + 1× EK"),
     ]:
         d.text((MARGIN + 28, sy), slot, font=resolve_font("bold", 25), fill=OLIVE)
@@ -382,14 +385,14 @@ def page_7() -> Image.Image:
 
     box(d, MARGIN, y, CW, 134, fill=PARCHMENT_DARK, outline=GOLD, width=3)
     d.text((MARGIN + 28, y + 26), "GARANTIERTE VERTEILUNG (COLLATION-GEPRÜFT)", font=resolve_serif_font("bold", 25), fill=OLIVE_DARK)
-    draw_p(d, MARGIN + 28, y + 64, "20 Booster (€39,80) = Komplettset (35/35).  24er-Display (€39,99) = 240 Karten.  40 Booster = volles Playset (alle 30 Charaktere mind. 3×).  0 Duplikate in Slots 1–7 & mind. 2 Fraktionen pro Booster.", resolve_font("regular", 23), CW - 56, mult=1.24)
+    draw_p(d, MARGIN + 28, y + 64, "24 Booster = Komplettset (47/47).  24er-Display (€39,99) = 240 Karten.  60 Booster = volles Playset (alle 39 Charaktere mind. 3×).  0 Duplikate in Slots 1–7 & mind. 2 Fraktionen pro Booster.", resolve_font("regular", 23), CW - 56, mult=1.24)
     y += 170
 
     d.text((MARGIN, y), "Sealed-Deck-Modus (6 Booster / Spieler)", font=resolve_serif_font("bold", 36), fill=CYAN); y += 54
     box(d, MARGIN, y, CW, 240, fill=WHITE, outline=CYAN, width=3)
     bullets(d, MARGIN + 30, y + 24, [
         "Jeder öffnet 6 Booster (42 Charaktere + 18 Ressourcen/EK).",
-        "Wählt einen gezogenen Hüter (oder frei aus den 3 Basis-Hütern).",
+        "Wählt einen gezogenen Hüter (oder frei aus den 6 Hütern).",
         "Baut ein 24er-Deck — ohne 6-Karten-Splash-Limit!",
         "Splash-Aufschlag (+1 Ressource; Abwurf frei) gilt normal. Auch digital in der Web-App spielbar!",
     ], resolve_font("regular", 24), CW - 60, dot=CYAN, gap=12)
@@ -416,43 +419,43 @@ def page_7() -> Image.Image:
 
 def page_8() -> Image.Image:
     img, d, y = frame(8, "Schnellreferenz", "Alles Wichtige während der Partie auf einer Seite")
-    d.text((MARGIN, y), "Die 3 Hüter", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 50
+    d.text((MARGIN, y), "Die 6 Hüter (2 je Fraktion)", font=resolve_serif_font("bold", 34), fill=OLIVE_DARK); y += 46
     for g in GUARDIANS:
         col = FACTION_HEX[g["faction"]]
         evo_tot = g["res_per_round"] + g["evo_res_bonus"]
-        box(d, MARGIN, y, CW, 200, fill=WHITE, outline=col, width=3)
-        d.rounded_rectangle([MARGIN, y, MARGIN + CW, y + 50], radius=12, fill=col)
-        d.text((MARGIN + 24, y + 25), f"{g['name']} ({g['faction']})", font=resolve_serif_font("bold", 26), fill=WHITE, anchor="lm")
-        d.text((MARGIN + CW - 24, y + 25), f"{g['hp']} HP  |  +{g['res_per_round']} » +{evo_tot} {g['res_type']}/Rd  |  Burst +{g['evo_burst']}", font=resolve_font("bold", 21), fill=PARCHMENT, anchor="rm")
-        draw_p(d, MARGIN + 24, y + 66, f"Basis — {g['ability_name']}: {g['ability']}", resolve_font("regular", 22), CW - 48, mult=1.20)
-        draw_p(d, MARGIN + 24, y + 126, f"Entwickelt — {g['evo_ability_name']}: {g['evo_ability']}", resolve_font("regular", 22), CW - 48, fill=OLIVE_DARK, mult=1.20)
-        y += 220
+        box(d, MARGIN, y, CW, 126, fill=WHITE, outline=col, width=3)
+        d.rounded_rectangle([MARGIN, y, MARGIN + CW, y + 40], radius=10, fill=col)
+        d.text((MARGIN + 22, y + 20), f"{g['name']} ({g['faction']})", font=resolve_serif_font("bold", 22), fill=WHITE, anchor="lm")
+        d.text((MARGIN + CW - 22, y + 20), f"{g['hp']} HP  |  +{g['res_per_round']} » +{evo_tot} {g['res_type']}/Rd  |  Burst +{g['evo_burst']}", font=resolve_font("bold", 18), fill=PARCHMENT, anchor="rm")
+        draw_p(d, MARGIN + 22, y + 48, f"Basis ({g['ability_name']}): {g['ability']}", resolve_font("regular", 18), CW - 44, mult=1.15)
+        draw_p(d, MARGIN + 22, y + 86, f"Entw. ({g['evo_ability_name']}): {g['evo_ability']}", resolve_font("regular", 18), CW - 44, fill=OLIVE_DARK, mult=1.15)
+        y += 136
 
-    y += 14
-    d.text((MARGIN, y), "Zug-Checkliste", font=resolve_serif_font("bold", 36), fill=OLIVE_DARK); y += 50
-    box(d, MARGIN, y, CW, 286, fill=WHITE, outline=OLIVE, width=3)
-    bullets(d, MARGIN + 28, y + 24, [
+    y += 8
+    d.text((MARGIN, y), "Zug-Checkliste", font=resolve_serif_font("bold", 32), fill=OLIVE_DARK); y += 42
+    box(d, MARGIN, y, CW, 240, fill=WHITE, outline=OLIVE, width=3)
+    bullets(d, MARGIN + 26, y + 18, [
         "1. Start: Infektion (dann −1) · Passive · 1 Karte ziehen (P1 überspringt Zug 1).",
         "2. Ressourcen: Beide starten bei 0; gemäß Hüter (+3, entw. +7, kein Verfall).",
-        "3. Aktionen: Rufen (5, 5/5 ersetzen) · Fähigk. (erschöpft) · Evo (erschöpft, bleibt!) · Reaktiv-Schild.",
+        "3. Aktionen: Rufen (max. 5) · Fähigk. (erschöpft) · Evo (erschöpft) · Hüter-Inf. immer · Hüter-Sporen bei leerem Feld.",
         "4. Hüter entw.: Kosten 5 EK » Burst +6 & +7/Zug » Zug endet.",
         "5. Ende: Handlimit 7 · Eigene Erschöpfte aufrichten.",
-    ], resolve_font("regular", 24), CW - 56, dot=OLIVE, mult=1.24, gap=10)
-    y += 322
+    ], resolve_font("regular", 21), CW - 52, dot=OLIVE, mult=1.18, gap=8)
+    y += 260
 
-    grid = [("SIEG A", "10 EK sammeln"), ("SIEG B", "Hüter auf 0 HP"), ("DECK", "24 Char. (max. 3×)"), ("DECK LEER", "Neu mischen −2 HP"), ("FELD / HAND", "max. 5 / max. 7"), ("SPLASH / BASIS", "+1 Res. / 3 Res.")]
-    bw, bh, gp = (CW - 48) // 3, 128, 24
+    grid = [("SIEG A", "10 EK sammeln"), ("SIEG B", "Hüter auf 0 HP"), ("DECK", "24 Char. (max. 3×)"), ("DECK LEER", "Neu mischen −2 HP"), ("FELD / HAND", "max. 5 / max. 7"), ("SPLASH", "+1 Res. (Abw. frei)")]
+    bw, bh, gp = (CW - 48) // 3, 110, 24
     for i, (lbl, val) in enumerate(grid):
         r, c = divmod(i, 3)
         bx, by = MARGIN + c * (bw + gp), y + r * (bh + gp)
         box(d, bx, by, bw, bh, fill=OLIVE_DARK, outline=GOLD, width=2, radius=14)
-        d.text((bx + bw // 2, by + 40), lbl, font=resolve_font("bold", 20), fill=GOLD, anchor="mm")
-        d.text((bx + bw // 2, by + 84), val, font=resolve_serif_font("bold", 28), fill=WHITE, anchor="mm")
+        d.text((bx + bw // 2, by + 34), lbl, font=resolve_font("bold", 19), fill=GOLD, anchor="mm")
+        d.text((bx + bw // 2, by + 72), val, font=resolve_serif_font("bold", 26), fill=WHITE, anchor="mm")
 
-    y += 2 * (bh + gp) + 34
-    box(d, MARGIN, y, CW, 178, fill=OLIVE, outline=CYAN, width=4, radius=20)
-    d.text((PAGE_W // 2, y + 66), "Viel Erfolg, Hüter der Evolution!", font=resolve_serif_font("bold", 44), fill=WHITE, anchor="mm")
-    d.text((PAGE_W // 2, y + 124), f"Primordia v{GAME_META['version']}  ·  {GAME_META['players']}  ·  {GAME_META['duration']}  ·  {GAME_META['age']}", font=resolve_font("regular", 25), fill=PARCHMENT, anchor="mm")
+    y += 2 * (bh + gp) + 22
+    box(d, MARGIN, y, CW, 148, fill=OLIVE, outline=CYAN, width=4, radius=20)
+    d.text((PAGE_W // 2, y + 54), "Viel Erfolg, Hüter der Evolution!", font=resolve_serif_font("bold", 40), fill=WHITE, anchor="mm")
+    d.text((PAGE_W // 2, y + 106), f"Primordia v{GAME_META['version']}  ·  {GAME_META['players']}  ·  {GAME_META['duration']}  ·  {GAME_META['age']}", font=resolve_font("regular", 23), fill=PARCHMENT, anchor="mm")
     return img
 
 

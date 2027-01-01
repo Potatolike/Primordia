@@ -104,20 +104,20 @@ def make_back() -> Image.Image:
     d.text((FINAL_W // 2, y + 46), "Kosten: 5 EK · Burst +6 & +7/Zug · Zug endet", font=resolve_font("regular", 16), fill=WHITE, anchor="mm")
     y += 78
 
-    d.text((x, y), "HÜTER-ÜBERSICHT", font=resolve_serif_font("bold", 20), fill=OLIVE_DARK); y += 26
+    d.text((x, y), "HÜTER-ÜBERSICHT (6 HÜTER)", font=resolve_serif_font("bold", 19), fill=OLIVE_DARK); y += 24
     for g in GUARDIANS:
         col = FACTION_HEX[g["faction"]]
         evo_tot = g["res_per_round"] + g["evo_res_bonus"]
-        d.rounded_rectangle([x, y, x + w, y + 54], radius=10, fill=WHITE, outline=col, width=2)
-        d.text((x + 16, y + 18), f"{g['name']} ({g['faction']})", font=resolve_serif_font("bold", 18), fill=col, anchor="lm")
-        d.text((x + w - 16, y + 18), f"{g['hp']} HP · +{g['res_per_round']}»{evo_tot} {g['res_type']} · Burst +{g['evo_burst']}", font=resolve_font("bold", 15), fill=INK, anchor="rm")
-        d.text((x + 16, y + 40), f"{g['ability_name']}  |  Entw.: {g['evo_ability_name']}", font=resolve_font("regular", 15), fill=MUTED, anchor="lm")
-        y += 60
+        d.rounded_rectangle([x, y, x + w, y + 40], radius=8, fill=WHITE, outline=col, width=2)
+        d.text((x + 14, y + 13), f"{g['name']} ({g['faction']})", font=resolve_serif_font("bold", 15), fill=col, anchor="lm")
+        d.text((x + w - 14, y + 13), f"{g['hp']} HP · +{g['res_per_round']}»{evo_tot} {g['res_type']}", font=resolve_font("bold", 13), fill=INK, anchor="rm")
+        d.text((x + 14, y + 30), f"{g['ability_name']} | Entw.: {g['evo_ability_name']}", font=resolve_font("regular", 13), fill=MUTED, anchor="lm")
+        y += 45
 
-    y += 10
-    d.rounded_rectangle([x, y, x + w, y + 64], radius=12, fill=OLIVE, outline=GOLD, width=2)
-    d.text((FINAL_W // 2, y + 21), "SIEG: 10 EK  ODER  HÜTER 0 HP", font=resolve_serif_font("bold", 20), fill=WHITE, anchor="mm")
-    d.text((FINAL_W // 2, y + 46), "Deck 24 (max. 3×)  ·  Feld 5  ·  Hand 7  ·  Start 5 (1× Mulligan)", font=resolve_font("regular", 16), fill=PARCHMENT, anchor="mm")
+    y += 4
+    d.rounded_rectangle([x, y, x + w, y + 58], radius=12, fill=OLIVE, outline=GOLD, width=2)
+    d.text((FINAL_W // 2, y + 19), "SIEG: 10 EK  ODER  HÜTER 0 HP", font=resolve_serif_font("bold", 19), fill=WHITE, anchor="mm")
+    d.text((FINAL_W // 2, y + 42), "Deck 24 (max. 3×)  ·  Feld 5  ·  Hand 7  ·  Start 5 (1× Mulligan)", font=resolve_font("regular", 15), fill=PARCHMENT, anchor="mm")
     d.text((FINAL_W // 2, SB - 24), "Deck leer » Ablage neu mischen & −2 HP (Erschöpfung)", font=resolve_font("bold", 16), fill=MUTED, anchor="mm")
     return img
 

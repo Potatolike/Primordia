@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#2f3b0c">
-  <meta name="description" content="Primordia v8.1 — Das Evolutions-Kartenspiel. Spiele direkt im Browser gegen KI, lokal oder per direkter WebRTC-P2P-Verbindung — ohne Server.">
-  <title>PRIMORDIA v8.1 — Das Evolutions-Kartenspiel</title>
+  <meta name="description" content="Primordia v9.0 — Das Evolutions-Kartenspiel. Spiele direkt im Browser gegen KI, lokal oder per direkter WebRTC-P2P-Verbindung — ohne Server.">
+  <title>PRIMORDIA v9.0 — Das Evolutions-Kartenspiel</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=8.2.3">
+  <link rel="stylesheet" href="style.css?v=9.0.0">
 </head>
 <body>
   <header class="topbar" id="topbar">
     <div class="brand" data-nav="home">
       <div class="brand-mark">P</div>
       <div>
-        <h1>PRIMORDIA <span class="ver">v8.1</span></h1>
+        <h1>PRIMORDIA <span class="ver">v9.0</span></h1>
         <p class="subtitle">Ohne Server · KI · Lokal · WebRTC-P2P</p>
       </div>
     </div>
@@ -37,7 +37,7 @@
     <section id="tab-home" class="tab-panel active" role="tabpanel">
       <div class="hero">
         <div class="hero-copy">
-          <span class="hero-badge">EDITION v7.1 · DEUTSCH · AB 12 JAHREN</span>
+          <span class="hero-badge">EDITION v9.0 · DEUTSCH · AB 12 JAHREN</span>
           <h2>Das Evolutions-Kartenspiel — direkt im Browser spielbar.</h2>
           <p>Pilze, Pflanzen und Bakterien kämpfen mit persistenten Ressourcen um <strong>10 Evolutionskarten</strong> oder den <strong>K.O.</strong> des gegnerischen Hüters. Läuft zu 100 % in deinem Browser — ganz ohne eigenen Server, ideal für Handy, Tablet, PC &amp; GitHub Pages.</p>
           <div class="hero-ctas">
@@ -49,8 +49,8 @@
             <span>2 Spieler</span>
             <span>20–30 Min.</span>
             <span>Ab 12 Jahren</span>
-            <span>35 Karten</span>
-            <span>6 Grundlage + 4 Kombo</span>
+            <span>47 Karten</span>
+            <span>6 Hüter · 39 Charaktere</span>
           </div>
         </div>
         <div class="hero-cards">
@@ -118,7 +118,7 @@
           </div>
           <div class="card-panel">
             <h3>24er-Display (€39,99)</h3>
-            <p class="small muted">240 Karten. <strong>20 Booster</strong> garantieren das Komplettset (35/35), <strong>40 Booster</strong> das volle Playset (alle 30 Charaktere mind. 3×).</p>
+            <p class="small muted">240 Karten. <strong>24 Booster</strong> garantieren das Komplettset (47/47), <strong>60 Booster</strong> das volle Playset (alle 39 Charaktere mind. 3×).</p>
           </div>
           <div class="card-panel">
             <h3>Sealed (6 Booster)</h3>
@@ -138,7 +138,7 @@
       <div id="lobby-view" class="lobby-grid">
         <div class="card-panel">
           <h2>Spielen &amp; Testen</h2>
-          <p class="small muted">Läuft zu 100 % lokal in deinem Browser — alle 30 Fähigkeiten, 30 Abwurfeffekte, 30 Evolutionen, 3 Hüter &amp; 2-HP-Deckerschöpfung inklusive.</p>
+          <p class="small muted">Läuft zu 100 % lokal in deinem Browser — alle 39 Fähigkeiten, 39 Abwurfeffekte, 39 Evolutionen, 6 Hüter &amp; 2-HP-Deckerschöpfung inklusive.</p>
           <div class="deck-summary-box">
             <div>
               <span class="label">Aktives Deck</span>
@@ -239,13 +239,13 @@
         </div>
 
         <aside class="card-panel lobby-side">
-          <h3>Schnellregeln v8.1 (Playtest)</h3>
+          <h3>Schnellregeln v9.0 (Erweiterung)</h3>
           <ul class="rule-list">
-            <li><strong>Einfacher Start:</strong> Beide starten bei <strong>0 Res.</strong> und ziehen <strong>+3/Zug</strong> (entw. +7, Burst +6). P1 zieht in Zug 1 keine Karte.</li>
-            <li><strong>Schlanke Skala:</strong> Kosten 3–7, Aktiv 0–3, Basisaktion <strong>3 Res.</strong> · Fremdkarten <strong>+1 Res.</strong> (Abwurf frei!).</li>
-            <li><strong>Erschöpft (90°):</strong> Negativer Effekt nach <strong>Fähigkeit, Evolution oder Gegner-Effekt</strong> — durch Reinigen entfernbar! Richtet sich am eigenen Zugende auf.</li>
-            <li><strong>Hüter-Fähigkeit (kein Doppel-Knopf):</strong> Paulina (3 MP: 1 Spore) und Staphylus (3 ATP: 1 Infektion) beliebig oft; Bettina passiv (+1 Symbiose auf 1. Ruf).</li>
-            <li><strong>Nur reaktive Schildkarten:</strong> Entstehen nur durch Handkarten-Abwurf im Gegnerzug (Live-Reaktionsfenster!).</li>
+            <li><strong>47 Karten:</strong> 39 Charaktere (13/Fraktion) &amp; 6 Hüter (2/Fraktion). Beide starten bei <strong>0 Res.</strong> (+3/Zug, entw. +7, Burst +6).</li>
+            <li><strong>Hüter-Infektion:</strong> Infektion kann <strong>immer</strong> auf Gegner oder direkt auf den gegnerischen Hüter gelegt werden!</li>
+            <li><strong>Hüter-Sporen:</strong> Bei leerem Gegnerfeld gehen Sporen direkt auf den gegnerischen Hüter (3 Sporen = 4 Sch., Paulina entw. 5).</li>
+            <li><strong>Reinigen:</strong> Entfernt auch Infektion &amp; Sporen vom eigenen Hüter (Schimmel, Weide, Lactobacillus).</li>
+            <li><strong>Erschöpft (90°):</strong> Nach <strong>Fähigkeit, Evolution oder Gegner-Effekt</strong> — reinigbar! Richtet sich am eigenen Zugende auf.</li>
             <li><strong>Hüter entwickeln (5 EK):</strong> Leuchtender Button auf deinem Hüter! Kosten: 5 EK, sofort +6 MP/WP/ATP und +7/Zug. Zug endet.</li>
             <li><strong>Deck leer:</strong> Ablage neu mischen = <strong>−2 HP</strong>.</li>
           </ul>
@@ -427,7 +427,7 @@
 
       <div class="card-panel">
         <div class="section-head">
-          <h3>Sammlung: <span id="col-progress">0 / 35</span></h3>
+          <h3>Sammlung: <span id="col-progress">0 / 47</span></h3>
           <span class="small muted" id="packs-opened">0 Booster geöffnet</span>
         </div>
         <div class="progress-bar"><div id="col-bar" class="progress-fill"></div></div>
@@ -456,14 +456,14 @@
       <div class="card-panel">
         <div class="section-head">
           <div>
-            <h2>Kartengalerie (35 Karten)</h2>
+            <h2>Kartengalerie (47 Karten)</h2>
             <p class="small muted">Tippe auf eine Karte für die Großansicht mit allen Regeltexten.</p>
           </div>
         </div>
         <div class="filter-bar">
           <div class="gal-pills" id="gal-pills">
-            <button class="pill-btn active" data-gf="ALL">Alle (35)</button>
-            <button class="pill-btn" data-gf="Hüter">Hüter (3)</button>
+            <button class="pill-btn active" data-gf="ALL">Alle (47)</button>
+            <button class="pill-btn" data-gf="Hüter">Hüter (6)</button>
             <button class="pill-btn" data-gf="Pilze">Pilze</button>
             <button class="pill-btn" data-gf="Pflanzen">Pflanzen</button>
             <button class="pill-btn" data-gf="Bakterien">Bakterien</button>
@@ -477,7 +477,7 @@
   </main>
 
   <footer class="site-footer">
-    Primordia v7.1 — Das Evolutions-Kartenspiel · 2 Spieler · 20–30 Min. · Ab 12 Jahren · Läuft 100 % im Browser (WebRTC-P2P, ohne Server).
+    Primordia v9.0 — Das Evolutions-Kartenspiel · 2 Spieler · 20–30 Min. · Ab 12 Jahren · Läuft 100 % im Browser (WebRTC-P2P, ohne Server).
   </footer>
 
   <!-- Mobile Bottom Navigation -->
@@ -554,7 +554,7 @@
   <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal-card modal-wide help-card">
       <button class="zoom-close" id="help-close" aria-label="Hilfe schließen">×</button>
-      <h2 id="help-title">Schnellhilfe &amp; Steuerung (v8.1)</h2>
+      <h2 id="help-title">Schnellhilfe &amp; Steuerung (v9.0)</h2>
       <div class="help-controls-box">
         <div><strong>Karte vergrößern:</strong> Rechtsklick, gedrückt halten (~0,4 s), Bild-Klick, <code>?</code>-Button oder Taste <code>i</code> (auf fokussierter Karte)</div>
         <div><strong>Abbrechen / Schließen:</strong> <code>Esc</code> schließt Fenster oder bricht Zielauswahl ab</div>
@@ -579,9 +579,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=8.2.3"></script>
-  <script src="engine.js?v=8.2.3"></script>
-  <script src="p2p.js?v=8.2.3"></script>
-  <script src="app.js?v=8.2.3"></script>
+  <script src="data.js?v=9.0.0"></script>
+  <script src="engine.js?v=9.0.0"></script>
+  <script src="p2p.js?v=9.0.0"></script>
+  <script src="app.js?v=9.0.0"></script>
 </body>
 </html>

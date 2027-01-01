@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Primordia v8.1 — Master-Build & Prüfpipeline.
+Primordia v9.0 — Master-Build & Prüfpipeline.
 Führt Platzhalter-Check, alle Generatoren, Exporte, den Web-App-Build (GitHub-Pages-fertig)
 und den automatisierten Web-App-E2E-Test aus.
 """
@@ -15,15 +15,15 @@ ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 
 STEPS = [
-    ("Artwork-Check (30/30 original Haeckel×Ghibli vorhanden)", [PY, "scripts/generate_placeholders.py"]),
-    ("Karten (35 PNG + Bleed + 35×2 WebP)", [PY, "scripts/render_cards.py"]),
-    ("Heimdruckbögen A4 (4 Seiten)", [PY, "scripts/render_print_sheets.py"]),
+    ("Artwork-Check (39/39 Charaktere & 6/6 Hüter vorhanden)", [PY, "scripts/generate_placeholders.py"]),
+    ("Karten (47 PNG + Bleed + 47×2 WebP)", [PY, "scripts/render_cards.py"]),
+    ("Heimdruckbögen A4 (6 Seiten)", [PY, "scripts/render_print_sheets.py"]),
     ("Tokens A4, Spielmatte A3 & Playtest-Bogen", [PY, "scripts/render_tokens_playmat.py"]),
     ("Regelheft A5 (8 Seiten + PDF)", [PY, "scripts/render_rulebook.py"]),
     ("Spieler-Referenzkarte (Vorder-/Rückseite)", [PY, "scripts/render_reference.py"]),
     ("Sammelordner (3 A4-Seiten)", [PY, "scripts/render_binder.py"]),
     ("Booster-Wrapper & 24er-Display-Box", [PY, "scripts/render_packaging.py"]),
-    ("Booster-Collation (20 / 24 / 40 Packs)", [PY, "scripts/generate_collation.py", "--all"]),
+    ("Booster-Collation (24 / 36 / 60 Packs)", [PY, "scripts/generate_collation.py", "--all"]),
     ("Druckerei CMYK-TIFFs & A3-Bögen (3×4)", [PY, "scripts/export_pod.py"]),
     ("Excel & Dextrous-CSVs", [PY, "scripts/export_spreadsheets.py"]),
     ("Web-App Daten exportieren (website/data.js)", [PY, "scripts/build_website.py"]),
@@ -33,20 +33,21 @@ STEPS = [
 
 def audit_outputs() -> None:
     checks = [
-        ("art/characters", "*.png", 30),
-        ("karten/einzelkarten", "*.png", 35),
-        ("karten/mit_beschnitt", "*.png", 38),
+        ("art/characters", "*.png", 39),
+        ("art/guardians", "*.png", 6),
+        ("karten/einzelkarten", "*.png", 47),
+        ("karten/mit_beschnitt", "*.png", 50),
         ("karten/daten/dextrous_csv", "*.csv", 3),
         ("karten/daten/booster_collation", "packs_*.json", 3),
-        ("druck/heimdruck", "*.png", 7),
+        ("druck/heimdruck", "*.png", 9),
         ("druck/heimdruck/regelheft", "page_*.png", 8),
         ("druck/heimdruck/referenz", "*.png", 2),
         ("druck/heimdruck/sammelordner", "*.png", 3),
-        ("druck/druckerei/cmyk_karten", "*.tif", 38),
-        ("druck/druckerei/a3_boegen", "*.tif", 4),
+        ("druck/druckerei/cmyk_karten", "*.tif", 50),
+        ("druck/druckerei/a3_boegen", "*.tif", 5),
         ("druck/druckerei/verpackung", "*.png", 3),
-        ("website/cards", "*.webp", 35),
-        ("website/thumbnails", "*.webp", 35),
+        ("website/cards", "*.webp", 47),
+        ("website/thumbnails", "*.webp", 47),
     ]
     print("\n=== OUTPUT-AUDIT ===")
     ok = True
@@ -81,7 +82,7 @@ def audit_outputs() -> None:
 def main() -> None:
     t0 = time.time()
     print("=" * 64)
-    print("  PRIMORDIA v8.1 — VOLLSTÄNDIGE BUILD-PIPELINE")
+    print("  PRIMORDIA v9.0 — VOLLSTÄNDIGE BUILD-PIPELINE")
     print("=" * 64)
     for idx, (label, cmd) in enumerate(STEPS, 1):
         print(f"\n[{idx}/{len(STEPS)}] {label}")

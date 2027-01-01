@@ -131,6 +131,7 @@
       ];
       if (lp.guardianEvolved) badges.push(`<span class="stat-badge stat-evo">ENTWICKELT</span>`);
       if (lp.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf">▲ ${lp.guardianInfektion} Infektion</span>`);
+      if (lp.guardianSpores > 0) badges.push(`<span class="stat-badge stat-sp">● ${lp.guardianSpores}/3 Sporen</span>`);
       if (lp.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield">🛡 ${lp.guardianShieldCards} Schild</span>`);
       if (lp.comebackActive) badges.push(`<span class="stat-badge stat-comeback">🔥 Unter Druck (+1)</span>`);
       liveEl.innerHTML = `<div class="zoom-live-title">Hüter-Status (${esc(lp.name)})</div><div class="zoom-live-badges">${badges.join("")}</div><div class="zoom-live-note">Deck: ${lp.deckCount} · Hand: ${lp.handCount} · Ablage: ${lp.discardCount}</div>`;
@@ -522,9 +523,16 @@
   }
 
   function initLobby() {
+    const aiSel = $("ai-faction");
+    if (aiSel) {
+      const monoPresets = DATA.presets.filter(p => !p.splash);
+      aiSel.innerHTML = monoPresets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")
+        + `<option value="random">Zufälliger Hüter</option>`;
+    }
+
     const sel = $("local-p2-preset");
     sel.innerHTML = DATA.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
-    sel.value = DATA.presets[1].id;
+    sel.value = DATA.presets[2]?.id || DATA.presets[1].id;
 
     $("lobby-glossary").innerHTML = DATA.glossary.map(g =>
       `<div class="g-item"><strong>${esc(g.term)}</strong>: ${esc(g.short)}</div>`
@@ -613,17 +621,18 @@
     stopAiPlayback();
     const v = ENG.validateDeck(state.guardianCode, state.deck, state.isSealed);
     if (!v.ok) { alert(v.msg); return; }
-    let aiFac = $("ai-faction").value;
-    if (!["Pilze", "Pflanzen", "Bakterien"].includes(aiFac)) {
-      aiFac = ["Pilze", "Pflanzen", "Bakterien"][Math.floor(Math.random() * 3)];
-    }
-    const aiDeck = ENG.makePresetDeck(aiFac, false);
+    let aiChoice = $("ai-faction").value;
+    const monoPresets = DATA.presets.filter(p => !p.splash);
+    const chosenPreset = monoPresets.find(p => p.id === aiChoice)
+      || monoPresets.find(p => p.faction === aiChoice)
+      || monoPresets[Math.floor(Math.random() * monoPresets.length)];
+    const aiDeck = { guardianCode: chosenPreset.guardianCode, deck: [...chosenPreset.deck] };
     const me = currentDeckInfo();
     state.mode = "ai";
-    state.lastConfig = { aiFac };
+    state.lastConfig = { aiFac: chosenPreset.id };
     state.viewerIdx = 0;
     state.mulliganSelected.clear();
-    state.rawState = ENG.newGame(me.guardianCode, me.deck, aiDeck.guardianCode, aiDeck.deck, me.name, `KI (${aiFac})`, null, {
+    state.rawState = ENG.newGame(me.guardianCode, me.deck, aiDeck.guardianCode, aiDeck.deck, me.name, `KI (${GUARD_MAP[chosenPreset.guardianCode].name})`, null, {
       interactiveReactions: true,
       reactionEnabled: [state.reactionsOn, false],
     });
@@ -745,15 +754,24 @@
     syncModalBodyLock();
   });
 
-  function beginTarget(prompt, validOwn, validOpp, makeAction, excludeUids = null) {
+  function beginTarget(prompt, validOwn, validOpp, makeAction, opts = null) {
     const g = state.view;
     const self = g.players[g.viewerIdx];
     const opp = g.players[1 - g.viewerIdx];
-    const excl = excludeUids instanceof Set ? excludeUids : new Set(excludeUids || []);
-    const hasOwn = validOwn && self.board.some(c => !excl.has(c.uid));
-    const hasOpp = validOpp && opp.board.some(c => !excl.has(c.uid));
+    let excl = new Set();
+    let allowOppGuardian = false;
+    let allowOwnGuardian = false;
+    if (opts instanceof Set || Array.isArray(opts)) {
+      excl = opts instanceof Set ? opts : new Set(opts);
+    } else if (opts && typeof opts === "object") {
+      excl = opts.excludeUids instanceof Set ? opts.excludeUids : new Set(opts.excludeUids || []);
+      allowOppGuardian = Boolean(opts.allowOppGuardian);
+      allowOwnGuardian = Boolean(opts.allowOwnGuardian);
+    }
+    const hasOwn = (validOwn && self.board.some(c => !excl.has(c.uid))) || (allowOwnGuardian && !excl.has(ENG.OWN_GUARDIAN_UID));
+    const hasOpp = (validOpp && opp.board.some(c => !excl.has(c.uid))) || (allowOppGuardian && !excl.has(ENG.OPP_GUARDIAN_UID));
     if (!hasOwn && !hasOpp) { sendAction(makeAction(null)); return; }
-    state.pendingTarget = { prompt, validOwn, validOpp, makeAction, excludeUids: excl };
+    state.pendingTarget = { prompt, validOwn, validOpp, makeAction, excludeUids: excl, allowOppGuardian, allowOwnGuardian };
     renderGame();
   }
 
@@ -873,11 +891,16 @@
       }
     }
     if (pl.guardianInfektion > 0) badges.push(`<span class="stat-badge stat-inf" title="1 Sch./Zug, dann −1">▲ ${pl.guardianInfektion} Inf.</span>`);
+    if (pl.guardianSpores > 0) badges.push(`<span class="stat-badge stat-sp" title="3 Sporen = 4 Sch. am Hüter (5 mit ent. Paulina)">● ${pl.guardianSpores}/3 Sp</span>`);
     if (pl.guardianShieldCards > 0) badges.push(`<span class="stat-badge stat-shield" title="Verdeckte Schildkarte: fängt nächsten Schaden/Effekt ab">🛡 ${pl.guardianShieldCards} Schild</span>`);
     if (pl.comebackActive) badges.push(`<span class="stat-badge stat-comeback" title="Unter Druck: HP ≤ 8 oder Gegner hat 6+ EK & liegt vorn (+1 Res. zu Zugbeginn)">🔥 Unter Druck (+1)</span>`);
+    const pt = state.pendingTarget;
+    const canTargetG = Boolean(pt && ((isOpp && pt.allowOppGuardian && !pt.excludeUids.has(ENG.OPP_GUARDIAN_UID)) || (!isOpp && pt.allowOwnGuardian && !pt.excludeUids.has(ENG.OWN_GUARDIAN_UID))));
+    container.classList.toggle("targetable", canTargetG);
     const gAbName = pl.guardianEvolved ? gc.evoAbilityName : gc.abilityName;
     const gAbText = pl.guardianEvolved ? gc.evoAbility : gc.ability;
     container.innerHTML = `
+      ${canTargetG ? '<div class="target-pill">HÜTER WÄHLEN</div>' : ""}
       <div class="g-info" data-card-code="${pl.guardianCode}" data-card-side="${isOpp ? "opp" : "self"}" tabindex="0">
         <div class="card-thumb-wrap">
           <img class="g-thumb" src="${gc.thumb}" alt="${esc(pl.guardianName)}" data-zoom="${pl.guardianCode}">
@@ -889,7 +912,18 @@
         </div>
       </div>
       <div class="g-stats">${badges.join("")}</div>`;
-    container.querySelector("[data-zoom]").addEventListener("click", () => {
+    if (canTargetG) {
+      container.onclick = () => {
+        const gUid = isOpp ? ENG.OPP_GUARDIAN_UID : ENG.OWN_GUARDIAN_UID;
+        const nextAct = pt.makeAction(gUid);
+        if (nextAct) sendAction(nextAct);
+      };
+    } else {
+      container.onclick = null;
+    }
+    container.querySelector("[data-zoom]").addEventListener("click", e => {
+      if (canTargetG) return;
+      e.stopPropagation();
       openZoom(pl.guardianCode, { code: pl.guardianCode, isGuardian: true, livePlayer: pl });
     });
     const evoStripBtn = container.querySelector("#btn-g-evo-strip");
@@ -952,7 +986,7 @@
           const selfPlayer = state.view.players[state.view.viewerIdx];
           const selfPool = selfPlayer.resPool;
           const dis = c.tapped || selfPool < c.effActCost;
-          const hasGuardDisc = selfPlayer.faction === "Pilze" && selfPlayer.guardianEvolved && !selfPlayer.firstActDiscountUsed && !c.freeReady && c.actCost > 0 && c.effActCost < c.actCost;
+          const hasGuardDisc = selfPlayer.guardianCode === "PRM-G001" && selfPlayer.guardianEvolved && !selfPlayer.firstActDiscountUsed && !c.freeReady && c.actCost > 0 && c.effActCost < c.actCost;
           const btnLbl = c.tapped ? "↻ Erschöpft"
             : c.freeReady ? "⚡ Gratis (ersch.)"
             : hasGuardDisc ? (c.effActCost === 0 ? "⚡ Gratis* (ersch.)" : `⚡ ${c.effActCost} ${pl.resType}*`)
@@ -1011,12 +1045,24 @@
       if (!c) return;
       const oppBoard = state.view.players[1 - state.view.viewerIdx].board;
       const ownCodes = new Set(["PRM-C002", "PRM-C013", "PRM-C019", "PRM-C029"]);
+      const ownCleanseCodes = new Set(["PRM-C002", "PRM-C013"]);
+      const oppGuardianInfCodes = new Set(["PRM-C021", "PRM-C026", "PRM-C028", "PRM-C038"]);
       const twoOwnCodes = new Set(["PRM-C011"]);
-      const twoOppCodes = new Set(["PRM-C004", "PRM-C022", "PRM-C024"]);
+      const twoOppCodes = new Set(["PRM-C004", "PRM-C024"]);
       const ownAndOppCodes = new Set(["PRM-C020"]);
-      const noTargetCodes = new Set(["PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C023", "PRM-C025", "PRM-C030"]);
+      const noTargetCodes = new Set(["PRM-C007", "PRM-C008", "PRM-C009", "PRM-C018", "PRM-C023", "PRM-C025", "PRM-C030", "PRM-C033", "PRM-C039"]);
       if (noTargetCodes.has(c.code)) {
         sendAction({ type: "activate", cardUid: c.uid });
+      } else if (c.code === "PRM-C022") {
+        // Streptomyces: bis zu 2 Gegner ODER gegnerischer Hüter!
+        if (oppBoard.length >= 2) {
+          beginTarget(`${c.name}: 1. Ziel (Gegner oder Hüter)`, false, true, tid1 => {
+            beginTarget(`${c.name}: 2. Ziel (Gegner oder Hüter)`, false, true, tid2 => ({ type: "activate", cardUid: c.uid, targetUids: [tid1, tid2] }), { excludeUids: [tid1], allowOppGuardian: true });
+            return null;
+          }, { allowOppGuardian: true });
+        } else {
+          beginTarget(`${c.name}: Ziel (Gegner oder Hüter)`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }), { allowOppGuardian: true });
+        }
       } else if (twoOwnCodes.has(c.code)) {
         if (pl.board.length >= 3) {
           beginTarget(`${c.name}: 1. eigenen Charakter wählen`, true, false, tid1 => {
@@ -1043,8 +1089,12 @@
           }
           return { type: "activate", cardUid: c.uid, targetUid: ownTid };
         });
+      } else if (ownCleanseCodes.has(c.code)) {
+        beginTarget(`${c.name}: Eigenen Charakter oder eigenen Hüter reinigen`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }), { allowOwnGuardian: true });
       } else if (ownCodes.has(c.code)) {
         beginTarget(`${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
+      } else if (oppGuardianInfCodes.has(c.code)) {
+        beginTarget(`${c.name}: Gegner oder gegnerischen Hüter wählen`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }), { allowOppGuardian: true });
       } else {
         beginTarget(`${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "activate", cardUid: c.uid, targetUid: tid }));
       }
@@ -1059,9 +1109,10 @@
     const box = $("action-buttons");
     if (!isMyTurn) { box.innerHTML = `<span class="small">Warte auf Gegner… (Reaktionen sind aktiv)</span>`; return; }
     let html = "";
-    if (self.faction === "Pilze") {
-      html += `<button class="btn btn-sm btn-primary" id="act-guard-1" title="Beliebig oft pro Zug nutzbar" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>Myzel-Netzwerk (3 MP): +1 Spore</button>`;
-    } else if (self.faction === "Pflanzen") {
+    const mySym = self.board.reduce((s, c) => s + c.symbiose, 0);
+    if (self.guardianCode === "PRM-G001") {
+      html += `<button class="btn btn-sm btn-primary" id="act-guard-1" title="Beliebig oft pro Zug (bei leerem Feld auf gegn. Hüter)" ${self.resPool < 3 ? "disabled" : ""}>Myzel-Netzwerk (3 MP): +1 Spore</button>`;
+    } else if (self.guardianCode === "PRM-G002") {
       if (self.guardianEvolved) {
         if (!self.guardianUsed) {
           html += `<button class="btn btn-sm btn-primary" id="act-guard-heal" title="1× pro Zug: 2 HP heilen + 2 Schaden" ${self.resPool < 2 ? "disabled" : ""}>Wurzelgeflecht (2 WP, 1×)</button>`;
@@ -1071,11 +1122,40 @@
       } else {
         html += `<span class="small" style="opacity:.85" title="Bettina Eichler: Dein erster gerufener Charakter pro Zug startet mit 1 Symbiose.">Hüter passiv (+1 Symbiose)</span>`;
       }
-    } else {
+    } else if (self.guardianCode === "PRM-G003") {
       if (self.guardianEvolved && !self.guardianUsed) {
-        html += `<button class="btn btn-sm btn-primary" id="act-guard-aoe" title="1× pro Zug: 1 Infektion auf alle Gegner" ${self.resPool < 2 || !opp.board.length ? "disabled" : ""}>Resistenz (2 ATP, 1×): alle</button>`;
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-aoe" title="1× pro Zug: 1 Infektion auf alle Gegner und den gegn. Hüter" ${self.resPool < 2 ? "disabled" : ""}>Resistenz (2 ATP, 1×): alle</button>`;
       }
-      html += `<button class="btn btn-sm btn-ghost-light" id="act-guard-inf" title="Beliebig oft pro Zug nutzbar" ${self.resPool < 3 || !opp.board.length ? "disabled" : ""}>Biofilm (3 ATP): +1 Infektion</button>`;
+      html += `<button class="btn btn-sm btn-ghost-light" id="act-guard-inf" title="Beliebig oft pro Zug: Gegner oder gegn. Hüter" ${self.resPool < 3 ? "disabled" : ""}>Biofilm (3 ATP): +1 Infektion</button>`;
+    } else if (self.guardianCode === "PRM-G004") {
+      if (self.guardianEvolved) {
+        if (!self.guardianUsed) {
+          html += `<button class="btn btn-sm btn-primary" id="act-guard-mykos" title="1× pro Zug: 1 Spore auf bis zu 2 Gegner oder Hüter" ${self.resPool < 2 ? "disabled" : ""}>Myzel-Ausbruch (2 MP, 1×)</button>`;
+        } else {
+          html += `<span class="small" style="opacity:.8">Myzel-Ausbruch genutzt</span>`;
+        }
+      } else {
+        html += `<span class="small" style="opacity:.85" title="Dr. Henrik Mykos: Nach jedem Sporen-Durchbruch 1 Karte ziehen & +2 MP.">Sporen-Echo passiv</span>`;
+      }
+    } else if (self.guardianCode === "PRM-G005") {
+      if (self.guardianEvolved && !self.guardianUsed) {
+        html += `<button class="btn btn-sm btn-primary" id="act-guard-crown" title="1× pro Zug: +1 Symbiose & Schaden = Symbiose (max. 5)" ${self.resPool < 2 ? "disabled" : ""}>Dornenkrone (2 WP, 1×)</button>`;
+      }
+      if (!self.guardianUsed) {
+        html += `<button class="btn btn-sm btn-ghost-light" id="act-guard-sting" title="1× pro Zug: +1 Symbiose auf 1 eigenen Charakter" ${!self.board.length ? "disabled" : ""}>Blütenstachel (0 WP, 1×)</button>`;
+      } else {
+        html += `<span class="small" style="opacity:.8">Hüter genutzt</span>`;
+      }
+    } else if (self.guardianCode === "PRM-G006") {
+      if (self.guardianEvolved) {
+        if (!self.guardianUsed) {
+          html += `<button class="btn btn-sm btn-primary" id="act-guard-kolon" title="1× pro Zug: Schaden = gegn. Hüter-Infektion (max. 4)" ${self.resPool < 2 || opp.guardianInfektion < 1 ? "disabled" : ""}>Sepsis-Schock (2 ATP, 1×)</button>`;
+        } else {
+          html += `<span class="small" style="opacity:.8">Sepsis-Schock genutzt</span>`;
+        }
+      } else {
+        html += `<span class="small" style="opacity:.85" title="Dr. Viktor Kolon: Bei ≥3 Bakterien zu Zugbeginn +1 ATP & +1 Hüter-Infektion.">Quorum Sensing passiv</span>`;
+      }
     }
     if (!self.guardianEvolved && self.ek >= DATA.meta.evoGuardianCost) {
       html += `<button class="btn btn-sm btn-evo-pulse" id="act-evo-g">🧬 Hüter entw. (5 EK)</button>`;
@@ -1084,7 +1164,10 @@
     box.innerHTML = html;
 
     const bind = (id, fn) => { const e = $(id); if (e) e.addEventListener("click", fn); };
-    bind("act-guard-1", () => beginTarget("Myzel-Netzwerk: Gegner für 1 Spore", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
+    bind("act-guard-1", () => {
+      if (opp.board.length > 0) beginTarget("Myzel-Netzwerk: Gegner für 1 Spore", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid }));
+      else sendAction({ type: "guardian_ability", mode: "default", targetUid: ENG.OPP_GUARDIAN_UID });
+    });
     bind("act-guard-heal", () => beginTarget("Wurzelgeflecht: Eigenes Ziel für +2 HP", true, false, ownTid => {
       if (opp.board.length > 0) {
         beginTarget("Wurzelgeflecht: Gegner für 2 Schaden", false, true, oppTid => ({ type: "guardian_ability", targetUid: ownTid, targetUid2: oppTid }));
@@ -1093,7 +1176,26 @@
       return { type: "guardian_ability", targetUid: ownTid };
     }));
     bind("act-guard-aoe", () => sendAction({ type: "guardian_ability", mode: "aoe" }));
-    bind("act-guard-inf", () => beginTarget("Biofilm: Gegner für 1 Infektion", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid })));
+    bind("act-guard-inf", () => beginTarget("Biofilm: Gegner oder gegn. Hüter für 1 Infektion", false, true, tid => ({ type: "guardian_ability", mode: "default", targetUid: tid }), { allowOppGuardian: true }));
+    bind("act-guard-mykos", () => {
+      if (opp.board.length >= 2) {
+        beginTarget("Myzel-Ausbruch: 1. Gegner für 1 Spore", false, true, tid1 => {
+          beginTarget("Myzel-Ausbruch: 2. Gegner für 1 Spore", false, true, tid2 => ({ type: "guardian_ability", targetUids: [tid1, tid2] }), [tid1]);
+          return null;
+        });
+      } else {
+        sendAction({ type: "guardian_ability", mode: "default" });
+      }
+    });
+    bind("act-guard-sting", () => beginTarget("Blütenstachel: Eigenen Charakter für +1 Symbiose", true, false, ownTid => ({ type: "guardian_ability", mode: "sting", targetUid: ownTid })));
+    bind("act-guard-crown", () => beginTarget("Dornenkrone: Eigenen Charakter für +1 Symbiose", true, false, ownTid => {
+      if (opp.board.length > 0) {
+        beginTarget("Dornenkrone: Gegner für Schaden", false, true, oppTid => ({ type: "guardian_ability", mode: "crown", targetUid: ownTid, targetUid2: oppTid }));
+        return null;
+      }
+      return { type: "guardian_ability", mode: "crown", targetUid: ownTid };
+    }));
+    bind("act-guard-kolon", () => sendAction({ type: "guardian_ability", mode: "default" }));
     bind("act-evo-g", () => { if (confirm("Hüter entwickeln? Kosten: 5 EK, sofort +6 " + self.resType + " und Zug endet.")) sendAction({ type: "evolve_guardian" }); });
     bind("act-end", () => sendAction({ type: "end_turn" }));
   }
@@ -1142,10 +1244,14 @@
     box.querySelectorAll("[data-disc]").forEach(el => el.addEventListener("click", () => {
       const c = self.hand.find(x => x.uid === el.dataset.disc);
       if (!c) return;
-      const ownTgt = new Set(["PRM-C002", "PRM-C003", "PRM-C005", "PRM-C011", "PRM-C013", "PRM-C016", "PRM-C020", "PRM-C025", "PRM-C029"]);
-      const oppTgt = new Set(["PRM-C004", "PRM-C008", "PRM-C010", "PRM-C012", "PRM-C021", "PRM-C022", "PRM-C024", "PRM-C026", "PRM-C028"]);
-      if (ownTgt.has(c.code) && self.board.length > 0) beginTarget(`Abwurf ${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
-      else if (oppTgt.has(c.code) && opp.board.length > 0) beginTarget(`Abwurf ${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
+      const ownCleanse = new Set(["PRM-C002", "PRM-C013", "PRM-C025"]);
+      const ownTgt = new Set(["PRM-C003", "PRM-C005", "PRM-C011", "PRM-C016", "PRM-C020", "PRM-C029", "PRM-C034", "PRM-C036"]);
+      const oppInfTgt = new Set(["PRM-C021"]);
+      const oppTgt = new Set(["PRM-C004", "PRM-C008", "PRM-C010", "PRM-C012", "PRM-C022", "PRM-C024", "PRM-C026", "PRM-C028", "PRM-C031", "PRM-C032", "PRM-C035"]);
+      if (ownCleanse.has(c.code)) beginTarget(`Abwurf ${c.name}: Eigenen Charakter oder Hüter reinigen`, true, false, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }), { allowOwnGuardian: true });
+      else if (oppInfTgt.has(c.code)) beginTarget(`Abwurf ${c.name}: Gegner oder gegn. Hüter`, false, true, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }), { allowOppGuardian: true });
+      else if (ownTgt.has(c.code) && self.board.length > 0) beginTarget(`Abwurf ${c.name}: Eigenes Ziel`, true, false, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }));
+      else if (oppTgt.has(c.code) && opp.board.length > 0) beginTarget(`Abwurf ${c.name}: Gegnerisches Ziel`, false, true, tid => ({ type: "discard", cardUid: c.uid, targetUid: tid }), c.code === "PRM-C032" ? { allowOppGuardian: opp.guardianSpores > 0 } : null);
       else sendAction({ type: "discard", cardUid: c.uid });
     }));
   }
@@ -1256,7 +1362,7 @@
       if (c.rarity === "Rare") rares++;
       if (c.faction !== gf) splash++;
       const sc = ENG.splashCost(c, gf);
-      const bucket = Math.min(4, Math.max(0, sc - 3)); // 3, 4, 5, 6, 7+
+      const bucket = Math.min(4, Math.max(0, sc - 2)); // 2, 3, 4, 5, 6+
       curve[bucket]++;
     });
     $("ds-count").textContent = `${state.deck.length}/24`;
@@ -1264,7 +1370,7 @@
     $("ds-rare").textContent = rares;
     $("mdb-info").innerHTML = `<strong>${state.deck.length}/24</strong> · ${splash} Splash · ${v.ok ? "Bereit ✓" : "Unvollständig"}`;
     const maxC = Math.max(1, ...curve);
-    const lbls = ["3", "4", "5", "6", "7+"];
+    const lbls = ["2", "3", "4", "5", "6+"];
     $("cost-curve").innerHTML = curve.map((val, i) =>
       `<div class="curve-col"><div class="curve-bar" style="height:${Math.max(4, Math.round(val / maxC * 36))}px"></div><span class="curve-lbl">${lbls[i]} (${val})</span></div>`
     ).join("");
@@ -1373,9 +1479,10 @@
 
   function renderBoosterView(reveal = [], newly = new Set()) {
     const owned = Object.keys(state.collection.counts).length;
-    $("col-progress").textContent = `${owned} / 35`;
+    const totalCards = DATA.meta.cardCountTotal || (DATA.characters.length + DATA.guardians.length + DATA.resources.length);
+    $("col-progress").textContent = `${owned} / ${totalCards}`;
     $("packs-opened").textContent = `${state.collection.packs || 0} Booster geöffnet`;
-    $("col-bar").style.width = `${Math.round(owned / 35 * 100)}%`;
+    $("col-bar").style.width = `${Math.round(owned / totalCards * 100)}%`;
     if (reveal.length) {
       $("pack-reveal").innerHTML = reveal.map((code, i) => {
         const c = ALL_CARDS[code];

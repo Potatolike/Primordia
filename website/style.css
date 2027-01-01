@@ -228,7 +228,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 .stat-ek { background: #fbf1d4; border-color: var(--gold); color: #7e5a08; }
 .stat-res { background: var(--olive-soft); border-color: var(--olive); color: var(--olive-dark); }
 .stat-inf { background: #e1eefb; border-color: var(--bakterien); color: var(--bakterien); }
+.stat-sp { background: #f4e6d8; border-color: #7f4e22; color: #7f4e22; }
 .stat-evo { background: var(--cyan); color: #fff; border-color: var(--cyan); }
+.guardian-strip.targetable {
+  cursor: pointer; border-color: var(--cyan) !important; background: var(--cyan-soft);
+  box-shadow: 0 0 0 3px var(--cyan), 0 0 14px rgba(33,142,200,.5);
+}
 
 .board-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; min-height: 148px; }
 .slot-empty {

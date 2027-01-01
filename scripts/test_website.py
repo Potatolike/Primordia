@@ -131,7 +131,7 @@ vm.createContext(sb);
 vm.runInContext(fs.readFileSync("website/data.js", "utf8"), sb);
 vm.runInContext(fs.readFileSync("website/engine.js", "utf8"), sb);
 const D = sb.PRIMORDIA_DATA, E = sb.PrimordiaEngine;
-assert.strictEqual(D.meta.version, "8.1");
+assert.strictEqual(D.meta.version, "9.0");
 assert.strictEqual(D.meta.p1StartingRes, 0);
 assert.strictEqual(D.meta.p2StartingRes, 0);
 assert.strictEqual(D.meta.splashCostSurcharge, 1);
@@ -468,15 +468,118 @@ const preChPool = st.players[0].resPool;
 assert.strictEqual(E.applyAction(st, 0, { type: "discard", cardUid: "chd1" }).ok, true);
 assert.strictEqual(st.players[0].resPool, preChPool + 2, "Chinarinde-Abwurf muss +2 WP geben");
 
-// 15. Unlimitierte Hüterfähigkeit (Paulina 3 MP: 2× im selben Zug!)
+// 15. Unlimitierte Hüterfähigkeit (Paulina PRM-G001, 3 MP: 2× im selben Zug!)
 st.players[0].faction = "Pilze";
+st.players[0].guardianCode = "PRM-G001";
 st.players[0].resPool = 6;
 assert.strictEqual(E.applyAction(st, 0, { type: "guardian_ability", targetUid: "z2" }).ok, true);
 assert.strictEqual(E.applyAction(st, 0, { type: "guardian_ability", targetUid: "z2" }).ok, true);
 assert.strictEqual(z2.spores, 2, "Paulina muss 2× im selben Zug 1 Spore legen können");
 assert.strictEqual(st.players[0].resPool, 0);
 
-console.log("  OK Node-Engine-Smoke-Test (v8.2, Erschöpft, Lovastatin, Bärlapp-Queue 4 Ziele, 2-Ziel-Wahl, Hüter unlimitiert, Reaktionen)");
+// 16. v9.0: Infektion IMMER auf gegnerischen Hüter zielbar (trotz Gegner auf Feld!) + Cleanse auf eigenen Hüter
+const gInfSt = E.newGame("PRM-G003", E.makePresetDeck("bakterien_staphylus").deck, "PRM-G001", E.makePresetDeck("pilze_paulina").deck, "B", "P", 77, { interactiveReactions: false });
+E.applyAction(gInfSt, 0, { type: "mulligan", replace: [] });
+E.applyAction(gInfSt, 1, { type: "mulligan", replace: [] });
+const blocker = { uid: "blk1", code: "PRM-C009", name: "Backhefe", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+gInfSt.players[1].board = [blocker];
+gInfSt.players[1].hand = [];
+gInfSt.players[0].resPool = 10;
+assert.strictEqual(E.applyAction(gInfSt, 0, { type: "guardian_ability", mode: "default", targetUid: E.OPP_GUARDIAN_UID }).ok, true);
+assert.strictEqual(gInfSt.players[1].guardianInfektion, 1, "Biofilm muss Infektion direkt auf gegn. Hüter legen können (trotz Blocker)");
+const sa1 = { uid: "sa1", code: "PRM-C021", name: "Staphylococcus aureus", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+gInfSt.players[0].board = [sa1];
+assert.strictEqual(E.applyAction(gInfSt, 0, { type: "activate", cardUid: "sa1", targetUid: E.OPP_GUARDIAN_UID }).ok, true);
+assert.strictEqual(gInfSt.players[1].guardianInfektion, 2, "Staphylococcus muss Infektion direkt auf gegn. Hüter legen können");
+const stry = { uid: "str1", code: "PRM-C022", name: "Streptomyces griseus", faction: "Bakterien", rarity: "Uncommon", cost: 4, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+gInfSt.players[0].board.push(stry);
+assert.strictEqual(E.applyAction(gInfSt, 0, { type: "activate", cardUid: "str1", targetUids: ["blk1", E.OPP_GUARDIAN_UID] }).ok, true);
+assert.strictEqual(gInfSt.players[1].guardianInfektion, 3, "Streptomyces muss gegn. Hüter als 1 der 2 Ziele wählen können");
+// Cleanse auf eigenen Hüter (entfernt Infektion UND Sporen!)
+gInfSt.players[1].guardianSpores = 2;
+gInfSt.players[1].hand = [{ uid: "sch1", code: "PRM-C002", name: "Schimmel", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false }];
+E.applyAction(gInfSt, 1, { type: "discard", cardUid: "sch1", targetUid: E.OWN_GUARDIAN_UID });
+assert.strictEqual(gInfSt.players[1].guardianInfektion, 0, "Schimmel-Abwurf reinigt Hüter-Infektion");
+assert.strictEqual(gInfSt.players[1].guardianSpores, 0, "Schimmel-Abwurf reinigt Hüter-Sporen");
+
+// 17. v9.0: Sporen auf gegnerischen Hüter bei leerem Feld -> Durchbruch!
+const gSpSt = E.newGame("PRM-G001", E.makePresetDeck("pilze_paulina").deck, "PRM-G002", E.makePresetDeck("pflanzen_bettina").deck, "P", "Pf", 88, { interactiveReactions: false });
+E.applyAction(gSpSt, 0, { type: "mulligan", replace: [] });
+E.applyAction(gSpSt, 1, { type: "mulligan", replace: [] });
+gSpSt.players[1].board = [];
+gSpSt.players[1].hand = [];
+gSpSt.players[0].resPool = 10;
+const preSpHp = gSpSt.players[1].guardianHp;
+const fpSp = { uid: "fpS", code: "PRM-C001", name: "Fliegenpilz", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 3, hp: 3, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+gSpSt.players[0].board = [fpSp];
+assert.strictEqual(E.applyAction(gSpSt, 0, { type: "activate", cardUid: "fpS" }).ok, true);
+assert.strictEqual(gSpSt.players[1].guardianSpores, 2, "Fliegenpilz legt 2 Sporen auf gegn. Hüter bei leerem Feld");
+assert.strictEqual(E.applyAction(gSpSt, 0, { type: "guardian_ability", targetUid: E.OPP_GUARDIAN_UID }).ok, true);
+assert.strictEqual(gSpSt.players[1].guardianSpores, 0, "3. Spore löst Hüter-Durchbruch aus");
+assert.strictEqual(gSpSt.players[1].guardianHp, preSpHp - 1 - 4, "Fliegenpilz (1 Sch.) + Durchbruch (4 Sch.) = 5 Sch.");
+
+// 18. v9.0: Dr. Henrik Mykos (PRM-G004) Sporen-Echo & Myzel-Ausbruch
+const mySt = E.newGame("PRM-G004", E.makePresetDeck("pilze_mykos").deck, "PRM-G002", E.makePresetDeck("pflanzen_bettina").deck, "M", "Pf", 99, { interactiveReactions: false });
+E.applyAction(mySt, 0, { type: "mulligan", replace: [] });
+E.applyAction(mySt, 1, { type: "mulligan", replace: [] });
+mySt.players[1].board = [{ uid: "mv1", code: "PRM-C019", name: "Tee", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 2, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false }];
+mySt.players[1].hand = [];
+mySt.players[0].guardianEvolved = true;
+mySt.players[0].resPool = 5;
+const preMyHand = mySt.players[0].hand.length;
+assert.strictEqual(E.applyAction(mySt, 0, { type: "guardian_ability", targetUids: ["mv1"] }).ok, true);
+assert.strictEqual(mySt.players[0].hand.length, preMyHand + 1, "Mykos Sporen-Echo zieht 1 Karte nach Durchbruch");
+assert.strictEqual(mySt.players[0].resPool, 5, "Mykos zahlt 2 MP, erhält +2 MP durch Sporen-Echo");
+
+// 19. v9.0.1: Prof. Clara Vernalis (PRM-G005) Blütenstachel & Dornenkrone
+const vSt = E.newGame("PRM-G005", E.makePresetDeck("pflanzen_vernalis").deck, "PRM-G001", E.makePresetDeck("pilze_paulina").deck, "V", "P", 101, { interactiveReactions: false });
+E.applyAction(vSt, 0, { type: "mulligan", replace: [] });
+E.applyAction(vSt, 1, { type: "mulligan", replace: [] });
+const vOwn = { uid: "vo1", code: "PRM-C011", name: "Holunder", faction: "Pflanzen", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 2, isPassive: false, spores: 0, symbiose: 1, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+const vOpp = { uid: "ve1", code: "PRM-C002", name: "Schimmel", faction: "Pilze", rarity: "Common", cost: 3, maxHp: 5, hp: 5, actCost: 2, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false };
+vSt.players[0].board = [vOwn]; vSt.players[1].board = [vOpp]; vSt.players[1].hand = []; vSt.players[0].resPool = 5;
+assert.strictEqual(E.applyAction(vSt, 0, { type: "guardian_ability", mode: "sting", targetUid: "vo1" }).ok, true);
+assert.strictEqual(vOwn.symbiose, 2, "Blütenstachel legt +1 Symbiose auf eigenen Charakter");
+assert.strictEqual(vOpp.hp, 5, "Blütenstachel fügt keinen Direktschaden mehr zu");
+vSt.players[0].guardianUsed = false; vSt.players[0].guardianEvolved = true;
+assert.strictEqual(E.applyAction(vSt, 0, { type: "guardian_ability", mode: "crown", targetUid: "vo1", targetUid2: "ve1" }).ok, true);
+assert.strictEqual(vOwn.symbiose, 3, "Dornenkrone legt +1 Symbiose");
+assert.strictEqual(vOpp.hp, 2, "Dornenkrone fügt 3 Schaden zu (5 -> 2 HP)");
+
+// 20. v9.0.1: Dr. Viktor Kolon (PRM-G006) Quorum Sensing & Sepsis-Schock
+const kSt = E.newGame("PRM-G006", E.makePresetDeck("bakterien_kolon").deck, "PRM-G001", E.makePresetDeck("pilze_paulina").deck, "K", "P", 102, { interactiveReactions: false });
+E.applyAction(kSt, 0, { type: "mulligan", replace: [] });
+E.applyAction(kSt, 1, { type: "mulligan", replace: [] });
+kSt.players[0].board = [
+  { uid: "kb1", code: "PRM-C037", name: "Vibrio", faction: "Bakterien", rarity: "Common", cost: 2, maxHp: 3, hp: 3, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false },
+  { uid: "kb2", code: "PRM-C023", name: "E. coli", faction: "Bakterien", rarity: "Common", cost: 3, maxHp: 4, hp: 4, actCost: 0, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false },
+  { uid: "kb3", code: "PRM-C038", name: "Pseudomonas", faction: "Bakterien", rarity: "Uncommon", cost: 4, maxHp: 4, hp: 4, actCost: 1, isPassive: false, spores: 0, symbiose: 0, infektion: 0, tapped: false, shieldCards: 0, evolved: false, freeActivationReady: false, dealtDmgWithInf: false },
+];
+kSt.players[1].hand = [];
+E.applyAction(kSt, 0, { type: "end_turn" });
+E.applyAction(kSt, 1, { type: "end_turn" });
+assert.strictEqual(kSt.players[1].guardianInfektion, 1, "Quorum Sensing legt zu Zugbeginn bei ≥3 Bakterien 1 Hüter-Infektion");
+kSt.players[0].guardianEvolved = true;
+kSt.players[0].resPool = 4;
+kSt.players[1].guardianInfektion = 3;
+const preKHp = kSt.players[1].guardianHp;
+assert.strictEqual(E.applyAction(kSt, 0, { type: "guardian_ability", mode: "default" }).ok, true);
+assert.strictEqual(kSt.players[1].guardianInfektion, 3, "Sepsis-Schock legt keine Extra-Infektion mehr");
+assert.strictEqual(kSt.players[1].guardianHp, preKHp - 3, "Sepsis-Schock fügt Schaden = Hüter-Infektionen zu (max 4)");
+
+// 21. v9.0: Alle 9 neuen Charaktere (C031..C039) + Paulina-Rabatt-Exklusivität
+assert.strictEqual(E.effectiveActCost(mySt.players[0], { actCost: 2, freeActivationReady: false }), 2, "Mykos darf NICHT Paulinas −1 MP Rabatt bekommen!");
+const newCodes = ["PRM-C031", "PRM-C032", "PRM-C033", "PRM-C034", "PRM-C035", "PRM-C036", "PRM-C037", "PRM-C038", "PRM-C039"];
+for (const code of newCodes) {
+  assert.ok(D.characters.some(c => c.code === code), `${code} fehlt in data.js`);
+}
+// 22. v9.0: Alle 7 Preset-Decks valide (24 Karten)
+for (const p of D.presets) {
+  const vr = E.validateDeck(p.guardianCode, p.deck, false);
+  assert.strictEqual(vr.ok, true, `Preset ${p.id} ungültig: ${vr.msg}`);
+}
+
+console.log("  OK Node-Engine-Smoke-Test (v9.0, 47 Karten, 6 Hüter, Hüter-Infektion, Hüter-Sporen, Cleanse, 7 Presets)");
 """
     res = subprocess.run([node, "-"], input=js, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     if res.returncode != 0:
@@ -485,7 +588,7 @@ console.log("  OK Node-Engine-Smoke-Test (v8.2, Erschöpft, Lovastatin, Bärlapp
 
 
 def main() -> None:
-    print("=== Primordia v8.1 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
+    print("=== Primordia v9.0 Web-App-Test (GitHub Pages & WebRTC-P2P) ===")
 
     core_files = [
         "index.html", "style.css", "data.js", "engine.js", "p2p.js", "app.js",
@@ -500,7 +603,7 @@ def main() -> None:
     assert m, "window.PRIMORDIA_DATA nicht in website/data.js gefunden!"
     data = json.loads(m.group(1))
     all_items = data["guardians"] + data["characters"] + data["resources"]
-    assert len(all_items) == 35, f"Erwartete 35 Karten, fand {len(all_items)}"
+    assert len(all_items) == 47, f"Erwartete 47 Karten, fand {len(all_items)}"
     for stale in ("PRM-R003.webp", "PRM-R004.webp"):
         assert not (WEB / "cards" / stale).exists(), f"Veraltete Datei noch vorhanden: cards/{stale}"
         assert not (WEB / "thumbnails" / stale).exists(), f"Veraltete Datei noch vorhanden: thumbnails/{stale}"
@@ -511,7 +614,7 @@ def main() -> None:
             assert (WEB / val).is_file(), f"Bild fehlt: website/{val}"
     pdf_rel = data["meta"]["rulebookPdf"]
     assert not pdf_rel.startswith("/") and ".." not in pdf_rel and (WEB / pdf_rel).is_file()
-    print("  OK data.js (35 Karten, 100 % relative WebP/PDF-Pfade, 0 Alt-Reste)")
+    print("  OK data.js (47 Karten, 100 % relative WebP/PDF-Pfade, 0 Alt-Reste)")
 
     for fname in ("index.html", "app.js", "engine.js", "p2p.js"):
         txt = (WEB / fname).read_text(encoding="utf-8")
@@ -523,12 +626,12 @@ def main() -> None:
     print("  OK Kein Backend (/api/), keine '../'-Links, 0 DATA.takt & saubere JS-Klammern")
 
     eng_txt = (WEB / "engine.js").read_text(encoding="utf-8")
-    for i in range(1, 31):
+    for i in range(1, 40):
         code = f"PRM-C{i:03d}"
         cnt = eng_txt.count(code)
         min_expected = 2 if code == "PRM-C027" else 3
         assert cnt >= min_expected, f"{code} nur {cnt}× in engine.js (erwartet >= {min_expected})"
-    print("  OK Alle 30 Charaktere (PRM-C001..C030) in engine.js abgebildet")
+    print("  OK Alle 39 Charaktere (PRM-C001..C039) in engine.js abgebildet")
 
     handler = functools.partial(QuietHandler, directory=str(WEB))
     srv = QuietServer(("127.0.0.1", 0), handler)

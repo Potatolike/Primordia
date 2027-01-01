@@ -1,12 +1,12 @@
-/* Primordia v8.0 — Clean Playtest JS-Engine & Taktische KI
+/* Primordia v9.0 — Clean Playtest JS-Engine & Taktische KI
  * Eine einzige Wahrheit für Browser-App (KI, Lokal, WebRTC-P2P) UND Headless-Simulator (scripts/sim_runner.js)!
- * Kernmechaniken v8.0:
- *  - Einfacher Playtest-Start: beide starten mit 0 Ressourcen (+3/Zug, entw. +7, Burst +6)
- *  - Keine überpräzisen Balancing-Sonderregeln (kein Comeback, keine Verdrängung, keine künstlichen Marker-Caps)
- *  - 1 Satz pro Karte, keine Kopfrechen-Zugzähler, keine Kryptik
- *  - Einheitliches Tappen (c.tapped, 90°): Aktivieren, Entwickeln & gegn. Lähmung
- *  - Splash +1 Ressource (Abwurfeffekte frei); nur reaktive Schildkarten
- *  - Paulina Agarims exklusiver −1 MP Rabatt (nur nach Entwicklung, 1×/Zug)
+ * Kernmechaniken v9.0:
+ *  - 47 Karten: 39 Charaktere (13/Fraktion), 6 Hüter (2/Fraktion), 2 Ressourcen-/EK-Karten
+ *  - Hüter-Dispatch strikt über p.guardianCode (nie p.faction!)
+ *  - Infektion IMMER auch direkt auf den gegnerischen Hüter zielbar ("__OPP_GUARDIAN__")
+ *  - Sporen bei leerem gegnerischem Feld auf den gegnerischen Hüter erlaubt (3 Sporen = Durchbruch!)
+ *  - Reinigen wirkt auch auf den eigenen Hüter ("__OWN_GUARDIAN__": Infektion & Sporen weg)
+ *  - Paulina Agarims exklusiver −1 MP Rabatt (nur PRM-G001 entwickelt, 1×/Zug)
  */
 (() => {
   "use strict";
@@ -16,7 +16,12 @@
   const META = DATA.meta;
   const CHAR_MAP = Object.fromEntries(DATA.characters.map(c => [c.code, c]));
   const GUARD_MAP = Object.fromEntries(DATA.guardians.map(g => [g.code, g]));
-  const GUARD_BY_FAC = Object.fromEntries(DATA.guardians.map(g => [g.faction, g]));
+  const GUARD_BY_FAC = {};
+  for (const g of DATA.guardians) {
+    if (!GUARD_BY_FAC[g.faction]) GUARD_BY_FAC[g.faction] = g;
+  }
+  const OPP_GUARDIAN_UID = "__OPP_GUARDIAN__";
+  const OWN_GUARDIAN_UID = "__OWN_GUARDIAN__";
 
   // Karten, die im Gegnerzug reaktiv gegen eingehenden Schaden/Effekt abgeworfen werden können
   const REACTIVE_SHIELD_CODES = new Set([
@@ -46,15 +51,20 @@
     return arr;
   }
 
-  function makePresetDeck(faction, splash = false) {
-    const p = DATA.presets.find(x => x.faction === faction && Boolean(x.splash) === Boolean(splash));
+  function makePresetDeck(factionOrId, splash = false) {
+    const byId = DATA.presets.find(x => x.id === factionOrId);
+    if (byId) return { guardianCode: byId.guardianCode, deck: [...byId.deck] };
+    const byGuard = DATA.presets.find(x => x.guardianCode === factionOrId);
+    if (byGuard) return { guardianCode: byGuard.guardianCode, deck: [...byGuard.deck] };
+    const p = DATA.presets.find(x => x.faction === factionOrId && Boolean(x.splash) === Boolean(splash));
     if (p) return { guardianCode: p.guardianCode, deck: [...p.deck] };
-    const g = GUARD_BY_FAC[faction];
+    const g = GUARD_BY_FAC[factionOrId];
     const deck = [];
     for (const spec of DATA.characters) {
-      if (spec.faction !== faction) continue;
-      const n = spec.rarity === "Common" ? 3 : 2;
-      for (let i = 0; i < n; i++) deck.push(spec.code);
+      if (spec.faction !== factionOrId) continue;
+      if (deck.length >= META.deckSize) break;
+      const n = spec.rarity === "Common" ? 2 : 2;
+      for (let i = 0; i < n && deck.length < META.deckSize; i++) deck.push(spec.code);
     }
     return { guardianCode: g.code, deck };
   }
@@ -104,8 +114,8 @@
   function effectiveActCost(p, c) {
     if (c.freeActivationReady) return 0;
     const base = c.actCost;
-    // Ausschließlich entwickelte Paulina Agarim (Pilze) gewährt −1 MP auf die 1. Charakter-Fähigkeit pro Zug!
-    const discount = (p.faction === "Pilze" && p.guardianEvolved && !p.firstActDiscountUsed && base > 0) ? 1 : 0;
+    // Ausschließlich entwickelte Paulina Agarim (PRM-G001) gewährt −1 MP auf die 1. Charakter-Fähigkeit pro Zug!
+    const discount = (p.guardianCode === "PRM-G001" && p.guardianEvolved && !p.firstActDiscountUsed && base > 0) ? 1 : 0;
     return Math.max(0, base - discount);
   }
 
@@ -206,6 +216,7 @@
         ek: 0,
         ekUnderGuardian: 0,
         guardianInfektion: 0,
+        guardianSpores: 0,
         guardianShieldCards: 0,
         bonusNextDamage: 0,
         dmgBoostAll: 0,
@@ -321,6 +332,8 @@
             )))
       : kind === "guardian_inf"
         ? (df.guardianHp <= 12 || df.guardianInfektion >= 1)
+      : kind === "guardian_spores"
+        ? (df.guardianHp <= 12 || df.guardianSpores + amount >= 3)
         : (kind === "marker" && targetCard && (targetCard.spores >= 2 || targetCard.rarity === "Rare"));
     if (!isCritical) return null;
     const pref = ["PRM-C003", "PRM-C029", "PRM-C005", "PRM-C020", "PRM-C016"];
@@ -352,6 +365,9 @@
       _addMarkerCore(st, att, df, tCard, pr.marker, pr.amount, pr.ignoreSym);
     } else if (pr.kind === "guardian_inf") {
       df.guardianInfektion += pr.amount;
+      addLog(st, `+${pr.amount} Infektion auf ${df.guardianName} (${df.guardianInfektion} Infektion).`);
+    } else if (pr.kind === "guardian_spores") {
+      _addGSporeCore(st, att, df, pr.amount);
     }
   }
 
@@ -515,7 +531,7 @@
       } else if (marker === "spores") {
         t.spores += 1; applied += 1;
         if (t.spores >= 3) {
-          if (df.faction === "Bakterien" && df.guardianEvolved && t.faction === "Bakterien") {
+          if (df.guardianCode === "PRM-G003" && df.guardianEvolved && t.faction === "Bakterien") {
             t.spores = 0;
             _dmgCharCore(st, att, df, t, 2, true, false);
             addLog(st, `Resistenz! ${t.name} überlebt 3 Sporen (−2 HP).`);
@@ -527,11 +543,17 @@
             att.oppSporePoppedTurn = true;
             st.stats.sporePops += 1;
             let dmg = META.sporeBreakthroughDmg;
-            if (att.faction === "Pilze" && att.guardianEvolved) {
+            if (att.guardianCode === "PRM-G001" && att.guardianEvolved) {
               dmg += 1;
             }
             addLog(st, `Sporen-Durchbruch! ${t.name} entfernt — −${dmg} HP an ${df.guardianName}.`);
             dmgGuardian(st, att, df, dmg);
+            if (att.guardianCode === "PRM-G004" && st.phase !== "over") {
+              drawCards(st, att, 1);
+              gainRes(att, 2);
+              healG(att, 2);
+              addLog(st, `Sporen-Echo! ${att.name} zieht 1 Karte, erhält 2 MP und heilt 2 HP.`);
+            }
           }
           break;
         }
@@ -582,7 +604,111 @@
       if (pausedOrBlocked) return 0;
     }
     df.guardianInfektion += cnt;
+    addLog(st, `+${cnt} Infektion auf ${df.guardianName} (${df.guardianInfektion} Infektion).`);
     return cnt;
+  }
+
+  function _addGSporeCore(st, att, df, cnt) {
+    if (cnt <= 0) return 0;
+    let applied = 0;
+    for (let i = 0; i < cnt; i++) {
+      if (st.phase === "over") break;
+      df.guardianSpores += 1;
+      applied += 1;
+      if (df.guardianSpores >= 3) {
+        df.guardianSpores -= 3;
+        if (att) att.oppSporePoppedTurn = true;
+        st.stats.sporePops += 1;
+        let dmg = META.sporeBreakthroughDmg;
+        if (att && att.guardianCode === "PRM-G001" && att.guardianEvolved) dmg += 1;
+        addLog(st, `Sporen-Durchbruch an ${df.guardianName}! −${dmg} HP.`);
+        _dmgGuardianCore(st, att, df, dmg, false);
+        if (att && att.guardianCode === "PRM-G004" && st.phase !== "over") {
+          drawCards(st, att, 1);
+          gainRes(att, 2);
+          healG(att, 2);
+          addLog(st, `Sporen-Echo! ${att.name} zieht 1 Karte, erhält 2 MP und heilt 2 HP.`);
+        }
+      }
+    }
+    if (applied > 0 && df.guardianSpores > 0) {
+      addLog(st, `+${applied} ${applied === 1 ? "Spore" : "Sporen"} auf ${df.guardianName} (${df.guardianSpores} ${df.guardianSpores === 1 ? "Spore" : "Sporen"}).`);
+    }
+    return applied;
+  }
+
+  function addGSpores(st, att, df, cnt = 1, ignoreImm = false) {
+    if (cnt <= 0) return 0;
+    if (!ignoreImm && df.guardianShieldCards > 0) {
+      df.guardianShieldCards -= 1;
+      addLog(st, `Schildkarte blockt ${cnt === 1 ? "1 Spore" : `${cnt} Sporen`} auf ${df.guardianName}!`);
+      return 0;
+    }
+    if (!ignoreImm && att) {
+      const sLbl = cnt === 1 ? "1 Spore" : `${cnt} Sporen`;
+      const pausedOrBlocked = maybeOpenReaction(
+        st, att, df, "guardian_spores", "guardian", null, cnt, "spores", false, false,
+        `${att.name} (${sLbl})`
+      );
+      if (pausedOrBlocked) return 0;
+    }
+    return _addGSporeCore(st, att, df, cnt);
+  }
+
+  function cleanseG(st, p) {
+    const rem = p.guardianInfektion + p.guardianSpores;
+    if (rem > 0) {
+      p.guardianInfektion = 0;
+      p.guardianSpores = 0;
+      p.markersRemovedTurn += rem;
+      addLog(st, `${p.guardianName} wird gereinigt (${rem} negative Marker entfernt).`);
+    }
+    return rem;
+  }
+
+  function resolveOwnCleanse(st, p, tid, healAmt = 0, addSymOnChar = false) {
+    if (tid === OWN_GUARDIAN_UID) {
+      cleanseG(st, p);
+      if (healAmt > 0) healG(p, healAmt);
+      return;
+    }
+    const ownT = findCard(p.board, tid);
+    if (ownT) {
+      cleanseC(p, ownT, 99);
+      if (healAmt > 0) healC(p, ownT, healAmt);
+      if (addSymOnChar) ownT.symbiose += 1;
+      return;
+    }
+    if (p.guardianInfektion > 0 || p.guardianSpores > 0) {
+      cleanseG(st, p);
+      if (healAmt > 0) healG(p, healAmt);
+    } else if (p.board[0]) {
+      cleanseC(p, p.board[0], 99);
+      if (healAmt > 0) healC(p, p.board[0], healAmt);
+      if (addSymOnChar) p.board[0].symbiose += 1;
+    }
+  }
+
+  function totalSym(p) {
+    return p.board.reduce((s, x) => s + x.symbiose, 0);
+  }
+
+  function totalOppSpores(opp) {
+    return opp.board.reduce((s, o) => s + o.spores, 0) + opp.guardianSpores;
+  }
+
+  function removeOwnSymbiose(p, count, preferUid = null) {
+    let removed = 0;
+    const pref = preferUid ? findCard(p.board, preferUid) : null;
+    if (pref) {
+      while (pref.symbiose > 0 && removed < count) { pref.symbiose -= 1; removed += 1; }
+    }
+    const ordered = p.board.slice().sort((a, b) => b.symbiose - a.symbiose);
+    for (const c of ordered) {
+      while (c.symbiose > 0 && removed < count) { c.symbiose -= 1; removed += 1; }
+    }
+    if (removed > 0) p.markersRemovedTurn += removed;
+    return removed;
   }
 
   function healG(p, amt) {
@@ -635,6 +761,11 @@
       }
     }
     if (st.phase === "over") return;
+    if (p.guardianCode === "PRM-G006" && p.board.filter(c => c.faction === "Bakterien").length >= 3) {
+      addGInf(st, p, opp, 1, false);
+      addLog(st, `Quorum Sensing (${p.guardianName}): +1 Infektion auf ${opp.guardianName}.`);
+    }
+    if (st.phase === "over") return;
     for (const c of p.board.slice()) {
       if (c.code === "PRM-C027") {
         _dmgGuardianCore(st, p, opp, 2, false);
@@ -669,17 +800,17 @@
     const p = st.players[pIdx];
     const opp = st.players[1 - pIdx];
     switch (c.code) {
-      case "PRM-C001": return opp.board.some(o => o.spores >= 2);
+      case "PRM-C001": return opp.board.some(o => o.spores >= 2) || opp.guardianSpores >= 2;
       case "PRM-C002": return p.board.filter(x => x.spores === 0 && x.infektion === 0 && !x.tapped).length >= 2;
       case "PRM-C003": return p.board.length >= 2;
-      case "PRM-C004": return opp.board.filter(o => o.spores >= 1).length >= 2;
+      case "PRM-C004": return opp.board.filter(o => o.spores >= 1).length + (opp.guardianSpores >= 1 ? 1 : 0) >= 2;
       case "PRM-C005": return p.board.filter(x => x.tapped).length >= 2;
       case "PRM-C006": return p.board.length >= 3;
       case "PRM-C007": return c.hp >= 5;
-      case "PRM-C008": return opp.board.reduce((s, o) => s + o.spores, 0) >= 3;
+      case "PRM-C008": return totalOppSpores(opp) >= 3;
       case "PRM-C009": return p.resPool >= 4;
       case "PRM-C010": return opp.board.some(o => o.tapped);
-      case "PRM-C011": return p.board.reduce((s, x) => s + x.symbiose, 0) >= 4;
+      case "PRM-C011": return totalSym(p) >= 4;
       case "PRM-C012": return opp.board.some(o => o.hp <= 2) || opp.board.length === 0;
       case "PRM-C013": return p.board.length >= 3;
       case "PRM-C014": return p.board.length >= 3;
@@ -688,17 +819,27 @@
       case "PRM-C017": return opp.board.some(o => o.hp <= 2);
       case "PRM-C018": return p.board.length >= 3;
       case "PRM-C019": return p.resPool >= 6;
-      case "PRM-C020": return p.board.reduce((s, x) => s + x.symbiose, 0) >= 3 || p.guardianShieldCards >= 1 || p.board.some(x => x.shieldCards >= 1);
-      case "PRM-C021": return opp.board.some(o => o.infektion >= 1);
+      case "PRM-C020": return totalSym(p) >= 3 || p.guardianShieldCards >= 1 || p.board.some(x => x.shieldCards >= 1);
+      case "PRM-C021": return opp.board.some(o => o.infektion >= 1) || opp.guardianInfektion >= 1;
       case "PRM-C022": return opp.board.reduce((s, o) => s + o.infektion, 0) + opp.guardianInfektion >= 2;
       case "PRM-C023": return p.hand.length >= 4;
       case "PRM-C024": return opp.board.filter(o => o.tapped).length >= 2;
       case "PRM-C025": return p.board.filter(x => x.faction === "Bakterien").length >= 2;
       case "PRM-C026": return opp.board.some(o => o.infektion >= 1) || opp.guardianInfektion >= 1;
       case "PRM-C027": return opp.guardianHp <= 15;
-      case "PRM-C028": return opp.board.some(o => o.infektion >= 1);
+      case "PRM-C028": return opp.board.some(o => o.infektion >= 1) || opp.guardianInfektion >= 1;
       case "PRM-C029": return c.hp >= 4 && (c.symbiose >= 1 || c.shieldCards >= 1);
       case "PRM-C030": return opp.guardianInfektion >= 1;
+      // v9.0 Erweiterung
+      case "PRM-C031": return totalOppSpores(opp) >= 1;
+      case "PRM-C032": return totalOppSpores(opp) >= 2;
+      case "PRM-C033": return p.oppSporePoppedTurn || totalOppSpores(opp) >= 3;
+      case "PRM-C034": return c.symbiose >= 2;
+      case "PRM-C035": return totalSym(p) >= 3;
+      case "PRM-C036": return totalSym(p) >= 3 || opp.board.some(o => o.tapped);
+      case "PRM-C037": return p.board.filter(x => x.faction === "Bakterien").length >= 3;
+      case "PRM-C038": return p.board.filter(x => x.faction === "Bakterien").length >= 3 || opp.guardianInfektion >= 1;
+      case "PRM-C039": return opp.guardianInfektion >= 2;
       default: return false;
     }
   }
@@ -717,8 +858,7 @@
       case "PRM-C002":
       case "PRM-C013":
       case "PRM-C025":
-        if (ownT) cleanseC(p, ownT, 99);
-        else if (p.guardianInfektion > 0) p.guardianInfektion = 0;
+        resolveOwnCleanse(st, p, tid, 0, false);
         break;
       case "PRM-C003":
       case "PRM-C005":
@@ -748,6 +888,8 @@
             oppT.symbiose = 0;
           }
           addMarker(st, p, opp, oppT, "spores", 1);
+        } else {
+          addGSpores(st, p, opp, 1);
         }
         break;
       case "PRM-C022":
@@ -758,6 +900,7 @@
         break;
       case "PRM-C008":
         if (oppT) addMarker(st, p, opp, oppT, "spores", 1);
+        else addGSpores(st, p, opp, 1);
         break;
       case "PRM-C010":
       case "PRM-C024":
@@ -777,7 +920,8 @@
         else dmgGuardian(st, p, opp, 1, false, false, true);
         break;
       case "PRM-C021":
-        if (oppT) addMarker(st, p, opp, oppT, "infektion", 1);
+        if (tid === OPP_GUARDIAN_UID || !oppT) addGInf(st, p, opp, 1);
+        else addMarker(st, p, opp, oppT, "infektion", 1);
         break;
       case "PRM-C027": dmgGuardian(st, p, opp, 2); break;
       case "PRM-C026":
@@ -785,12 +929,61 @@
         else dmgGuardian(st, p, opp, 2, true);
         break;
       case "PRM-C030": addGInf(st, p, opp, 1); break;
+      // v9.0 Erweiterung — Abwurfeffekte
+      case "PRM-C031":
+        if (oppT) addMarker(st, p, opp, oppT, "spores", 1);
+        else addGSpores(st, p, opp, 1);
+        break;
+      case "PRM-C032": {
+        if (tid === OPP_GUARDIAN_UID || !oppT) {
+          if (opp.guardianSpores > 0) dmgGuardian(st, p, opp, opp.guardianSpores * 2, false, false, false, hc.name);
+        } else if (oppT.spores > 0) {
+          dmgChar(st, p, opp, oppT, oppT.spores * 2, false, false, false, null, hc.name);
+        } else {
+          const spChar = opp.board.find(o => o.spores > 0);
+          if (spChar) dmgChar(st, p, opp, spChar, spChar.spores * 2, false, false, false, null, hc.name);
+          else if (opp.guardianSpores > 0) dmgGuardian(st, p, opp, opp.guardianSpores * 2, false, false, false, hc.name);
+        }
+        break;
+      }
+      case "PRM-C033":
+        if (opp.board.length > 0) {
+          for (const t of opp.board.slice()) addMarker(st, p, opp, t, "spores", 1);
+        } else {
+          addGSpores(st, p, opp, 2);
+        }
+        break;
+      case "PRM-C034":
+        if (ownT) addMarker(st, p, p, ownT, "symbiose", 1);
+        if (oppT) dmgChar(st, p, opp, oppT, 1, false, false, false, null, hc.name);
+        else dmgGuardian(st, p, opp, 1, false, false, true, hc.name);
+        break;
+      case "PRM-C035": {
+        const spent = removeOwnSymbiose(p, 1);
+        const dmg = spent > 0 ? 3 : 1;
+        if (oppT) dmgChar(st, p, opp, oppT, dmg, false, false, false, null, hc.name);
+        else dmgGuardian(st, p, opp, dmg, false, false, true, hc.name);
+        break;
+      }
+      case "PRM-C036":
+        if (ownT) addMarker(st, p, p, ownT, "symbiose", 2);
+        break;
+      case "PRM-C037":
+        gainRes(p, 2);
+        break;
+      case "PRM-C038":
+        addGInf(st, p, opp, 1);
+        break;
+      case "PRM-C039":
+        addGInf(st, p, opp, 1);
+        if (st.phase !== "over") dmgGuardian(st, p, opp, 1, false, false, false, hc.name);
+        break;
     }
     return { ok: true, error: null };
   }
 
   function spendAct(st, p, c, cost) {
-    if (p.faction === "Pilze" && p.guardianEvolved && !p.firstActDiscountUsed && !c.freeActivationReady && c.actCost > 0) {
+    if (p.guardianCode === "PRM-G001" && p.guardianEvolved && !p.firstActDiscountUsed && !c.freeActivationReady && c.actCost > 0) {
       p.firstActDiscountUsed = true;
     }
     p.resPool -= cost;
@@ -833,13 +1026,13 @@
         if (oppT) {
           dmgChar(st, p, opp, oppT, 1, false, false, false, { marker: "spores", count: 2, ignoreSym: false }, c.name);
         } else {
-          dmgGuardian(st, p, opp, 1, false, false, true);
+          dmgGuardian(st, p, opp, 1, false, false, true, c.name);
+          if (st.phase !== "over") addGSpores(st, p, opp, 2);
         }
         break;
       case "PRM-C002":
         spendAct(st, p, c, cost);
-        if (ownT) { cleanseC(p, ownT); healC(p, ownT, 1); }
-        else if (p.guardianInfektion > 0) { p.guardianInfektion = 0; healG(p, 1); }
+        resolveOwnCleanse(st, p, tid, 1, false);
         break;
       case "PRM-C003":
         spendAct(st, p, c, cost); healG(p, 1);
@@ -862,13 +1055,16 @@
             addMarker(st, p, opp, oppT, "spores", 1);
           }
         } else {
-          dmgGuardian(st, p, opp, 1, false, false, true);
+          const hadGS = opp.guardianSpores >= 1;
+          addGSpores(st, p, opp, 1);
+          if (hadGS && st.phase !== "over") dmgGuardian(st, p, opp, 2, false, false, true, c.name);
         }
         break;
       case "PRM-C006":
         spendAct(st, p, c, cost);
         healG(p, 3);
         if (oppT) addMarker(st, p, opp, oppT, "spores", 1);
+        else addGSpores(st, p, opp, 1);
         break;
       case "PRM-C007":
         spendAct(st, p, c, cost);
@@ -888,7 +1084,8 @@
             dmgChar(st, p, opp, t, 1, false, false, false, { marker: "spores", count: 1, ignoreSym: false }, c.name);
           }
         } else {
-          dmgGuardian(st, p, opp, 2, false, false, true);
+          dmgGuardian(st, p, opp, 2, false, false, true, c.name);
+          if (st.phase !== "over") addGSpores(st, p, opp, 1);
         }
         break;
       case "PRM-C008":
@@ -898,14 +1095,18 @@
             dmgChar(st, p, opp, t, 1, false, false, false, { marker: "spores", count: 1, ignoreSym: false }, c.name);
           }
         } else {
-          dmgGuardian(st, p, opp, 1, false, false, true);
+          dmgGuardian(st, p, opp, 1, false, false, true, c.name);
+          if (st.phase !== "over") addGSpores(st, p, opp, 1);
         }
         break;
       case "PRM-C010":
-        if (!oppT) return { ok: false, error: "Kein gegnerisches Ziel." };
         spendAct(st, p, c, cost);
-        addMarker(st, p, opp, oppT, "paralyzed", 1);
-        if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "spores", 1);
+        if (oppT) {
+          addMarker(st, p, opp, oppT, "paralyzed", 1);
+          if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "spores", 1);
+        } else {
+          addGSpores(st, p, opp, 1);
+        }
         drawCards(st, p, 1);
         break;
       case "PRM-C011": {
@@ -919,8 +1120,7 @@
       }
       case "PRM-C013":
         spendAct(st, p, c, cost);
-        if (ownT) { cleanseC(p, ownT); ownT.symbiose += 1; }
-        else if (p.guardianInfektion > 0) { p.guardianInfektion = 0; }
+        resolveOwnCleanse(st, p, tid, 0, true);
         break;
       case "PRM-C015":
         spendAct(st, p, c, cost); healG(p, 3);
@@ -971,10 +1171,11 @@
         return { ok: true, error: null };
       case "PRM-C021":
         spendAct(st, p, c, cost);
-        if (oppT) {
-          dmgChar(st, p, opp, oppT, 1, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
+        if (tid === OPP_GUARDIAN_UID || !oppT) {
+          dmgGuardian(st, p, opp, 1, false, false, tid !== OPP_GUARDIAN_UID, c.name);
+          if (st.phase !== "over") addGInf(st, p, opp, 1);
         } else {
-          dmgGuardian(st, p, opp, 1, false, false, true);
+          dmgChar(st, p, opp, oppT, 1, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
         }
         break;
       case "PRM-C023":
@@ -992,7 +1193,29 @@
         break;
       case "PRM-C022":
         spendAct(st, p, c, cost);
-        if (opp.board.length > 0) {
+        if (Array.isArray(tids) && tids.length > 0) {
+          const seen = new Set();
+          for (const id of tids) {
+            if (seen.has(id) || seen.size >= 2) continue;
+            seen.add(id);
+            if (id === OPP_GUARDIAN_UID) {
+              dmgGuardian(st, p, opp, 1, false, false, false, c.name);
+              if (st.phase !== "over") addGInf(st, p, opp, 1);
+            } else {
+              const t = findCard(opp.board, id);
+              if (t) {
+                if (t.symbiose > 0) {
+                  addLog(st, `Antibiose entfernt ${t.symbiose} Symbiose von ${t.name}!`);
+                  t.symbiose = 0;
+                }
+                dmgChar(st, p, opp, t, 1, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
+              }
+            }
+          }
+        } else if (tid === OPP_GUARDIAN_UID) {
+          dmgGuardian(st, p, opp, 1, false, false, false, c.name);
+          if (st.phase !== "over") addGInf(st, p, opp, 1);
+        } else if (opp.board.length > 0) {
           const targets = resolveOppTargets(opp, tids, (a, b) => b.symbiose - a.symbiose || a.hp - b.hp);
           for (const t of targets) {
             if (t.symbiose > 0) {
@@ -1002,15 +1225,19 @@
             dmgChar(st, p, opp, t, 1, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
           }
         } else {
-          dmgGuardian(st, p, opp, 2, false, false, true);
+          dmgGuardian(st, p, opp, 1, false, false, true, c.name);
+          if (st.phase !== "over") addGInf(st, p, opp, 1);
         }
         break;
       case "PRM-C028":
         spendAct(st, p, c, cost);
-        if (oppT) {
-          dmgChar(st, p, opp, oppT, 3, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
+        if (tid === OPP_GUARDIAN_UID && opp.board.length > 0) {
+          addGInf(st, p, opp, 2);
+        } else if (tid === OPP_GUARDIAN_UID || !oppT) {
+          dmgGuardian(st, p, opp, 3, false, false, true, c.name);
+          if (st.phase !== "over") addGInf(st, p, opp, 1);
         } else {
-          dmgGuardian(st, p, opp, 3, false, false, true);
+          dmgChar(st, p, opp, oppT, 3, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
         }
         break;
       case "PRM-C024":
@@ -1027,12 +1254,14 @@
         break;
       case "PRM-C026":
         spendAct(st, p, c, cost);
-        if (oppT) {
+        if (tid === OPP_GUARDIAN_UID && opp.board.length > 0) {
+          addGInf(st, p, opp, 2, true);
+        } else if (tid === OPP_GUARDIAN_UID || !oppT) {
+          _dmgGuardianCore(st, p, opp, 3 + p.dmgBoostAll, false);
+          if (st.phase !== "over") addGInf(st, p, opp, 1, true);
+        } else {
           dmgChar(st, p, opp, oppT, 3, true, false, false, null, c.name);
           if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "infektion", 1, true, true);
-        } else {
-          _dmgGuardianCore(st, p, opp, 3 + p.dmgBoostAll, false);
-          addGInf(st, p, opp, 1, true);
         }
         break;
       case "PRM-C030":
@@ -1040,6 +1269,105 @@
         addGInf(st, p, opp, 1);
         for (const t of opp.board.slice()) dmgChar(st, p, opp, t, 2, false, false, false, null, c.name);
         break;
+      // ══════════════ ERWEITERUNGSWELLE v9.0 ══════════════
+      case "PRM-C031": // Austernseitling: +1 Spore, bei >=2 Sporen ziehe 1 Karte
+        spendAct(st, p, c, cost);
+        if (oppT) {
+          addMarker(st, p, opp, oppT, "spores", 1);
+          if (!opp.board.includes(oppT) || oppT.spores >= 2) drawCards(st, p, 1);
+        } else {
+          addGSpores(st, p, opp, 1);
+          if (opp.guardianSpores >= 2) drawCards(st, p, 1);
+        }
+        break;
+      case "PRM-C032": // Schopftintling: 1 + Sporen Schaden, dann +1 Spore
+        spendAct(st, p, c, cost);
+        if (oppT) {
+          const dmg = 1 + oppT.spores;
+          dmgChar(st, p, opp, oppT, dmg, false, false, false, { marker: "spores", count: 1, ignoreSym: false }, c.name);
+        } else {
+          const dmg = 1 + opp.guardianSpores;
+          dmgGuardian(st, p, opp, dmg, false, false, true, c.name);
+          if (st.phase !== "over") addGSpores(st, p, opp, 1);
+        }
+        break;
+      case "PRM-C033": { // Grüner Knollenblätterpilz: 2 Sch./Spore auf alle, sonst 2 Sporen auf 1 Ziel
+        spendAct(st, p, c, cost);
+        const anySp = totalOppSpores(opp) > 0;
+        if (anySp) {
+          for (const t of opp.board.slice()) {
+            if (t.spores > 0) dmgChar(st, p, opp, t, t.spores * 2, false, false, false, null, c.name);
+          }
+          if (opp.guardianSpores > 0 && st.phase !== "over") {
+            dmgGuardian(st, p, opp, opp.guardianSpores * 2, false, false, false, c.name);
+          }
+        } else if (oppT) {
+          addMarker(st, p, opp, oppT, "spores", 2);
+        } else {
+          addGSpores(st, p, opp, 2);
+        }
+        break;
+      }
+      case "PRM-C034": { // Große Brennnessel: 2 + Symbiose auf Brennnessel (max 4)
+        spendAct(st, p, c, cost);
+        const dmg = Math.min(4, 2 + c.symbiose);
+        if (oppT) dmgChar(st, p, opp, oppT, dmg, false, false, false, null, c.name);
+        else dmgGuardian(st, p, opp, dmg, false, false, true, c.name);
+        break;
+      }
+      case "PRM-C035": { // Venusfliegenfalle: 2 Sch., bei >=2 Symbiose auf Feld 4 Sch. + 1 Karte
+        spendAct(st, p, c, cost);
+        const boosted = totalSym(p) >= 2;
+        const dmg = boosted ? 4 : 2;
+        if (oppT) dmgChar(st, p, opp, oppT, dmg, false, false, false, null, c.name);
+        else dmgGuardian(st, p, opp, dmg, false, false, true, c.name);
+        if (boosted && st.phase !== "over") drawCards(st, p, 1);
+        break;
+      }
+      case "PRM-C036": { // Schwarze Tollkirsche: entferne bis zu 2 Symbiose, 2 + 2×entfernt Schaden + Erschöpft
+        spendAct(st, p, c, cost);
+        const spent = removeOwnSymbiose(p, 2);
+        const dmg = 2 + spent * 2;
+        if (oppT) {
+          dmgChar(st, p, opp, oppT, dmg, false, false, false, null, c.name);
+          if (opp.board.includes(oppT)) addMarker(st, p, opp, oppT, "paralyzed", 1);
+        } else {
+          dmgGuardian(st, p, opp, dmg, false, false, true, c.name);
+        }
+        break;
+      }
+      case "PRM-C037": { // Vibrio fischeri: 1 Sch.; bei >=3 Bakterien +1 Infektion auf gegn. Hüter
+        spendAct(st, p, c, cost);
+        if (oppT) dmgChar(st, p, opp, oppT, 1, false, false, false, null, c.name);
+        else dmgGuardian(st, p, opp, 1, false, false, true, c.name);
+        if (p.board.filter(x => x.faction === "Bakterien").length >= 3 && st.phase !== "over") {
+          addGInf(st, p, opp, 1);
+        }
+        break;
+      }
+      case "PRM-C038": { // Pseudomonas aeruginosa: Schaden = Bakterienzahl (max 4) + 1 Infektion, oder 2 Inf. auf Hüter
+        spendAct(st, p, c, cost);
+        const dmg = Math.min(4, p.board.filter(x => x.faction === "Bakterien").length);
+        if (tid === OPP_GUARDIAN_UID && opp.board.length > 0) {
+          addGInf(st, p, opp, 2);
+        } else if (tid === OPP_GUARDIAN_UID || !oppT) {
+          dmgGuardian(st, p, opp, dmg, false, false, true, c.name);
+          if (st.phase !== "over") addGInf(st, p, opp, 1);
+        } else {
+          dmgChar(st, p, opp, oppT, dmg, false, false, false, { marker: "infektion", count: 1, ignoreSym: false }, c.name);
+        }
+        break;
+      }
+      case "PRM-C039": { // Yersinia pestis: +1 Inf. auf Hüter; lagen schon welche, sofort 2 Schaden
+        spendAct(st, p, c, cost);
+        const hadInf = opp.guardianInfektion > 0;
+        addGInf(st, p, opp, 1);
+        if (hadInf && st.phase !== "over") {
+          addLog(st, `Schwarzer Tod! ${opp.guardianName} erleidet sofort 2 Infektions-Schaden.`);
+          dmgGuardian(st, p, opp, 2, false, false, false, c.name);
+        }
+        break;
+      }
       default:
         return { ok: false, error: "Passive Fähigkeit." };
     }
@@ -1140,7 +1468,7 @@
       removeFromList(p.hand, hc);
       hc.summonedThisTurn = true;
       p.board.push(hc);
-      if (p.faction === "Pflanzen" && !p.firstSummonDone) {
+      if (p.guardianCode === "PRM-G002" && !p.firstSummonDone) {
         hc.symbiose += 1;
         p.firstSummonDone = true;
       }
@@ -1165,18 +1493,24 @@
       const mode = action.mode || "default";
       const tid = action.targetUid;
       const tid2 = action.targetUid2 || null;
-      if (p.faction === "Pilze") {
-        // Paulina Agarim: Myzel-Netzwerk — beliebig oft für 3 MP!
+      const tids = action.targetUids || null;
+
+      if (p.guardianCode === "PRM-G001") {
+        // Paulina Agarim: Myzel-Netzwerk — beliebig oft für 3 MP! (Bei leerem Feld auf gegn. Hüter)
         if (p.resPool < gCost) return { ok: false, error: `Benötigt ${gCost} MP.` };
         const t = findCard(opp.board, tid) || opp.board[0] || null;
-        if (!t) return { ok: false, error: "Kein gegnerisches Ziel." };
         p.resPool -= gCost; p.resSpentTurn += gCost;
-        addLog(st, `${p.guardianName} (Myzel-Netzwerk): 1 Spore auf ${t.name}.`);
-        addMarker(st, p, opp, t, "spores", 1);
+        if (t) {
+          addLog(st, `${p.guardianName} (Myzel-Netzwerk): 1 Spore auf ${t.name}.`);
+          addMarker(st, p, opp, t, "spores", 1);
+        } else {
+          addLog(st, `${p.guardianName} (Myzel-Netzwerk): 1 Spore auf ${opp.guardianName}.`);
+          addGSpores(st, p, opp, 1);
+        }
         checkWin(st);
         return { ok: true, error: null };
       }
-      if (p.faction === "Pflanzen" && p.guardianEvolved) {
+      if (p.guardianCode === "PRM-G002" && p.guardianEvolved) {
         if (p.guardianUsed) return { ok: false, error: "Wurzelgeflecht diesen Zug bereits genutzt." };
         const wCost = 2;
         if (p.resPool < wCost) return { ok: false, error: `Benötigt ${wCost} WP.` };
@@ -1191,23 +1525,92 @@
         checkWin(st);
         return { ok: true, error: null };
       }
-      if (p.faction === "Bakterien") {
+      if (p.guardianCode === "PRM-G003") {
         if (p.guardianEvolved && mode === "aoe") {
           if (p.guardianUsed) return { ok: false, error: "Resistenz diesen Zug bereits genutzt." };
           const aCost = 2;
-          if (p.resPool < aCost || opp.board.length === 0) return { ok: false, error: `Benötigt ${aCost} ATP und gegnerische Ziele.` };
+          if (p.resPool < aCost) return { ok: false, error: `Benötigt ${aCost} ATP.` };
           p.resPool -= aCost; p.resSpentTurn += aCost; p.guardianUsed = true;
           addLog(st, `${p.guardianName} (Resistenz): 1 Infektion auf alle Gegner.`);
-          for (const t of opp.board.slice()) addMarker(st, p, opp, t, "infektion", 1);
+          if (opp.board.length > 0) {
+            for (const t of opp.board.slice()) addMarker(st, p, opp, t, "infektion", 1);
+          } else {
+            addGInf(st, p, opp, 1);
+          }
+          checkWin(st);
           return { ok: true, error: null };
         }
-        // Staphylus Basis: Biofilm — beliebig oft für 3 ATP!
+        // Staphylus Basis: Biofilm — beliebig oft für 3 ATP! (immer auch auf gegn. Hüter zielbar)
         const bCost = 3;
-        if (p.resPool < bCost || opp.board.length === 0) return { ok: false, error: `Benötigt ${bCost} ATP und 1 Gegner.` };
-        const t = findCard(opp.board, tid) || opp.board[0];
+        if (p.resPool < bCost) return { ok: false, error: `Benötigt ${bCost} ATP.` };
         p.resPool -= bCost; p.resSpentTurn += bCost;
-        addLog(st, `${p.guardianName} (Biofilm): 1 Infektion auf ${t.name}.`);
-        addMarker(st, p, opp, t, "infektion", 1);
+        if (tid === OPP_GUARDIAN_UID || opp.board.length === 0) {
+          addLog(st, `${p.guardianName} (Biofilm): 1 Infektion auf ${opp.guardianName}.`);
+          addGInf(st, p, opp, 1);
+        } else {
+          const t = findCard(opp.board, tid) || opp.board[0];
+          addLog(st, `${p.guardianName} (Biofilm): 1 Infektion auf ${t.name}.`);
+          addMarker(st, p, opp, t, "infektion", 1);
+        }
+        checkWin(st);
+        return { ok: true, error: null };
+      }
+      if (p.guardianCode === "PRM-G004" && p.guardianEvolved) {
+        // Dr. Henrik Mykos entwickelt: Myzel-Ausbruch (1×/Zug, 2 MP)
+        if (p.guardianUsed) return { ok: false, error: "Myzel-Ausbruch diesen Zug bereits genutzt." };
+        const mCost = 2;
+        if (p.resPool < mCost) return { ok: false, error: `Benötigt ${mCost} MP.` };
+        p.resPool -= mCost; p.resSpentTurn += mCost; p.guardianUsed = true;
+        if (opp.board.length > 0) {
+          const targets = resolveOppTargets(opp, tids, (a, b) => b.spores - a.spores || a.symbiose - b.symbiose);
+          addLog(st, `${p.guardianName} (Myzel-Ausbruch): 1 Schaden & 1 Spore auf ${targets.map(t => t.name).join(" & ")}.`);
+          for (const t of targets) dmgChar(st, p, opp, t, 1, false, false, false, { marker: "spores", count: 1, ignoreSym: false }, "Myzel-Ausbruch");
+        } else {
+          addLog(st, `${p.guardianName} (Myzel-Ausbruch): 2 Sporen auf ${opp.guardianName}.`);
+          addGSpores(st, p, opp, 2);
+        }
+        checkWin(st);
+        return { ok: true, error: null };
+      }
+      if (p.guardianCode === "PRM-G005") {
+        if (p.guardianEvolved && mode === "crown") {
+          // Prof. Clara Vernalis entwickelt: Dornenkrone (1×/Zug, 2 WP)
+          if (p.guardianUsed) return { ok: false, error: "Dornenkrone diesen Zug bereits genutzt." };
+          const cCost = 2;
+          if (p.resPool < cCost) return { ok: false, error: `Benötigt ${cCost} WP.` };
+          p.resPool -= cCost; p.resSpentTurn += cCost; p.guardianUsed = true;
+          const ownT = findCard(p.board, tid) || p.board[0] || null;
+          if (ownT) ownT.symbiose += 1;
+          const dmg = Math.min(5, Math.max(1, totalSym(p)));
+          const oppT = findCard(opp.board, tid2) || opp.board[0] || null;
+          addLog(st, `${p.guardianName} (Dornenkrone): +1 Symbiose, ${dmg} Schaden${oppT ? ` an ${oppT.name}` : ` an ${opp.guardianName}`}.`);
+          if (oppT) dmgChar(st, p, opp, oppT, dmg, false, false, false, null, "Dornenkrone");
+          else dmgGuardian(st, p, opp, dmg, false, false, true, "Dornenkrone");
+          if (st.phase !== "over") drawCards(st, p, 1);
+          checkWin(st);
+          return { ok: true, error: null };
+        }
+        // Prof. Clara Vernalis Basis: Blütenstachel (1×/Zug, 0 WP)
+        if (p.guardianUsed) return { ok: false, error: "Blütenstachel diesen Zug bereits genutzt." };
+        if (p.board.length < 1) return { ok: false, error: "Benötigt mindestens 1 eigenen Charakter auf dem Feld." };
+        p.guardianUsed = true;
+        const ownT = findCard(p.board, tid) || p.board.slice().sort((a, b) => b.symbiose - a.symbiose)[0];
+        ownT.symbiose += 1;
+        addLog(st, `${p.guardianName} (Blütenstachel): +1 Symbiose auf ${ownT.name}.`);
+        checkWin(st);
+        return { ok: true, error: null };
+      }
+      if (p.guardianCode === "PRM-G006" && p.guardianEvolved) {
+        // Dr. Viktor Kolon entwickelt: Sepsis-Schock (1×/Zug, 2 ATP)
+        if (p.guardianUsed) return { ok: false, error: "Sepsis-Schock diesen Zug bereits genutzt." };
+        const kCost = 2;
+        if (p.resPool < kCost) return { ok: false, error: `Benötigt ${kCost} ATP.` };
+        if (opp.guardianInfektion < 1) return { ok: false, error: "Gegnerischer Hüter trägt keine Infektion." };
+        p.resPool -= kCost; p.resSpentTurn += kCost; p.guardianUsed = true;
+        const dmg = Math.min(3, opp.guardianInfektion);
+        addLog(st, `${p.guardianName} (Sepsis-Schock): ${opp.guardianName} erleidet ${dmg} Schaden.`);
+        dmgGuardian(st, p, opp, dmg, false, false, false, "Sepsis-Schock");
+        checkWin(st);
         return { ok: true, error: null };
       }
       return { ok: false, error: "Keine aktive Hüter-Fähigkeit verfügbar." };
@@ -1306,6 +1709,7 @@
         dmgBoostAll: p.dmgBoostAll, comebackActive: p.comebackActive,
         ek: p.ek, ekUnderGuardian: p.ekUnderGuardian,
         guardianInfektion: p.guardianInfektion,
+        guardianSpores: p.guardianSpores,
         guardianShieldCards: p.guardianShieldCards,
         mulliganDone: p.mulliganDone,
         deckCount: p.deck.length, discardCount: p.discard.length,
@@ -1363,6 +1767,7 @@
     "PRM-C001", "PRM-C005", "PRM-C009", "PRM-C012", "PRM-C017", "PRM-C019",
     "PRM-C004", "PRM-C008", "PRM-C010", "PRM-C014", "PRM-C018", "PRM-C022",
     "PRM-C024", "PRM-C026", "PRM-C030",
+    "PRM-C032", "PRM-C033", "PRM-C035", "PRM-C036", "PRM-C038", "PRM-C039",
   ]);
   const AI_PASSIVE_EVO_FIRST = new Set([
     "PRM-C002", "PRM-C007", "PRM-C009", "PRM-C013", "PRM-C019", "PRM-C023", "PRM-C025", "PRM-C029",
@@ -1459,13 +1864,19 @@
         }
         const cost = effectiveActCost(p, c);
         if (p.resPool < cost) continue;
-        if ((c.code === "PRM-C002" || c.code === "PRM-C013") && p.guardianInfektion === 0) {
+        if ((c.code === "PRM-C002" || c.code === "PRM-C013") && p.guardianInfektion === 0 && p.guardianSpores === 0) {
           const needsHelp = p.board.some(x => (x.spores + x.infektion) > 0 || x.tapped || (c.code === "PRM-C002" && x.hp < x.maxHp));
           if (!needsHelp && c.code === "PRM-C002") continue;
         }
+        if (c.code === "PRM-C036" && totalSym(p) < 1 && opp.board.length === 0) continue;
         if (c.code === "PRM-C018" && opp.board.length < 2 && opp.guardianHp > 3) continue;
         if (c.code === "PRM-C010" && opp.board.length === 0) continue;
         if (c.code === "PRM-C016" && opp.board.every(x => x.tapped) && p.hand.length >= META.handLimit) continue;
+        if (c.code === "PRM-C002" || c.code === "PRM-C013") {
+          if (p.guardianInfektion >= 2 || p.guardianSpores >= 2) {
+            return { type: "activate", cardUid: c.uid, targetUid: OWN_GUARDIAN_UID };
+          }
+        }
         const ownCodes = new Set(["PRM-C002", "PRM-C009", "PRM-C011", "PRM-C013", "PRM-C019", "PRM-C020", "PRM-C023", "PRM-C025", "PRM-C029"]);
         if (ownCodes.has(c.code)) {
           const ownT = (c.code === "PRM-C002" || c.code === "PRM-C013")
@@ -1482,9 +1893,15 @@
           }
           return { type: "activate", cardUid: c.uid, targetUid: ownT?.uid || null };
         }
+        // Infektions-Finisher / Hüter-Fokus für Bakterien
+        if (c.code === "PRM-C021" || c.code === "PRM-C028" || c.code === "PRM-C026" || c.code === "PRM-C038") {
+          if (opp.board.length === 0 || (c.code === "PRM-C038" && opp.guardianInfektion === 0 && p.board.filter(x => x.faction === "Bakterien").length < 3)) {
+            return { type: "activate", cardUid: c.uid, targetUid: OPP_GUARDIAN_UID };
+          }
+        }
         const tKind = (c.code === "PRM-C010" || c.code === "PRM-C014" || c.code === "PRM-C016" || c.code === "PRM-C024") ? "tap"
-          : (c.code === "PRM-C001" || c.code === "PRM-C005" || c.code === "PRM-C006" || c.code === "PRM-C008") ? "spores"
-          : (c.code === "PRM-C021" || c.code === "PRM-C028" || c.code === "PRM-C026") ? "infektion"
+          : (c.code === "PRM-C001" || c.code === "PRM-C005" || c.code === "PRM-C006" || c.code === "PRM-C008" || c.code === "PRM-C031" || c.code === "PRM-C032" || c.code === "PRM-C033") ? "spores"
+          : (c.code === "PRM-C021" || c.code === "PRM-C028" || c.code === "PRM-C026" || c.code === "PRM-C038") ? "infektion"
           : "damage";
         const oppT = pickBestOppTarget(opp, tKind);
         return { type: "activate", cardUid: c.uid, targetUid: oppT?.uid || null };
@@ -1497,29 +1914,48 @@
       return { type: "evolve_char", cardUid: evoReadyList[0].uid };
     }
 
-    // 5. Einheitliche Hüter-Fähigkeit (Paulina 3 MP & Staphylus Basis 3 ATP beliebig oft!)
+    // 5. Einheitliche Hüter-Fähigkeit (Dispatch über guardianCode!)
     const gReserve = p.hand.length ? Math.min(...p.hand.map(x => summonCost(p, x))) : 0;
     const canSpendGuardian = (cost) => p.resPool >= cost && (p.board.length >= 1 || p.hand.length === 0 || p.resPool >= gReserve + cost);
-    if (p.faction === "Pilze" && canSpendGuardian(3) && opp.board.length > 0) {
+    if (p.guardianCode === "PRM-G001" && canSpendGuardian(3)) {
       const oppT = pickBestOppTarget(opp, "spores");
-      return { type: "guardian_ability", mode: "default", targetUid: oppT.uid };
-    } else if (p.faction === "Pflanzen" && p.guardianEvolved && !p.guardianUsed && p.resPool >= 2 &&
+      return { type: "guardian_ability", mode: "default", targetUid: oppT?.uid || OPP_GUARDIAN_UID };
+    } else if (p.guardianCode === "PRM-G002" && p.guardianEvolved && !p.guardianUsed && p.resPool >= 2 &&
         (opp.board.length > 0 || p.guardianHp < p.guardianMaxHp)) {
       const ownT = p.board.find(x => x.hp < x.maxHp) || p.board[0] || null;
       const oppT2 = pickBestOppTarget(opp, "damage");
       return { type: "guardian_ability", targetUid: ownT?.uid || null, targetUid2: oppT2?.uid || null };
-    } else if (p.faction === "Bakterien" && opp.board.length > 0) {
+    } else if (p.guardianCode === "PRM-G003") {
       if (p.guardianEvolved && !p.guardianUsed && p.resPool >= 2) {
         return { type: "guardian_ability", mode: "aoe" };
       }
       if (canSpendGuardian(3)) {
-        const oppT = pickBestOppTarget(opp, "infektion");
-        return { type: "guardian_ability", mode: "default", targetUid: oppT.uid };
+        const oppT = (opp.guardianHp <= 8 || opp.board.length === 0) ? null : pickBestOppTarget(opp, "infektion");
+        return { type: "guardian_ability", mode: "default", targetUid: oppT?.uid || OPP_GUARDIAN_UID };
       }
+    } else if (p.guardianCode === "PRM-G004" && p.guardianEvolved && !p.guardianUsed && p.resPool >= 2) {
+      return { type: "guardian_ability", mode: "default" };
+    } else if (p.guardianCode === "PRM-G005" && !p.guardianUsed) {
+      if (p.guardianEvolved && p.resPool >= 2 && p.board.length > 0) {
+        const ownT = p.board[0];
+        const oppT2 = pickBestOppTarget(opp, "damage");
+        return { type: "guardian_ability", mode: "crown", targetUid: ownT?.uid || null, targetUid2: oppT2?.uid || null };
+      }
+      if (p.board.length > 0) {
+        const ownSym = p.board.slice().sort((a, b) => b.symbiose - a.symbiose)[0];
+        return { type: "guardian_ability", mode: "sting", targetUid: ownSym?.uid || null };
+      }
+    } else if (p.guardianCode === "PRM-G006" && p.guardianEvolved && !p.guardianUsed && p.resPool >= 2 &&
+        (opp.guardianInfektion >= 2 || (opp.guardianInfektion >= 1 && opp.guardianHp <= opp.guardianInfektion))) {
+      return { type: "guardian_ability", mode: "default" };
     }
 
-    // 5b. Proaktive offensive Abwurfeffekte!
+    // 5b. Proaktive offensive & defensive Abwurfeffekte!
     if (p.hand.length > 0) {
+      if (p.guardianInfektion >= 2 || p.guardianSpores >= 2) {
+        const cl = p.hand.find(hc => hc.code === "PRM-C002" || hc.code === "PRM-C013" || hc.code === "PRM-C025");
+        if (cl) return { type: "discard", cardUid: cl.uid, targetUid: OWN_GUARDIAN_UID };
+      }
       const finG = p.hand.find(hc => hc.code === "PRM-C027" && opp.guardianHp <= 2);
       if (finG) return { type: "discard", cardUid: finG.uid };
       const popSpSym = p.hand.find(hc => hc.code === "PRM-C004");
@@ -1605,6 +2041,8 @@
   }
 
   const API = {
+    OPP_GUARDIAN_UID,
+    OWN_GUARDIAN_UID,
     REACTIVE_SHIELD_CODES: [...REACTIVE_SHIELD_CODES],
     makePresetDeck,
     validateDeck,
